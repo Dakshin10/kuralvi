@@ -1,0 +1,40 @@
+{
+  "id": "T-LED-8",
+  "description": "Canonical JSON hash (sorted keys, no whitespace, sha256) matches byte-for-byte between Dart and Python.",
+  "input": {
+    "order_value_paise": 200000,
+    "materials_paise": 40000,
+    "other_expenses_paise": 10000,
+    "leader_stipend_paise": 0,
+    "rule": {
+      "rule_type": "piece_rate",
+      "rule_version": 1,
+      "rate_paise": 7000,
+      "group_fund_pct": 5,
+      "deductions_allowed": ["advance"],
+      "include_zero_unit_members": false
+    },
+    "members": [
+      {"member_id": "mem_revathi", "name": "Revathi", "accepted_units": 9, "allocated_units": 10, "deductions": [], "bonus_paise": 0},
+      {"member_id": "mem_meena", "name": "Meena", "accepted_units": 10, "allocated_units": 10, "deductions": [], "bonus_paise": 0}
+    ]
+  },
+  "expected": {
+    "ok": true,
+    "pool_paise": 140000,
+    "group_fund_paise": 10000,
+    "leader_stipend_paise": 0,
+    "total_gross_paise": 133000,
+    "total_net_paise": 133000,
+    "residual_to_fund_paise": 7000,
+    "rounding_paise": 0,
+    "canonical_json": "{\"group_fund_paise\":10000,\"leader_stipend_paise\":0,\"lines\":[{\"amount_paise\":70000,\"kind\":\"earning\",\"member_id\":\"mem_meena\",\"rate_paise\":7000,\"units\":10},{\"amount_paise\":63000,\"kind\":\"earning\",\"member_id\":\"mem_revathi\",\"rate_paise\":7000,\"units\":9},{\"amount_paise\":7000,\"kind\":\"fund\",\"member_id\":null,\"rate_paise\":null,\"units\":null}],\"pool_paise\":140000,\"residual_to_fund_paise\":7000,\"rounding_paise\":0,\"rule_version\":1,\"total_gross_paise\":133000,\"total_net_paise\":133000}",
+    "canonical_hash": "56f35aab3008f4424d50dc1ec1e0e75cd4e5220c816d1dbfba8670c0530d8ebf",
+    "lines": [
+      {"member_id": "mem_meena", "kind": "earning", "units": 10, "rate_paise": 7000, "amount_paise": 70000},
+      {"member_id": "mem_revathi", "kind": "earning", "units": 9, "rate_paise": 7000, "amount_paise": 63000},
+      {"member_id": null, "kind": "fund", "units": null, "rate_paise": null, "amount_paise": 7000}
+    ]
+  },
+  "derivation": "group_fund = 5% of 200000 = 10000. pool = 200000 - 40000 - 10000 - 10000 = 140000. Sorted lines: mem_meena (70000), mem_revathi (63000), fund (7000). sha256(canonical_json) = 56f35aab3008f4424d50dc1ec1e0e75cd4e5220c816d1dbfba8670c0530d8ebf."
+}

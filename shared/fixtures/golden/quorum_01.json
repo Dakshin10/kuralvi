@@ -1,0 +1,23 @@
+{
+  "id": "T-Q-1",
+  "description": "Quorum false if second approver equals leader.",
+  "input": {
+    "ledger_verified": true,
+    "open_disputes": 0,
+    "dispute_window_closed": true,
+    "leader_id": "mem_kavitha",
+    "leader_approved": true,
+    "second_approver_id": "mem_kavitha",
+    "second_approver_approved": true,
+    "members_with_lines": 15,
+    "acked_member_ids": ["m01", "m02", "m03", "m04", "m05", "m06", "m07", "m08"],
+    "disputing_member_ids": []
+  },
+  "expected": {
+    "allowed": false,
+    "effective_acks": 8,
+    "required_acks": 8,
+    "missing": ["second_approver"]
+  },
+  "derivation": "second_approver_id == leader_id ('mem_kavitha'), violating distinct second approver rule (doc 03 §6.6) -> allowed=false, missing=['second_approver']."
+}

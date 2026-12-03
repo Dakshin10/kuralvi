@@ -1,0 +1,30 @@
+{
+  "id": "T-ALLOC-2",
+  "description": "Fairness cap (15% of 200 = 30) caps high-capacity members and redistributes remaining units within capacity.",
+  "input": {
+    "quantity": 200,
+    "fairness_cap_bps": 1500,
+    "members": [
+      {"member_id": "m01", "name": "M1", "daily_rate_units": 5, "available_days": 20, "capacity_units": 100, "recent_units": 0, "opted_in": true},
+      {"member_id": "m02", "name": "M2", "daily_rate_units": 5, "available_days": 20, "capacity_units": 100, "recent_units": 0, "opted_in": true},
+      {"member_id": "m03", "name": "M3", "daily_rate_units": 2, "available_days": 15, "capacity_units": 30, "recent_units": 0, "opted_in": true},
+      {"member_id": "m04", "name": "M4", "daily_rate_units": 2, "available_days": 15, "capacity_units": 30, "recent_units": 0, "opted_in": true},
+      {"member_id": "m05", "name": "M5", "daily_rate_units": 2, "available_days": 15, "capacity_units": 30, "recent_units": 0, "opted_in": true},
+      {"member_id": "m06", "name": "M6", "daily_rate_units": 2, "available_days": 15, "capacity_units": 30, "recent_units": 0, "opted_in": true},
+      {"member_id": "m07", "name": "M7", "daily_rate_units": 2, "available_days": 15, "capacity_units": 30, "recent_units": 0, "opted_in": true},
+      {"member_id": "m08", "name": "M8", "daily_rate_units": 2, "available_days": 15, "capacity_units": 30, "recent_units": 0, "opted_in": true},
+      {"member_id": "m09", "name": "M9", "daily_rate_units": 2, "available_days": 15, "capacity_units": 30, "recent_units": 0, "opted_in": true},
+      {"member_id": "m10", "name": "M10", "daily_rate_units": 2, "available_days": 15, "capacity_units": 30, "recent_units": 0, "opted_in": true}
+    ]
+  },
+  "expected": {
+    "ok": true,
+    "allocations": {
+      "m01": 30, "m02": 30,
+      "m03": 18, "m04": 18, "m05": 18, "m06": 18,
+      "m07": 17, "m08": 17, "m09": 17, "m10": 17
+    },
+    "total_allocated": 200
+  },
+  "derivation": "total_capacity = 440; cap_i = min(capacity_i, 15%*200=30) = 30. base(m01..m02) = min(floor(200*100/440)=45, 30) = 30; base(m03..m10) = floor(200*30/440) = 13. sum(base) = 60 + 104 = 164; remaining = 36 distributed one-by-one among uncapped m03..m10: +4 each (=17, rem 4), then +1 to m03..m06 (=18). Total = 60 + 72 + 68 = 200."
+}

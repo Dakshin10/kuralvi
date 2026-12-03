@@ -1,0 +1,37 @@
+{
+  "id": "T-LED-4",
+  "description": "Zero-unit member (Meena, 0 accepted units) gets no line when include_zero_unit_members=false (decision documented); unallocated pool goes to fund line.",
+  "input": {
+    "order_value_paise": 500000,
+    "materials_paise": 120000,
+    "other_expenses_paise": 30000,
+    "leader_stipend_paise": 0,
+    "rule": {
+      "rule_type": "piece_rate",
+      "rule_version": 1,
+      "rate_paise": 7000,
+      "group_fund_pct": 0,
+      "deductions_allowed": ["advance"],
+      "include_zero_unit_members": false
+    },
+    "members": [
+      {"member_id": "mem_meena", "name": "Meena", "accepted_units": 0, "allocated_units": 20, "deductions": [], "bonus_paise": 0},
+      {"member_id": "mem_revathi", "name": "Revathi", "accepted_units": 30, "allocated_units": 30, "deductions": [], "bonus_paise": 0}
+    ]
+  },
+  "expected": {
+    "ok": true,
+    "pool_paise": 350000,
+    "group_fund_paise": 0,
+    "leader_stipend_paise": 0,
+    "total_gross_paise": 210000,
+    "total_net_paise": 210000,
+    "residual_to_fund_paise": 140000,
+    "rounding_paise": 0,
+    "lines": [
+      {"member_id": "mem_revathi", "kind": "earning", "units": 30, "rate_paise": 7000, "amount_paise": 210000},
+      {"member_id": null, "kind": "fund", "units": null, "rate_paise": null, "amount_paise": 140000}
+    ]
+  },
+  "derivation": "Decision documented: with include_zero_unit_members=false (default), a member with 0 accepted units, 0 bonus, 0 deductions gets no ledger_lines row. Revathi earns 30*7000=210000; residual = 350000 - 210000 = 140000 goes to fund line."
+}

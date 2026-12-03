@@ -1,0 +1,40 @@
+{
+  "id": "T-LED-7",
+  "description": "Percentage group fund (5%) with pool_proportional split floors each member to integer rupee and emits explicit rounding line.",
+  "input": {
+    "order_value_paise": 1000000,
+    "materials_paise": 0,
+    "other_expenses_paise": 0,
+    "leader_stipend_paise": 0,
+    "rule": {
+      "rule_type": "pool_proportional",
+      "rule_version": 1,
+      "rate_paise": 0,
+      "group_fund_pct": 5,
+      "deductions_allowed": ["advance"],
+      "include_zero_unit_members": false
+    },
+    "members": [
+      {"member_id": "m01", "name": "Kavitha", "accepted_units": 10, "allocated_units": 10, "deductions": [], "bonus_paise": 0},
+      {"member_id": "m02", "name": "Selvi", "accepted_units": 10, "allocated_units": 10, "deductions": [], "bonus_paise": 0},
+      {"member_id": "m03", "name": "Meena", "accepted_units": 10, "allocated_units": 10, "deductions": [], "bonus_paise": 0}
+    ]
+  },
+  "expected": {
+    "ok": true,
+    "pool_paise": 950000,
+    "group_fund_paise": 50000,
+    "leader_stipend_paise": 0,
+    "total_gross_paise": 949800,
+    "total_net_paise": 949800,
+    "residual_to_fund_paise": 0,
+    "rounding_paise": 200,
+    "lines": [
+      {"member_id": "m01", "kind": "earning", "units": 10, "rate_paise": null, "amount_paise": 316600},
+      {"member_id": "m02", "kind": "earning", "units": 10, "rate_paise": null, "amount_paise": 316600},
+      {"member_id": "m03", "kind": "earning", "units": 10, "rate_paise": null, "amount_paise": 316600},
+      {"member_id": null, "kind": "rounding", "units": null, "rate_paise": null, "amount_paise": 200}
+    ]
+  },
+  "derivation": "group_fund = 5% of 1000000 = 50000 (₹500). pool = 1000000 - 50000 = 950000 (₹9,500). Exact share per member = 950000 * 10 / 30 = 316666.66... paise; floor to rupee (100 paise) = 316600 (₹3,166) each. total_gross = 3 * 316600 = 949800. rounding_paise = 950000 - 949800 = 200 (₹2.00) -> explicit rounding line. Sum of lines = 950000 == pool."
+}

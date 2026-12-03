@@ -1,0 +1,39 @@
+{
+  "id": "T-LED-6",
+  "description": "Dispute accepted (+5 units for Jaya: 25 -> 30) updates only Jaya's line (+₹350), total_gross, and residual.",
+  "input": {
+    "order_value_paise": 1200000,
+    "materials_paise": 288000,
+    "other_expenses_paise": 72000,
+    "leader_stipend_paise": 0,
+    "rule": {
+      "rule_type": "piece_rate",
+      "rule_version": 1,
+      "rate_paise": 7000,
+      "group_fund_pct": 0,
+      "deductions_allowed": ["advance"],
+      "include_zero_unit_members": false
+    },
+    "members": [
+      {"member_id": "mem_jaya", "name": "Jaya", "accepted_units": 30, "allocated_units": 40, "deductions": [], "bonus_paise": 0},
+      {"member_id": "mem_meena", "name": "Meena", "accepted_units": 48, "allocated_units": 40, "deductions": [], "bonus_paise": 0},
+      {"member_id": "mem_revathi", "name": "Revathi", "accepted_units": 42, "allocated_units": 35, "deductions": [], "bonus_paise": 0}
+    ]
+  },
+  "expected": {
+    "ok": true,
+    "pool_paise": 840000,
+    "group_fund_paise": 0,
+    "leader_stipend_paise": 0,
+    "total_gross_paise": 840000,
+    "total_net_paise": 840000,
+    "residual_to_fund_paise": 0,
+    "rounding_paise": 0,
+    "lines": [
+      {"member_id": "mem_jaya", "kind": "earning", "units": 30, "rate_paise": 7000, "amount_paise": 210000},
+      {"member_id": "mem_meena", "kind": "earning", "units": 48, "rate_paise": 7000, "amount_paise": 336000},
+      {"member_id": "mem_revathi", "kind": "earning", "units": 42, "rate_paise": 7000, "amount_paise": 294000}
+    ]
+  },
+  "derivation": "pool = 1200000 - 288000 - 72000 = 840000. Jaya increased from 25 to 30 accepted units -> 30*7000=210000 (+35000 over T-LED-5); Meena (336000) and Revathi (294000) unchanged. Sum = 840000."
+}

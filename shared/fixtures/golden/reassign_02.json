@@ -1,0 +1,36 @@
+{
+  "id": "T-RE-2",
+  "description": "Donors sorted by spare capacity descending; no donor exceeds capacity_left.",
+  "input": {
+    "days_elapsed": 5,
+    "days_remaining": 5,
+    "behind_member": {
+      "member_id": "mem_jaya",
+      "allocated_units": 30,
+      "completed_units": 5
+    },
+    "donors": [
+      {"member_id": "mem_uma", "allocated_units": 20, "completed_units": 10, "capacity_left": 13},
+      {"member_id": "mem_meena", "allocated_units": 20, "completed_units": 10, "capacity_left": 22}
+    ]
+  },
+  "expected": {
+    "deficit": 20,
+    "moved_total": 15,
+    "unassigned_deficit": 5,
+    "partial": true,
+    "suggest_buyer_extension": true,
+    "moves": [
+      {"from_member_id": "mem_jaya", "to_member_id": "mem_meena", "units": 12},
+      {"from_member_id": "mem_jaya", "to_member_id": "mem_uma", "units": 3}
+    ],
+    "new_allocations": {
+      "mem_jaya": 15,
+      "mem_meena": 32,
+      "mem_uma": 23
+    },
+    "total_allocated_before": 70,
+    "total_allocated_after": 70
+  },
+  "derivation": "Jaya remaining = 25, expected = floor(5 * 5 / 5) = 5, deficit = 20. Meena spare = 22 - 10 = 12 (highest); Uma spare = 13 - 10 = 3. Moved = 12 + 3 = 15 (none exceeds capacity_left), unassigned_deficit = 5."
+}

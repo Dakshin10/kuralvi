@@ -60,4 +60,13 @@ jobs:
     needs: [dart-flutter, python-server]
     steps:
       - uses: actions/checkout@v4
-      - run: echo "Fixtures parity job placeholder (activated in Phase 1 / M1)"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.38.3"
+          channel: stable
+          cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: dart pub get
+      - run: python scripts/check_parity.py

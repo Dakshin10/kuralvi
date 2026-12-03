@@ -1,0 +1,36 @@
+{
+  "id": "T-RE-3",
+  "description": "When sum(spare) < deficit, returns partial reassignment + suggest_buyer_extension=true.",
+  "input": {
+    "days_elapsed": 10,
+    "days_remaining": 4,
+    "behind_member": {
+      "member_id": "mem_jaya",
+      "allocated_units": 50,
+      "completed_units": 10
+    },
+    "donors": [
+      {"member_id": "mem_meena", "allocated_units": 30, "completed_units": 20, "capacity_left": 16},
+      {"member_id": "mem_revathi", "allocated_units": 30, "completed_units": 20, "capacity_left": 14}
+    ]
+  },
+  "expected": {
+    "deficit": 36,
+    "moved_total": 10,
+    "unassigned_deficit": 26,
+    "partial": true,
+    "suggest_buyer_extension": true,
+    "moves": [
+      {"from_member_id": "mem_jaya", "to_member_id": "mem_meena", "units": 6},
+      {"from_member_id": "mem_jaya", "to_member_id": "mem_revathi", "units": 4}
+    ],
+    "new_allocations": {
+      "mem_jaya": 40,
+      "mem_meena": 36,
+      "mem_revathi": 34
+    },
+    "total_allocated_before": 110,
+    "total_allocated_after": 110
+  },
+  "derivation": "Jaya remaining = 40, expected = floor(10 * 4 / 10) = 4, deficit = 36. Meena spare = 16 - 10 = 6; Revathi spare = 14 - 10 = 4. Total spare = 10 < 36 -> partial=true, unassigned_deficit=26, suggest_buyer_extension=true."
+}

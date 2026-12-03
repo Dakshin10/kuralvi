@@ -1,0 +1,36 @@
+{
+  "id": "T-RE-1",
+  "description": "Greedy reassignment moves Jaya's 15-unit deficit to Meena (+8) and Revathi (+7); total allocation unchanged.",
+  "input": {
+    "days_elapsed": 8,
+    "days_remaining": 10,
+    "behind_member": {
+      "member_id": "mem_jaya",
+      "allocated_units": 78,
+      "completed_units": 28
+    },
+    "donors": [
+      {"member_id": "mem_meena", "allocated_units": 40, "completed_units": 20, "capacity_left": 28},
+      {"member_id": "mem_revathi", "allocated_units": 40, "completed_units": 20, "capacity_left": 27}
+    ]
+  },
+  "expected": {
+    "deficit": 15,
+    "moved_total": 15,
+    "unassigned_deficit": 0,
+    "partial": false,
+    "suggest_buyer_extension": false,
+    "moves": [
+      {"from_member_id": "mem_jaya", "to_member_id": "mem_meena", "units": 8},
+      {"from_member_id": "mem_jaya", "to_member_id": "mem_revathi", "units": 7}
+    ],
+    "new_allocations": {
+      "mem_jaya": 63,
+      "mem_meena": 48,
+      "mem_revathi": 47
+    },
+    "total_allocated_before": 158,
+    "total_allocated_after": 158
+  },
+  "derivation": "Jaya remaining = 78 - 28 = 50; expected output in 10 days = floor(28 * 10 / 8) = 35; deficit = 50 - 35 = 15. Meena spare = 28 - (40 - 20) = 8; Revathi spare = 27 - (40 - 20) = 7. Greedy moves 8 to Meena, 7 to Revathi. Total before = 78 + 40 + 40 = 158; after = 63 + 48 + 47 = 158."
+}

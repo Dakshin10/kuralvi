@@ -1,0 +1,39 @@
+{
+  "id": "T-LED-5",
+  "description": "Reassignment mid-order pays strictly by accepted units (Jaya 25, Meena 48, Revathi 42), not initial allocation (40, 40, 35).",
+  "input": {
+    "order_value_paise": 1150000,
+    "materials_paise": 276000,
+    "other_expenses_paise": 69000,
+    "leader_stipend_paise": 0,
+    "rule": {
+      "rule_type": "piece_rate",
+      "rule_version": 1,
+      "rate_paise": 7000,
+      "group_fund_pct": 0,
+      "deductions_allowed": ["advance"],
+      "include_zero_unit_members": false
+    },
+    "members": [
+      {"member_id": "mem_jaya", "name": "Jaya", "accepted_units": 25, "allocated_units": 40, "deductions": [], "bonus_paise": 0},
+      {"member_id": "mem_meena", "name": "Meena", "accepted_units": 48, "allocated_units": 40, "deductions": [], "bonus_paise": 0},
+      {"member_id": "mem_revathi", "name": "Revathi", "accepted_units": 42, "allocated_units": 35, "deductions": [], "bonus_paise": 0}
+    ]
+  },
+  "expected": {
+    "ok": true,
+    "pool_paise": 805000,
+    "group_fund_paise": 0,
+    "leader_stipend_paise": 0,
+    "total_gross_paise": 805000,
+    "total_net_paise": 805000,
+    "residual_to_fund_paise": 0,
+    "rounding_paise": 0,
+    "lines": [
+      {"member_id": "mem_jaya", "kind": "earning", "units": 25, "rate_paise": 7000, "amount_paise": 175000},
+      {"member_id": "mem_meena", "kind": "earning", "units": 48, "rate_paise": 7000, "amount_paise": 336000},
+      {"member_id": "mem_revathi", "kind": "earning", "units": 42, "rate_paise": 7000, "amount_paise": 294000}
+    ]
+  },
+  "derivation": "pool = 1150000 - 276000 - 69000 = 805000. Paid by accepted_units: Jaya 25*7000=175000, Meena 48*7000=336000, Revathi 42*7000=294000. Sum = 805000, residual = 0."
+}

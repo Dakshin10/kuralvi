@@ -1,0 +1,31 @@
+{
+  "id": "T-FC-1",
+  "description": "Member with 0 progress after 2+ days gets no_report_flag=true and eta_days=null (never infinite ETA).",
+  "input": {
+    "days_elapsed": 3,
+    "days_remaining": 17,
+    "members": [
+      {
+        "member_id": "mem_jaya",
+        "allocated_units": 40,
+        "completed_units": 0,
+        "days_since_last_report": 3
+      }
+    ]
+  },
+  "expected": {
+    "order_days_late": 0,
+    "alert_required": true,
+    "members": [
+      {
+        "member_id": "mem_jaya",
+        "remaining_units": 40,
+        "eta_days": null,
+        "days_late": null,
+        "no_report_flag": true,
+        "at_risk": true
+      }
+    ]
+  },
+  "derivation": "completed=0, remaining=40, days_since_last_report=3 >= 2 -> no_report_flag=true, eta_days=null (no division by zero or infinity), at_risk=true, alert_required=true."
+}

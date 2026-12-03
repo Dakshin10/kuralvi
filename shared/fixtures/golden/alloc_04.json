@@ -1,0 +1,18 @@
+{
+  "id": "T-ALLOC-4",
+  "description": "Infeasible quantity returns INFEASIBLE error with exact shortfall.",
+  "input": {
+    "quantity": 120,
+    "fairness_cap_bps": 10000,
+    "members": [
+      {"member_id": "m01", "name": "A", "daily_rate_units": 5, "available_days": 10, "capacity_units": 50, "recent_units": 0, "opted_in": true},
+      {"member_id": "m02", "name": "B", "daily_rate_units": 5, "available_days": 10, "capacity_units": 50, "recent_units": 0, "opted_in": true}
+    ]
+  },
+  "expected": {
+    "ok": false,
+    "error_code": "INFEASIBLE",
+    "shortfall": 20
+  },
+  "derivation": "sum(cap_i) = 50 + 50 = 100 < quantity 120 -> INFEASIBLE with shortfall = 120 - 100 = 20."
+}

@@ -1,0 +1,38 @@
+{
+  "id": "T-LED-2",
+  "description": "Partial acceptance: Meena reported 120 but 110 accepted (110 x ₹70 = ₹7,700); rejected 10 units remain in group fund residual.",
+  "input": {
+    "order_value_paise": 2000000,
+    "materials_paise": 480000,
+    "other_expenses_paise": 120000,
+    "leader_stipend_paise": 0,
+    "rule": {
+      "rule_type": "piece_rate",
+      "rule_version": 1,
+      "rate_paise": 7000,
+      "group_fund_pct": 0,
+      "deductions_allowed": ["advance"],
+      "include_zero_unit_members": false
+    },
+    "members": [
+      {"member_id": "mem_meena", "name": "Meena", "reported_units": 120, "accepted_units": 110, "allocated_units": 120, "deductions": [], "bonus_paise": 0},
+      {"member_id": "mem_revathi", "name": "Revathi", "reported_units": 80, "accepted_units": 80, "allocated_units": 80, "deductions": [], "bonus_paise": 0}
+    ]
+  },
+  "expected": {
+    "ok": true,
+    "pool_paise": 1400000,
+    "group_fund_paise": 0,
+    "leader_stipend_paise": 0,
+    "total_gross_paise": 1330000,
+    "total_net_paise": 1330000,
+    "residual_to_fund_paise": 70000,
+    "rounding_paise": 0,
+    "lines": [
+      {"member_id": "mem_meena", "kind": "earning", "units": 110, "rate_paise": 7000, "amount_paise": 770000},
+      {"member_id": "mem_revathi", "kind": "earning", "units": 80, "rate_paise": 7000, "amount_paise": 560000},
+      {"member_id": null, "kind": "fund", "units": null, "rate_paise": null, "amount_paise": 70000}
+    ]
+  },
+  "derivation": "pool = 2000000 - 480000 - 120000 = 1400000 (₹14,000). Meena: 110 * 7000 = 770000; Revathi: 80 * 7000 = 560000; total_gross = 1330000; residual = 1400000 - 1330000 = 70000 (10 rejected units * ₹70) -> fund line."
+}

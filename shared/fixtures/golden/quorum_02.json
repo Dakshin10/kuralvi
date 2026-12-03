@@ -1,0 +1,23 @@
+{
+  "id": "T-Q-2",
+  "description": "Dispute withdraws member ack, dropping acks below ceil(0.5 * 4) = 2 and blocking release.",
+  "input": {
+    "ledger_verified": true,
+    "open_disputes": 1,
+    "dispute_window_closed": true,
+    "leader_id": "mem_kavitha",
+    "leader_approved": true,
+    "second_approver_id": "mem_selvi",
+    "second_approver_approved": true,
+    "members_with_lines": 4,
+    "acked_member_ids": ["mem_meena", "mem_jaya"],
+    "disputing_member_ids": ["mem_jaya"]
+  },
+  "expected": {
+    "allowed": false,
+    "effective_acks": 1,
+    "required_acks": 2,
+    "missing": ["open_disputes", "member_acks"]
+  },
+  "derivation": "effective_acks = |{mem_meena, mem_jaya} - {mem_jaya}| = 1 < ceil(0.5 * 4) = 2, and open_disputes = 1 > 0 -> allowed=false, missing=['open_disputes', 'member_acks']."
+}

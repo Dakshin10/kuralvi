@@ -1,0 +1,35 @@
+{
+  "id": "T-ALLOC-1",
+  "description": "Mullai SHG 15 members (5x40, 5x35, 5x25 over 20 days) for 500 bags -> exact proportional match, sum = 500.",
+  "input": {
+    "quantity": 500,
+    "fairness_cap_bps": 1500,
+    "members": [
+      {"member_id": "m01", "name": "Kavitha", "daily_rate_units": 2, "available_days": 20, "capacity_units": 40, "recent_units": 0, "opted_in": true},
+      {"member_id": "m02", "name": "Selvi", "daily_rate_units": 2, "available_days": 20, "capacity_units": 40, "recent_units": 0, "opted_in": true},
+      {"member_id": "m03", "name": "Meena", "daily_rate_units": 2, "available_days": 20, "capacity_units": 40, "recent_units": 0, "opted_in": true},
+      {"member_id": "m04", "name": "Revathi", "daily_rate_units": 2, "available_days": 20, "capacity_units": 40, "recent_units": 0, "opted_in": true},
+      {"member_id": "m05", "name": "Jaya", "daily_rate_units": 2, "available_days": 20, "capacity_units": 40, "recent_units": 0, "opted_in": true},
+      {"member_id": "m06", "name": "Lakshmi", "daily_rate_units": 2, "available_days": 20, "capacity_units": 35, "recent_units": 0, "opted_in": true},
+      {"member_id": "m07", "name": "Anitha", "daily_rate_units": 2, "available_days": 20, "capacity_units": 35, "recent_units": 0, "opted_in": true},
+      {"member_id": "m08", "name": "Priya", "daily_rate_units": 2, "available_days": 20, "capacity_units": 35, "recent_units": 0, "opted_in": true},
+      {"member_id": "m09", "name": "Devi", "daily_rate_units": 2, "available_days": 20, "capacity_units": 35, "recent_units": 0, "opted_in": true},
+      {"member_id": "m10", "name": "Kala", "daily_rate_units": 2, "available_days": 20, "capacity_units": 35, "recent_units": 0, "opted_in": true},
+      {"member_id": "m11", "name": "Uma", "daily_rate_units": 1, "available_days": 20, "capacity_units": 25, "recent_units": 0, "opted_in": true},
+      {"member_id": "m12", "name": "Saraswathi", "daily_rate_units": 1, "available_days": 20, "capacity_units": 25, "recent_units": 0, "opted_in": true},
+      {"member_id": "m13", "name": "Malathi", "daily_rate_units": 1, "available_days": 20, "capacity_units": 25, "recent_units": 0, "opted_in": true},
+      {"member_id": "m14", "name": "Geetha", "daily_rate_units": 1, "available_days": 20, "capacity_units": 25, "recent_units": 0, "opted_in": true},
+      {"member_id": "m15", "name": "Rani", "daily_rate_units": 1, "available_days": 20, "capacity_units": 25, "recent_units": 0, "opted_in": true}
+    ]
+  },
+  "expected": {
+    "ok": true,
+    "allocations": {
+      "m01": 40, "m02": 40, "m03": 40, "m04": 40, "m05": 40,
+      "m06": 35, "m07": 35, "m08": 35, "m09": 35, "m10": 35,
+      "m11": 25, "m12": 25, "m13": 25, "m14": 25, "m15": 25
+    },
+    "total_allocated": 500
+  },
+  "derivation": "total_capacity = 5*40 + 5*35 + 5*25 = 200 + 175 + 125 = 500; fairness_cap = 15% * 500 = 75; raw_i = 500 * capacity_i / 500 = capacity_i <= 75; remainder = 0; sum = 500."
+}

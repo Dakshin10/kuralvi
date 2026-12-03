@@ -1,0 +1,25 @@
+{
+  "id": "T-ALLOC-5",
+  "description": "Rotation tie-break prefers members with fewer recent units, then member_id.",
+  "input": {
+    "quantity": 42,
+    "fairness_cap_bps": 10000,
+    "members": [
+      {"member_id": "m01", "name": "A", "daily_rate_units": 2, "available_days": 20, "capacity_units": 40, "recent_units": 100, "opted_in": true},
+      {"member_id": "m02", "name": "B", "daily_rate_units": 2, "available_days": 20, "capacity_units": 40, "recent_units": 20, "opted_in": true},
+      {"member_id": "m03", "name": "C", "daily_rate_units": 2, "available_days": 20, "capacity_units": 40, "recent_units": 60, "opted_in": true},
+      {"member_id": "m04", "name": "D", "daily_rate_units": 2, "available_days": 20, "capacity_units": 40, "recent_units": 20, "opted_in": true}
+    ]
+  },
+  "expected": {
+    "ok": true,
+    "allocations": {
+      "m01": 10,
+      "m02": 11,
+      "m03": 10,
+      "m04": 11
+    },
+    "total_allocated": 42
+  },
+  "derivation": "total_capacity = 160; raw_i = 42 * 40 / 160 = 10.5 -> base = [10, 10, 10, 10], rem = 2. All remainder numerators = 80; sorted by recent_units asc then member_id asc -> m02 (20), m04 (20), m03 (60), m01 (100) -> m02 and m04 receive +1 -> [10, 11, 10, 11]."
+}

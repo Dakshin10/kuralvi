@@ -1,0 +1,23 @@
+{
+  "id": "T-ALLOC-3",
+  "description": "Largest-remainder split with tie-break and deterministic output.",
+  "input": {
+    "quantity": 55,
+    "fairness_cap_bps": 10000,
+    "members": [
+      {"member_id": "m01", "name": "A", "daily_rate_units": 5, "available_days": 10, "capacity_units": 50, "recent_units": 20, "opted_in": true},
+      {"member_id": "m02", "name": "B", "daily_rate_units": 3, "available_days": 10, "capacity_units": 30, "recent_units": 10, "opted_in": true},
+      {"member_id": "m03", "name": "C", "daily_rate_units": 2, "available_days": 10, "capacity_units": 20, "recent_units": 0, "opted_in": true}
+    ]
+  },
+  "expected": {
+    "ok": true,
+    "allocations": {
+      "m01": 27,
+      "m02": 17,
+      "m03": 11
+    },
+    "total_allocated": 55
+  },
+  "derivation": "total_capacity = 100. raw = [27.5, 16.5, 11.0]; base = [27, 16, 11] (sum 54, rem 1). Remainder numerator = [50, 50, 0]; tie between m01 and m02 broken by lower recent_units (m02: 10 < m01: 20) -> m02 gets +1 -> [27, 17, 11]."
+}

@@ -1,0 +1,45 @@
+{
+  "id": "T-FC-2",
+  "description": "Behind-schedule member (10/40 in 8 days, 12 days left) -> eta_days=24, days_late=12, at_risk=true.",
+  "input": {
+    "days_elapsed": 8,
+    "days_remaining": 12,
+    "members": [
+      {
+        "member_id": "mem_jaya",
+        "allocated_units": 40,
+        "completed_units": 10,
+        "days_since_last_report": 0
+      },
+      {
+        "member_id": "mem_meena",
+        "allocated_units": 40,
+        "completed_units": 20,
+        "days_since_last_report": 0
+      }
+    ]
+  },
+  "expected": {
+    "order_days_late": 12,
+    "alert_required": true,
+    "members": [
+      {
+        "member_id": "mem_jaya",
+        "remaining_units": 30,
+        "eta_days": 24,
+        "days_late": 12,
+        "no_report_flag": false,
+        "at_risk": true
+      },
+      {
+        "member_id": "mem_meena",
+        "remaining_units": 20,
+        "eta_days": 8,
+        "days_late": 0,
+        "no_report_flag": false,
+        "at_risk": false
+      }
+    ]
+  },
+  "derivation": "Jaya: remaining=30, eta = ceil(30 * 8 / 10) = 24, days_late = 24 - 12 = 12 -> at_risk. Meena: remaining=20, eta = ceil(20 * 8 / 20) = 8 <= 12 -> days_late = 0."
+}

@@ -1,0 +1,57 @@
+{
+  "id": "T-LED-3",
+  "description": "Advance deduction requires approval_id; net is clamped to >= 0 when approved deduction exceeds gross.",
+  "input": {
+    "order_value_paise": 500000,
+    "materials_paise": 120000,
+    "other_expenses_paise": 30000,
+    "leader_stipend_paise": 0,
+    "rule": {
+      "rule_type": "piece_rate",
+      "rule_version": 1,
+      "rate_paise": 7000,
+      "group_fund_pct": 0,
+      "deductions_allowed": ["advance"],
+      "include_zero_unit_members": false
+    },
+    "members": [
+      {
+        "member_id": "mem_jaya",
+        "name": "Jaya",
+        "accepted_units": 10,
+        "allocated_units": 10,
+        "deductions": [
+          {"type": "advance", "amount_paise": 100000, "approval_id": "apr_adv_001"}
+        ],
+        "bonus_paise": 0
+      },
+      {
+        "member_id": "mem_meena",
+        "name": "Meena",
+        "accepted_units": 40,
+        "allocated_units": 40,
+        "deductions": [
+          {"type": "advance", "amount_paise": 50000, "approval_id": "apr_adv_002"}
+        ],
+        "bonus_paise": 0
+      }
+    ]
+  },
+  "expected": {
+    "ok": true,
+    "pool_paise": 350000,
+    "group_fund_paise": 0,
+    "leader_stipend_paise": 0,
+    "total_gross_paise": 350000,
+    "total_net_paise": 230000,
+    "residual_to_fund_paise": 0,
+    "rounding_paise": 0,
+    "lines": [
+      {"member_id": "mem_jaya", "kind": "deduction", "units": null, "rate_paise": null, "amount_paise": -70000},
+      {"member_id": "mem_jaya", "kind": "earning", "units": 10, "rate_paise": 7000, "amount_paise": 70000},
+      {"member_id": "mem_meena", "kind": "deduction", "units": null, "rate_paise": null, "amount_paise": -50000},
+      {"member_id": "mem_meena", "kind": "earning", "units": 40, "rate_paise": 7000, "amount_paise": 280000}
+    ]
+  },
+  "derivation": "pool = 500000 - 120000 - 30000 = 350000. Jaya: gross = 10*7000 = 70000, approved advance = 100000 -> capped deduction = -70000, net = max(0, 70000 - 100000) = 0. Meena: gross = 280000, deduction = -50000, net = 230000. total_net = 230000."
+}

@@ -1,0 +1,63 @@
+{
+  "id": "T-LED-1",
+  "description": "Reconciled Mullai SHG example: 500 x ₹70 = ₹35,000; pool = ₹50,000 - ₹12,000 - ₹3,000 = ₹35,000; residual = 0.",
+  "input": {
+    "order_value_paise": 5000000,
+    "materials_paise": 1200000,
+    "other_expenses_paise": 300000,
+    "leader_stipend_paise": 0,
+    "rule": {
+      "rule_type": "piece_rate",
+      "rule_version": 1,
+      "rate_paise": 7000,
+      "group_fund_pct": 0,
+      "deductions_allowed": ["advance"],
+      "include_zero_unit_members": false
+    },
+    "members": [
+      {"member_id": "m01", "name": "Kavitha", "accepted_units": 40, "allocated_units": 40, "deductions": [], "bonus_paise": 0},
+      {"member_id": "m02", "name": "Selvi", "accepted_units": 40, "allocated_units": 40, "deductions": [], "bonus_paise": 0},
+      {"member_id": "m03", "name": "Meena", "accepted_units": 40, "allocated_units": 40, "deductions": [], "bonus_paise": 0},
+      {"member_id": "m04", "name": "Revathi", "accepted_units": 40, "allocated_units": 40, "deductions": [], "bonus_paise": 0},
+      {"member_id": "m05", "name": "Jaya", "accepted_units": 40, "allocated_units": 40, "deductions": [], "bonus_paise": 0},
+      {"member_id": "m06", "name": "Lakshmi", "accepted_units": 35, "allocated_units": 35, "deductions": [], "bonus_paise": 0},
+      {"member_id": "m07", "name": "Anitha", "accepted_units": 35, "allocated_units": 35, "deductions": [], "bonus_paise": 0},
+      {"member_id": "m08", "name": "Priya", "accepted_units": 35, "allocated_units": 35, "deductions": [], "bonus_paise": 0},
+      {"member_id": "m09", "name": "Devi", "accepted_units": 35, "allocated_units": 35, "deductions": [], "bonus_paise": 0},
+      {"member_id": "m10", "name": "Kala", "accepted_units": 35, "allocated_units": 35, "deductions": [], "bonus_paise": 0},
+      {"member_id": "m11", "name": "Uma", "accepted_units": 25, "allocated_units": 25, "deductions": [], "bonus_paise": 0},
+      {"member_id": "m12", "name": "Saraswathi", "accepted_units": 25, "allocated_units": 25, "deductions": [], "bonus_paise": 0},
+      {"member_id": "m13", "name": "Malathi", "accepted_units": 25, "allocated_units": 25, "deductions": [], "bonus_paise": 0},
+      {"member_id": "m14", "name": "Geetha", "accepted_units": 25, "allocated_units": 25, "deductions": [], "bonus_paise": 0},
+      {"member_id": "m15", "name": "Rani", "accepted_units": 25, "allocated_units": 25, "deductions": [], "bonus_paise": 0}
+    ]
+  },
+  "expected": {
+    "ok": true,
+    "pool_paise": 3500000,
+    "group_fund_paise": 0,
+    "leader_stipend_paise": 0,
+    "total_gross_paise": 3500000,
+    "total_net_paise": 3500000,
+    "residual_to_fund_paise": 0,
+    "rounding_paise": 0,
+    "lines": [
+      {"member_id": "m01", "kind": "earning", "units": 40, "rate_paise": 7000, "amount_paise": 280000},
+      {"member_id": "m02", "kind": "earning", "units": 40, "rate_paise": 7000, "amount_paise": 280000},
+      {"member_id": "m03", "kind": "earning", "units": 40, "rate_paise": 7000, "amount_paise": 280000},
+      {"member_id": "m04", "kind": "earning", "units": 40, "rate_paise": 7000, "amount_paise": 280000},
+      {"member_id": "m05", "kind": "earning", "units": 40, "rate_paise": 7000, "amount_paise": 280000},
+      {"member_id": "m06", "kind": "earning", "units": 35, "rate_paise": 7000, "amount_paise": 245000},
+      {"member_id": "m07", "kind": "earning", "units": 35, "rate_paise": 7000, "amount_paise": 245000},
+      {"member_id": "m08", "kind": "earning", "units": 35, "rate_paise": 7000, "amount_paise": 245000},
+      {"member_id": "m09", "kind": "earning", "units": 35, "rate_paise": 7000, "amount_paise": 245000},
+      {"member_id": "m10", "kind": "earning", "units": 35, "rate_paise": 7000, "amount_paise": 245000},
+      {"member_id": "m11", "kind": "earning", "units": 25, "rate_paise": 7000, "amount_paise": 175000},
+      {"member_id": "m12", "kind": "earning", "units": 25, "rate_paise": 7000, "amount_paise": 175000},
+      {"member_id": "m13", "kind": "earning", "units": 25, "rate_paise": 7000, "amount_paise": 175000},
+      {"member_id": "m14", "kind": "earning", "units": 25, "rate_paise": 7000, "amount_paise": 175000},
+      {"member_id": "m15", "kind": "earning", "units": 25, "rate_paise": 7000, "amount_paise": 175000}
+    ]
+  },
+  "derivation": "pool = 5000000 - 1200000 - 300000 = 3500000 paise (₹35,000). 5*40*7000 + 5*35*7000 + 5*25*7000 = 1400000 + 1225000 + 875000 = 3500000. residual = 0."
+}
