@@ -9,3 +9,4 @@ export 'src/money.dart';
 export 'src/order_state_machine.dart';
 export 'src/quorum.dart';
 export 'src/reassignment.dart';
+export 'src/sha256.dart';
