@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Enforce docs/24-project-structure.md package dependency rules."""
+"""Enforce docs/24 package dependency rules and docs/15 colour-token isolation."""
 
 from __future__ import annotations
 
@@ -19,6 +19,7 @@ FORBIDDEN_WEB_PACKAGES = (
 )
 
 IMPORT_RE = re.compile(r"""^\s*(?:import|export)\s+['"]package:([^/'"]+)""", re.MULTILINE)
+COLOR_LITERAL_RE = re.compile(r"\b(?:Color\s*\(|Color\.from|Colors\.)")
 
 
 def check_kuralvi_domain() -> list[str]:
@@ -61,13 +62,32 @@ def check_dashboard_web() -> list[str]:
     return errors
 
 
+def check_color_tokens() -> list[str]:
+    """Enforce docs/15: raw colour literals only exist inside packages/kuralvi_ui."""
+    errors: list[str] = []
+    scan_roots = [ROOT / "apps", ROOT / "packages"]
+    allowed_prefix = ROOT / "packages" / "kuralvi_ui"
+    for root in scan_roots:
+        for dart_file in root.rglob("*.dart"):
+            if dart_file.is_relative_to(allowed_prefix):
+                continue
+            rel = dart_file.relative_to(ROOT)
+            for lineno, line in enumerate(dart_file.read_text(encoding="utf-8").splitlines(), 1):
+                code = line.split("//", 1)[0]
+                if COLOR_LITERAL_RE.search(code):
+                    errors.append(
+                        f"{rel}:{lineno}: raw colour literal forbidden outside kuralvi_ui: {line.strip()}"
+                    )
+    return errors
+
+
 def main() -> int:
-    errors = check_kuralvi_domain() + check_dashboard_web()
+    errors = check_kuralvi_domain() + check_dashboard_web() + check_color_tokens()
     if errors:
         for err in errors:
-            print(f"DEPENDENCY RULE VIOLATION: {err}", file=sys.stderr)
+            print(f"RULE VIOLATION: {err}", file=sys.stderr)
         return 1
-    print("Dependency rules check passed.")
+    print("Dependency and colour-token rules check passed.")
     return 0
 
 

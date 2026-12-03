@@ -14,6 +14,20 @@ dependencies:
   kuralvi_l10n: ^0.1.0
 
 dev_dependencies:
+  flutter_localizations:
+    sdk: flutter
   flutter_test:
     sdk: flutter
   very_good_analysis: ^7.0.0
+
+flutter:
+  fonts:
+    - family: NotoSansTamil
+      fonts:
+        - asset: assets/fonts/NotoSansTamil-Regular.ttf
+    - family: NotoSans
+      fonts:
+        - asset: assets/fonts/NotoSans-Regular.ttf
+    - family: BalooThambi2
+      fonts:
+        - asset: assets/fonts/BalooThambi2-Regular.ttf

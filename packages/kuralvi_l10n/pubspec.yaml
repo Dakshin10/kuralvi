@@ -1,5 +1,5 @@
 name: kuralvi_l10n
-description: Localization (Tamil and English ARB) and Tamil number verbaliser for Kuralvi.
+description: Localization (Tamil and English ARB) and Tamil number verbaliser/parser for Kuralvi.
 version: 0.1.0
 publish_to: none
 resolution: workspace
@@ -19,3 +19,6 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   very_good_analysis: ^7.0.0
+
+flutter:
+  generate: true

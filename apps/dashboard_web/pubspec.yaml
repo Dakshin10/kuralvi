@@ -10,6 +10,8 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   kuralvi_api: ^0.1.0
   kuralvi_domain: ^0.1.0
   kuralvi_l10n: ^0.1.0
