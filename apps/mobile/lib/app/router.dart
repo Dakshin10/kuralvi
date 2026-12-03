@@ -6,8 +6,11 @@ import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/shells.dart';
 import 'package:kuralvi_mobile/features/shared/component_gallery_screen.dart';
+import 'package:kuralvi_mobile/features/shared/m05_voice_capture_modal.dart';
 import 'package:kuralvi_mobile/features/shared/placeholder_screen.dart';
 import 'package:kuralvi_mobile/features/shared/s01_language_screen.dart';
+import 'package:kuralvi_mobile/features/shared/s05_model_download_screen.dart';
+import 'package:kuralvi_mobile/features/shared/s06_mic_test_screen.dart';
 
 /// Normalizes incoming `kuralvi://` deep links (`docs/11` §7) to GoRouter paths.
 String normalizeKuralviDeepLink(Uri uri) {
@@ -98,17 +101,11 @@ GoRouter createKuralviRouter(
       ),
       GoRoute(
         path: '/s05',
-        builder: (_, __) => const PlaceholderScreen(
-          screenId: 'S05',
-          title: 'Model download',
-        ),
+        builder: (_, __) => const S05ModelDownloadScreen(),
       ),
       GoRoute(
         path: '/s06',
-        builder: (_, __) => const PlaceholderScreen(
-          screenId: 'S06',
-          title: 'Mic test',
-        ),
+        builder: (_, __) => const S06MicTestScreen(),
       ),
       GoRoute(
         path: '/settings',
@@ -140,11 +137,8 @@ GoRouter createKuralviRouter(
       // Member fullscreen voice capture & modal routes (`docs/11` §2)
       GoRoute(
         path: '/m/speak',
-        builder: (_, state) => PlaceholderScreen(
-          screenId: 'M05',
-          title: 'Voice capture',
-          subtitle:
-              'Intent: ${state.uri.queryParameters['intent'] ?? 'general'}',
+        builder: (_, state) => M05VoiceCaptureScreen(
+          intentHint: state.uri.queryParameters['intent'] ?? 'general',
         ),
       ),
       GoRoute(

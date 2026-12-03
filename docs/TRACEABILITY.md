@@ -6,10 +6,10 @@ Maps every Functional Requirement (`01-product-spec.md` §3) to screens (`12`–
 
 | ID | Requirement Summary | Priority | Screens (`12`–`14`) | Tools (`07` §3) | Tests (`18` §3) | Phase |
 |---|---|---|---|---|---|---|
-| **FR-01** | Leader creates order by voice or form + read-back confirm | Must | L02, L03 | `create_order_draft`, `confirm_order` | `number_test.dart` (T-NLU-1, T-NLU-2); T-NLU-4, T-NLU-5 pending | M2 (NLU/UI) |
+| **FR-01** | Leader creates order by voice or form + read-back confirm | Must | L02, L03 | `create_order_draft`, `confirm_order` | `number_test.dart` (T-NLU-1..2), `nlu_grammar_test.dart` (T-NLU-1,2,4,5), `voice_pipeline_test.dart`, `m05_voice_modal_test.dart` | M2 (Voice/Rules NLU) |
 | **FR-02** | Feasibility & costing + BOM + loss warning | Must | L04 | `check_feasibility`, `cost_order` | `cost_01..03.json` (T-COST-1..3: `test_domain_golden.py`, `golden_test.dart`) | M1 (domain) |
 | **FR-03** | Fair allocation proposal with reasons; leader edits & approves | Must | L05, M03 | `propose_allocation` | `alloc_01..05.json` (T-ALLOC-1..5) + 1,000-case property (`test_domain_properties.py`, `property_test.dart`) | M1 (domain) |
-| **FR-04** | Member reports progress by voice or tap + read-back | Must | M04, M05 | `record_progress` | `number_test.dart` (T-NLU-1, T-NLU-2); T-NLU-3, T-VOICE-1 (`speak_numbers`) | M2 (NLU/UI) |
+| **FR-04** | Member reports progress by voice or tap + read-back | Must | M04, M05 | `record_progress` | `number_test.dart`, `nlu_grammar_test.dart` (T-NLU-1,2,4,5; consent-off), `voice_pipeline_test.dart` (recorder/VAD, STT retry->keypad, TTS, ModelRegistry), `m05_voice_modal_test.dart` | M2 (Voice/Rules NLU) |
 | **FR-05** | Delay detection & forecast finish per member/order | Must | L06, L07, W04 | `monitor_order` | `forecast_01..02.json` (T-FC-1..2: `test_domain_golden.py`, `golden_test.dart`), `test_jobs_seed.py` (`daily-monitor`) | M4B (domain + job) |
 | **FR-06** | Reassignment proposal to spare-capacity members | Must | L07 | `propose_reassignment`, `draft_buyer_extension` | `reassign_01..03.json` (T-RE-1..3: `test_domain_golden.py`, `golden_test.dart`) | M1 (domain) |
 | **FR-07** | Deterministic ledger from group-agreed rules | Must | L08, W06 | `compute_ledger`, `publish_ledger` | `ledger_01..08.json` (T-LED-1..8) + property + `check_parity.py` | M1 (domain) |
