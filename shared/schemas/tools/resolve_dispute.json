@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kuralvi.dev/schemas/tools/resolve_dispute.json",
+  "title": "resolve_dispute",
+  "description": "Leader resolves a dispute and triggers deterministic recompute (docs/07 §3).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["dispute_id", "decision", "note"],
+  "properties": {
+    "dispute_id": { "type": "string", "format": "uuid" },
+    "decision": { "type": "string", "enum": ["accept", "reject"] },
+    "note": { "type": "string", "minLength": 1 }
+  }
+}

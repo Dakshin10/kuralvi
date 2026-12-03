@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kuralvi.dev/schemas/tools/record_progress.json",
+  "title": "record_progress",
+  "description": "Record daily member progress (docs/07 §3).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["order_id", "member_id", "units", "date"],
+  "properties": {
+    "order_id": { "type": "string", "format": "uuid" },
+    "member_id": { "type": "string", "format": "uuid" },
+    "units": { "type": "integer", "minimum": 1 },
+    "date": { "type": "string", "format": "date" }
+  }
+}

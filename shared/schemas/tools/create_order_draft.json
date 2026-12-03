@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kuralvi.dev/schemas/tools/create_order_draft.json",
+  "title": "create_order_draft",
+  "description": "Create a draft order from extracted fields (docs/07 §3).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["product", "quantity", "deadline", "price_paise"],
+  "properties": {
+    "product": { "type": "string", "minLength": 1 },
+    "quantity": { "type": "integer", "minimum": 1 },
+    "deadline": { "type": "string", "format": "date" },
+    "price_paise": { "type": "integer", "minimum": 0 },
+    "buyer": { "type": ["string", "null"] }
+  }
+}

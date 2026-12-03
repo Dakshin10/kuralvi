@@ -1,0 +1,33 @@
+name: Build Release APK
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.38.3"
+          channel: stable
+          cache: true
+      - run: dart pub get
+      - run: cd apps/mobile && flutter build apk --release
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python scripts/check_secrets.py
+      - name: Upload APK artifact (skeleton)
+        uses: actions/upload-artifact@v4
+        with:
+          name: kuralvi-mobile-release-apk
+          path: apps/mobile/build/app/outputs/flutter-apk/app-release.apk

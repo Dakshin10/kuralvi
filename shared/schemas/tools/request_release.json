@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kuralvi.dev/schemas/tools/request_release.json",
+  "title": "request_release",
+  "description": "Server-only, quorum-gated simulated payout release (docs/07 §3).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ledger_id"],
+  "properties": {
+    "ledger_id": { "type": "string", "format": "uuid" }
+  }
+}

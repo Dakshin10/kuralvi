@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kuralvi.dev/schemas/tools/draft_buyer_extension.json",
+  "title": "draft_buyer_extension",
+  "description": "Draft a buyer deadline extension proposal (docs/07 §3).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["order_id", "days"],
+  "properties": {
+    "order_id": { "type": "string", "format": "uuid" },
+    "days": { "type": "integer", "minimum": 1 }
+  }
+}

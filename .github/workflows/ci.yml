@@ -1,0 +1,63 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  checks:
+    name: Dependency rules & secret scan
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: python scripts/check_dependencies.py
+      - run: python scripts/check_secrets.py
+
+  dart-flutter:
+    name: Dart & Flutter analyze + test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.38.3"
+          channel: stable
+          cache: true
+      - run: dart pub get
+      - run: dart analyze --fatal-infos
+      - run: flutter test packages/kuralvi_domain
+      - run: flutter test packages/kuralvi_l10n
+      - run: flutter test packages/kuralvi_ui
+      - run: flutter test packages/kuralvi_api
+      - run: flutter test apps/mobile
+      - run: flutter test apps/dashboard_web
+
+  python-server:
+    name: Python server lint + pytest
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v5
+        with:
+          version: "0.7.8"
+          enable-cache: true
+      - run: uv python install 3.12
+      - run: uv sync --frozen
+      - run: uv run ruff check .
+      - run: uv run pytest
+
+  fixtures-parity:
+    name: Golden fixtures parity (Dart vs Python)
+    runs-on: ubuntu-latest
+    needs: [dart-flutter, python-server]
+    steps:
+      - uses: actions/checkout@v4
+      - run: echo "Fixtures parity job placeholder (activated in Phase 1 / M1)"

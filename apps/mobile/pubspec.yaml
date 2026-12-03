@@ -1,0 +1,24 @@
+name: kuralvi_mobile
+description: "Kuralvi (குரல்வி) — offline-first, voice-first SHG order fulfilment and pay app."
+publish_to: none
+version: 0.1.0+1
+resolution: workspace
+
+environment:
+  sdk: ^3.10.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  kuralvi_api: ^0.1.0
+  kuralvi_domain: ^0.1.0
+  kuralvi_l10n: ^0.1.0
+  kuralvi_ui: ^0.1.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  very_good_analysis: ^7.0.0
+
+flutter:
+  uses-material-design: true

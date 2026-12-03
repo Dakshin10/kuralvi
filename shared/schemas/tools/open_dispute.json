@@ -1,0 +1,17 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kuralvi.dev/schemas/tools/open_dispute.json",
+  "title": "open_dispute",
+  "description": "Raise a dispute on a ledger line (docs/07 §3).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ledger_line_id", "reason"],
+  "properties": {
+    "ledger_line_id": { "type": "string", "format": "uuid" },
+    "reason": {
+      "type": "string",
+      "enum": ["units_wrong", "rate_wrong", "deduction_wrong", "other"]
+    },
+    "claimed_units": { "type": ["integer", "null"], "minimum": 0 }
+  }
+}

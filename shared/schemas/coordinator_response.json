@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kuralvi.dev/schemas/coordinator_response.json",
+  "title": "CoordinatorResponse",
+  "description": "Web AI coordinator response schema (Lyzr / Groq LangGraph).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["answer_ta", "answer_en", "citations", "suggest_plan"],
+  "properties": {
+    "answer_ta": {
+      "type": "string"
+    },
+    "answer_en": {
+      "type": "string"
+    },
+    "citations": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "suggest_plan": {
+      "type": ["object", "null"],
+      "description": "Optional read-only proposal suggestion; never auto-applied."
+    }
+  }
+}

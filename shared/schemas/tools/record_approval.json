@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kuralvi.dev/schemas/tools/record_approval.json",
+  "title": "record_approval",
+  "description": "Record leader, second approver, or member ack for a ledger (docs/07 §3).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ledger_id", "role", "decision"],
+  "properties": {
+    "ledger_id": { "type": "string", "format": "uuid" },
+    "role": { "type": "string", "enum": ["leader", "approver", "member_ack"] },
+    "decision": { "type": "string", "enum": ["approve", "reject", "ack"] }
+  }
+}

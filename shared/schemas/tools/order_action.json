@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kuralvi.dev/schemas/tools/order_action.json",
+  "title": "order_action",
+  "description": "Shared input schema for order-scoped tools: check_feasibility, confirm_order, propose_allocation, monitor_order, propose_reassignment, compute_ledger (docs/07 §3).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["order_id"],
+  "properties": {
+    "order_id": { "type": "string", "format": "uuid" }
+  }
+}

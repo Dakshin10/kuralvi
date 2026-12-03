@@ -1,0 +1,12 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kuralvi.dev/schemas/tools/publish_ledger.json",
+  "title": "publish_ledger",
+  "description": "Publish a draft ledger and start the dispute window (docs/07 §3).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ledger_id"],
+  "properties": {
+    "ledger_id": { "type": "string", "format": "uuid" }
+  }
+}

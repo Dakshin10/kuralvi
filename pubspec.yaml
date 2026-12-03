@@ -1,0 +1,13 @@
+name: kuralvi_workspace
+publish_to: none
+
+environment:
+  sdk: ^3.10.0
+
+workspace:
+  - packages/kuralvi_domain
+  - packages/kuralvi_l10n
+  - packages/kuralvi_ui
+  - packages/kuralvi_api
+  - apps/mobile
+  - apps/dashboard_web

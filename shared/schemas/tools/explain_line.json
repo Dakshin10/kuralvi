@@ -1,0 +1,13 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kuralvi.dev/schemas/tools/explain_line.json",
+  "title": "explain_line",
+  "description": "Explain a ledger line in simple Tamil or English (docs/07 §3).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["ledger_line_id", "lang"],
+  "properties": {
+    "ledger_line_id": { "type": "string", "format": "uuid" },
+    "lang": { "type": "string", "enum": ["ta", "en"] }
+  }
+}

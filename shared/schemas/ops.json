@@ -1,0 +1,68 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kuralvi.dev/schemas/ops.json",
+  "title": "OfflineOp",
+  "description": "Single offline change record in the Kuralvi op-log (docs/05 §4.1, docs/09 §3).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "op_id",
+    "profile_id",
+    "entity",
+    "entity_id",
+    "op_type",
+    "base_version",
+    "payload",
+    "created_at"
+  ],
+  "properties": {
+    "op_id": {
+      "type": "string",
+      "format": "uuid",
+      "description": "UUIDv7 generated on device."
+    },
+    "profile_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "entity": {
+      "type": "string",
+      "enum": [
+        "group",
+        "member",
+        "availability",
+        "consent",
+        "order",
+        "bom_line",
+        "payout_rule",
+        "allocation_line",
+        "progress_entry",
+        "delay_alert",
+        "proposal",
+        "ledger",
+        "dispute",
+        "approval",
+        "announcement"
+      ]
+    },
+    "entity_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "op_type": {
+      "type": "string",
+      "enum": ["create", "update", "delete"]
+    },
+    "base_version": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "payload": {
+      "type": "object"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  }
+}

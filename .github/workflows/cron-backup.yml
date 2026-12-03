@@ -1,0 +1,18 @@
+name: Cron Nightly Backup
+
+on:
+  schedule:
+    - cron: "30 20 * * *" # 02:00 IST (20:30 UTC)
+  workflow_dispatch:
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run pg_dump against Neon (skeleton)
+        run: |
+          if [ -z "${{ secrets.NEON_DATABASE_URL }}" ]; then
+            echo "NEON_DATABASE_URL not configured yet; skipping."
+            exit 0
+          fi
+          echo "Run pg_dump and upload encrypted artifact (7-day retention)."
