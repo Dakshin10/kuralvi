@@ -16,12 +16,15 @@ dependencies:
     sdk: flutter
   flutter_riverpod: ^2.6.1
   flutter_secure_storage: ^9.2.2
+  flutter_tts: ^4.2.5
   go_router: ^14.6.2
   kuralvi_api: ^0.1.0
   kuralvi_domain: ^0.1.0
   kuralvi_l10n: ^0.1.0
   kuralvi_ui: ^0.1.0
   path: ^1.9.0
+  record: ^6.2.1
+  sherpa_onnx: ^2.0.3
   sqlcipher_flutter_libs: ^0.6.4
   sqlite3: ^2.4.7
   workmanager: ^0.10.10
@@ -36,3 +39,5 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/audio/

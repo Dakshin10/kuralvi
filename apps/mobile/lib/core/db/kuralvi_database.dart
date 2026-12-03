@@ -775,6 +775,36 @@ class KuralviDatabase extends _$KuralviDatabase {
         );
     }
   }
+
+  // Model registry DB gateway methods (`docs/06` §6)
+
+  Future<ModelRegistryData?> getModelRegistryEntry(String name) =>
+      (select(modelRegistries)..where((t) => t.name.equals(name)))
+          .getSingleOrNull();
+
+  Future<List<ModelRegistryData>> listModelRegistryEntries() =>
+      select(modelRegistries).get();
+
+  Future<void> upsertModelRegistryEntry({
+    required String name,
+    required String kind,
+    required String version,
+    required String sha256,
+    required String path,
+    required int sizeBytes,
+    required String status,
+  }) =>
+      into(modelRegistries).insertOnConflictUpdate(
+        ModelRegistriesCompanion.insert(
+          name: name,
+          kind: kind,
+          version: version,
+          sha256: sha256,
+          path: path,
+          sizeBytes: sizeBytes,
+          status: status,
+        ),
+      );
 }
 
 /// Opens an encrypted SQLCipher Drift database (`docs/08`, `docs/16` §4).
