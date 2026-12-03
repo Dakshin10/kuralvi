@@ -11,6 +11,8 @@ void main(List<String> args) {
   var corpusPath = 'bench/corpus_50_tamil.json';
   var deviceModel = 'UNMEASURED (record real phone model)';
   var deviceRam = 'UNMEASURED (record RAM in MB)';
+  double? rulesEm;
+  double? slmEm;
 
   for (var i = 0; i < args.length; i++) {
     if (args[i] == '--corpus' && i + 1 < args.length) {
@@ -19,6 +21,10 @@ void main(List<String> args) {
       deviceModel = args[++i];
     } else if (args[i] == '--ram-mb' && i + 1 < args.length) {
       deviceRam = '${args[++i]} MB';
+    } else if (args[i] == '--rules-em' && i + 1 < args.length) {
+      rulesEm = double.tryParse(args[++i]);
+    } else if (args[i] == '--slm-em' && i + 1 < args.length) {
+      slmEm = double.tryParse(args[++i]);
     }
   }
 
@@ -64,11 +70,34 @@ void main(List<String> args) {
       '| PlatformStt (Android SpeechRecognizer ta-IN) + rules | | | | | | |',
     )
     ..writeln('| IndicConformer-ta int8 + rules | | | | | | |')
+    ..writeln(
+      '| IndicConformer-ta int8 + rules + Gemma 3 1B int4 | | | | | | |',
+    )
     ..writeln('| Whisper-small-ta int8 + rules | | | | | | |')
+    ..writeln(
+      '| Whisper-small-ta int8 + rules + Gemma 3 1B int4 | | | | | | |',
+    )
+    ..writeln('| Cloud (Groq Whisper turbo + Groq LLM) | | | | | | |')
+    ..writeln()
+    ..writeln(_formatAdr05Summary(rulesEm: rulesEm, slmEm: slmEm))
     ..writeln()
     ..writeln(
       'NOTE: Measured cells remain intentionally empty until WAV recordings '
       'from all 3 speakers are evaluated on the target phone.',
     );
   stdout.write(buf.toString());
+}
+
+String _formatAdr05Summary({double? rulesEm, double? slmEm}) {
+  if (rulesEm == null || slmEm == null) {
+    return 'ADR-05 SLM Gate: UNMEASURED — drop Gemma 3 1B int4 if measured '
+        'Slot EM gain over rules-only is < 5.0 pp (0.05).';
+  }
+  final delta = slmEm - rulesEm;
+  final deltaPct = (delta * 100).toStringAsFixed(1);
+  if (delta < 0.05 - 1e-9) {
+    return 'ADR-05 SLM Gate: DROP SLM '
+        '(+$deltaPct pp < 5.0 pp gain; ship rules-only).';
+  }
+  return 'ADR-05 SLM Gate: KEEP SLM (+$deltaPct pp >= 5.0 pp gain).';
 }

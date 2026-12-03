@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:kuralvi_mobile/core/db/kuralvi_database.dart';
 import 'package:kuralvi_mobile/core/oplog/uuidv7.dart';
 import 'package:kuralvi_mobile/core/voice/nlu/grammar.dart';
+import 'package:kuralvi_mobile/core/voice/nlu/nlu_schema_guard.dart';
 
 enum NluTierUsed { rules, slm, cloud }
 
@@ -132,13 +133,27 @@ final class NluRouter {
         !current.hasAmbiguity;
 
     if (needsEscalation && _slmHook != null) {
-      final slmCandidate = await _slmHook.extract(
+      final rawSlm = await _slmHook.extract(
         transcript: transcript,
         expectedIntentHint: expectedIntentHint,
       );
-      if (slmCandidate != null && slmCandidate.confidence >= tauNlu) {
-        current = slmCandidate;
-        tierUsed = NluTierUsed.slm;
+      if (rawSlm != null) {
+        final slmCandidate = NluHallucinationGuard.guardCandidate(
+          rawSlm,
+          transcript,
+        );
+        final upgradesUnknown =
+            current.intent == VoiceIntent.unknown &&
+            slmCandidate.intent != VoiceIntent.unknown;
+        final addsGroundedSlots =
+            slmCandidate.intent != VoiceIntent.unknown &&
+            slmCandidate.slots.length > current.slots.length;
+        if ((slmCandidate.isComplete && slmCandidate.confidence >= tauNlu) ||
+            upgradesUnknown ||
+            addsGroundedSlots) {
+          current = slmCandidate;
+          tierUsed = NluTierUsed.slm;
+        }
       }
     }
 
@@ -150,13 +165,21 @@ final class NluRouter {
         _cloudHook != null &&
         cloudAiConsented &&
         isOnline) {
-      final cloudCandidate = await _cloudHook.extract(
+      final rawCloud = await _cloudHook.extract(
         transcript: transcript,
         expectedIntentHint: expectedIntentHint,
       );
-      if (cloudCandidate != null && cloudCandidate.confidence >= tauNlu) {
-        current = cloudCandidate;
-        tierUsed = NluTierUsed.cloud;
+      if (rawCloud != null) {
+        final cloudCandidate = NluHallucinationGuard.guardCandidate(
+          rawCloud,
+          transcript,
+        );
+        if (cloudCandidate.confidence >= tauNlu ||
+            (current.intent == VoiceIntent.unknown &&
+                cloudCandidate.intent != VoiceIntent.unknown)) {
+          current = cloudCandidate;
+          tierUsed = NluTierUsed.cloud;
+        }
       }
     }
 

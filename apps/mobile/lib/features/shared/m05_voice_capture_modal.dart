@@ -194,6 +194,8 @@ class M05VoiceCaptureScreen extends ConsumerStatefulWidget {
     this.sttRouter,
     this.ttsEngine,
     this.recorder,
+    this.slmHook,
+    this.cloudHook,
     this.cloudAiConsented = false,
     this.isOnline = false,
     super.key,
@@ -203,6 +205,8 @@ class M05VoiceCaptureScreen extends ConsumerStatefulWidget {
   final SttRouter? sttRouter;
   final TtsEngine? ttsEngine;
   final VoiceRecorder? recorder;
+  final SlmExtractorHook? slmHook;
+  final CloudNluHook? cloudHook;
   final bool cloudAiConsented;
   final bool isOnline;
 
@@ -217,7 +221,11 @@ class _M05VoiceCaptureScreenState
       widget.recorder ?? VoiceRecorder(armWallClockTimers: true);
   late final bool _ownsRecorder = widget.recorder == null;
   late final TtsEngine _tts = widget.ttsEngine ?? DeviceTtsEngine();
-  final NluRouter _nlu = NluRouter(grammar: const RulesNluGrammar());
+  late final NluRouter _nlu = NluRouter(
+    grammar: const RulesNluGrammar(),
+    slmHook: widget.slmHook,
+    cloudHook: widget.cloudHook,
+  );
   final TextEditingController _typeController = TextEditingController();
 
   bool _isListening = false;
