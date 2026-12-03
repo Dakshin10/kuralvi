@@ -112,10 +112,7 @@ final class SyncOpResult {
 }
 
 final class SyncPushResponse {
-  const SyncPushResponse({
-    required this.results,
-    required this.serverTimeMs,
-  });
+  const SyncPushResponse({required this.results, required this.serverTimeMs});
 
   factory SyncPushResponse.fromJson(Map<String, dynamic> json) {
     final rawResults = (json['results'] as List<dynamic>? ?? const <dynamic>[])
@@ -221,10 +218,7 @@ final class SyncAckRequest {
 }
 
 final class SyncAckResponse {
-  const SyncAckResponse({
-    required this.acked,
-    required this.serverTimeMs,
-  });
+  const SyncAckResponse({required this.acked, required this.serverTimeMs});
 
   factory SyncAckResponse.fromJson(Map<String, dynamic> json) =>
       SyncAckResponse(

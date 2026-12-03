@@ -1,8 +1,8 @@
-# Kuralvi — Phase-Wise Implementation Tracker (Through Phase 7B)
+# Kuralvi — Phase-Wise Implementation Tracker (Through Phase 8)
 
-> **Purpose:** Tracks every implemented phase (`Phase 0 / M0` through `Phase 7B`), verified git commit history, technology stack additions, delivered product features, architectural deviations, and test coverage across the Kuralvi monorepo.
+> **Purpose:** Tracks every implemented phase (`Phase 0 / M0` through `Phase 8 / M5`), verified git commit history, technology stack additions, delivered product features, architectural deviations, and test coverage across the Kuralvi monorepo.
 
-**Current milestone status:** Core deterministic engine (`M1`), UI/L10n foundations, offline SQLCipher storage & server sync (`M4`), local voice + Rules + Gemma 3 1B int4 SLM NLU pipeline (`M2`), offline Agent Orchestrator/Tools/Monitor (`M3`), and Onboarding, Member, Approver, Operator, and Leader Non-Money UIs (`M7` through Phase 7B) are implemented and verified. Next up: Phase 8 money/payout/ledger UI & Web dashboard (`W01–W11`), Cloud AI Groq/Lyzr wiring (Phase 9), and target Android hardware benchmarks.
+**Current milestone status:** Core deterministic engine (`M1`), UI/L10n foundations, offline SQLCipher storage & server sync (`M4`), local voice + Rules + Gemma 3 1B int4 SLM NLU pipeline (`M2`), offline Agent Orchestrator/Tools/Monitor (`M3`), Onboarding/Member/Approver/Operator/Leader Non-Money UIs (`M7`), and Phase 8 Ledger, Disputes, Quorum & Simulated UPI Payout (`M5`) are implemented and verified. Next up: Flutter Web dashboard (`W01–W11`), Cloud AI Groq/Lyzr wiring (Phase 9), and target Android hardware benchmarks.
 
 ---
 
@@ -21,6 +21,7 @@
 | **Phase 6** | **M3 (Agent Core)** | `ca4f8ea` | 10-state `OrchestratorFsm`, 16 typed `OpWriter`-only tools (`AgentToolExecutor`, money-tool cloud exclusion), PIN-gated expiring proposals + supersede/regenerate (`ApprovalGate`), `<= 200`-turn `CaseMemoryService`, bilingual `AgentRecovery`, `ADR-23` 08:00 one-off `OrderMonitor`, `kDebugMode` `DemoSimulationService` → [phase-6-agent-orchestrator.md](phase-6-agent-orchestrator.md) |
 | **Phase 7A** | **M2/M4/M7 (Onboarding & Member UI)** | `ca4f8ea` | Shared onboarding `S01`–`S08` (offline `KV1.` QR join, playback-gated consent naming Groq/Lyzr, 2-fail keypad mic test, Disclosures), member screens (`M01` lockout, `M03` today target & `T-SEC-1`, `M04` voice/stepper + adjustment ops, `M10` receipts, `M11`–`M12`, `M06`–`M09` roadmap routes), `NotificationScheduler` → [phase-7a-onboarding-member-screens.md](phase-7a-onboarding-member-screens.md) |
 | **Phase 7B** | **M3/M7 (Leader & Assisted UI)** | `ca4f8ea` | Leader screens `L00–L07` & `L10–L18` (F1 voice intake/disambiguation, L04 BOM costing `THIN`/`LOSS` + Sandbox quote, L05 Auto/Manual allocation & infeasibility guard, L06/L07 Day 8 delay reassignment & Sandbox `+3d`, `L10`–`L18` QR/PIN reset/Sync diff/Rules/Audit), `L13` assisted witnessed entry, `M03`->`L09` Approver Mode, `Operator` shell subset → [phase-7b-leader-assisted-screens.md](phase-7b-leader-assisted-screens.md) |
+| **Phase 8** | **M5 (Ledger, Quorum & Payout)** | *(working tree)* | Server verify/mismatch/auto-recompute/release, `SimulatedUpiAdapter` (3x retries, zero VPA), W06/W07 read models, `kuralvi_api` `LedgerPayoutGateway`, Mobile `L08`, `L09`, `M06–M09`, single-line dispute recompute, `speakNumbers` spoken receipt → [phase-8-ledger-quorum-payout.md](phase-8-ledger-quorum-payout.md) |
 
 ---
 
@@ -86,7 +87,7 @@
 - **Logged Deviations (`docs/DEVIATIONS.md`):**
   1. **Status colour contrast adjustment:** Darkened `warning500` (`#945700`), `success500`/`moneyPaid` (`#156E44`), and `info500` (`#2458B8`) in `kuralvi_ui` to meet the >= 4.5:1 WCAG AA contrast ratio (`docs/01` §5, `docs/15` §1).
   2. **Missing spec inputs:** `docs/26-amendments.md` rows `ADR-18..ADR-25` remain `[Pending docs/28]` placeholders because `docs/28` and `docs/design/*.png` were absent when scaffolded.
-- **Not Yet Implemented (Phases 8+):**
-  - Full money UIs: `M06`–`M09` (earnings breakdown, "Why?", disputes, payout agree) and `L08`–`L09` (full ledger publish, dispute resolution, two-person quorum release, simulated UPI batch execution), plus Flutter Web dashboard pages (`W01`–`W11`).
+- **Not Yet Implemented (Phases 9+):**
+  - Flutter Web dashboard pages (`W01`–`W11`) consuming the Phase 4B/8 server read models.
   - Cloud AI endpoints (`/v1/ai/extract`, `/v1/ai/explain`, `/v1/speech/stt`, Groq primary→fallback, LangGraph coordinator chat, optional Lyzr).
   - Real Android APK release build (`build-apk.yml`), hardware Argon2id tuning on a 4 GB phone (`docs/PIN_TUNING.md`), physical 50×3 Tamil WAV recordings & benchmark fill-in (`bench/run_bench.dart`), and human sign-off on `docs/MODEL_LICENCES.md`.

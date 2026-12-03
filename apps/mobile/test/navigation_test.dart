@@ -9,13 +9,10 @@ import 'package:kuralvi_mobile/features/shared/component_gallery_screen.dart';
 
 void main() {
   group('S01 Language & ta/en switching', () {
-    testWidgets('boots to S01 and switching ta/en updates strings',
-        (tester) async {
-      await tester.pumpWidget(
-        const ProviderScope(
-          child: KuralviMobileApp(),
-        ),
-      );
+    testWidgets('boots to S01 and switching ta/en updates strings', (
+      tester,
+    ) async {
+      await tester.pumpWidget(const ProviderScope(child: KuralviMobileApp()));
       await tester.pumpAndSettle();
 
       expect(find.text('மொழியைத் தேர்வு செய்யவும்'), findsOneWidget);
@@ -113,16 +110,19 @@ void main() {
         equals(VoiceNavKind.back),
       );
       expect(
-        resolveVoiceNavigationIntent('something else', Role.member)
-            .spokenMessage,
+        resolveVoiceNavigationIntent(
+          'something else',
+          Role.member,
+        ).spokenMessage,
         equals('I can help with orders, work and earnings.'),
       );
     });
   });
 
   group('All doc 11 routes resolve in widget tree', () {
-    testWidgets('all doc 11 member, shared, and leader routes resolve',
-        (tester) async {
+    testWidgets('all doc 11 member, shared, and leader routes resolve', (
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(const Size(360, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -220,8 +220,9 @@ void main() {
       }
     });
 
-    testWidgets('debug component gallery has no overflow at 200% text scale',
-        (tester) async {
+    testWidgets('debug component gallery has no overflow at 200% text scale', (
+      tester,
+    ) async {
       await tester.binding.setSurfaceSize(const Size(360, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 

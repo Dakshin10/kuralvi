@@ -114,45 +114,42 @@ final class _StubSttEngine implements SttEngine {
 }
 
 void main() {
-  testWidgets(
-    'M05 modal renders dim overlay, level meter, partial transcript, '
-    'big Stop button, and type-instead fallback',
-    (tester) async {
-      var stopCalled = false;
-      var typeInsteadCalled = false;
+  testWidgets('M05 modal renders dim overlay, level meter, partial transcript, '
+      'big Stop button, and type-instead fallback', (tester) async {
+    var stopCalled = false;
+    var typeInsteadCalled = false;
 
-      await tester.pumpWidget(
-        _wrapApp(
-          M05VoiceCaptureModal(
-            intentHint: 'report_progress',
-            isListening: true,
-            audioLevel: 0.72,
-            partialTranscript: 'இன்று 30 பைகள்...',
-            onStopPressed: () => stopCalled = true,
-            onTypeInsteadPressed: () => typeInsteadCalled = true,
-          ),
+    await tester.pumpWidget(
+      _wrapApp(
+        M05VoiceCaptureModal(
+          intentHint: 'report_progress',
+          isListening: true,
+          audioLevel: 0.72,
+          partialTranscript: 'இன்று 30 பைகள்...',
+          onStopPressed: () => stopCalled = true,
+          onTypeInsteadPressed: () => typeInsteadCalled = true,
         ),
-      );
-      await tester.pump();
+      ),
+    );
+    await tester.pump();
 
-      expect(find.textContaining('M05'), findsOneWidget);
-      expect(find.text('இன்று 30 பைகள்...'), findsOneWidget);
-      expect(find.byKey(M05VoiceCaptureModal.levelMeterKey), findsOneWidget);
-      expect(find.byKey(M05VoiceCaptureModal.stopButtonKey), findsOneWidget);
-      expect(
-        find.byKey(M05VoiceCaptureModal.typeInsteadButtonKey),
-        findsOneWidget,
-      );
+    expect(find.textContaining('M05'), findsOneWidget);
+    expect(find.text('இன்று 30 பைகள்...'), findsOneWidget);
+    expect(find.byKey(M05VoiceCaptureModal.levelMeterKey), findsOneWidget);
+    expect(find.byKey(M05VoiceCaptureModal.stopButtonKey), findsOneWidget);
+    expect(
+      find.byKey(M05VoiceCaptureModal.typeInsteadButtonKey),
+      findsOneWidget,
+    );
 
-      await tester.tap(find.byKey(M05VoiceCaptureModal.stopButtonKey));
-      await tester.pump();
-      expect(stopCalled, isTrue);
+    await tester.tap(find.byKey(M05VoiceCaptureModal.stopButtonKey));
+    await tester.pump();
+    expect(stopCalled, isTrue);
 
-      await tester.tap(find.byKey(M05VoiceCaptureModal.typeInsteadButtonKey));
-      await tester.pump();
-      expect(typeInsteadCalled, isTrue);
-    },
-  );
+    await tester.tap(find.byKey(M05VoiceCaptureModal.typeInsteadButtonKey));
+    await tester.pump();
+    expect(typeInsteadCalled, isTrue);
+  });
 
   testWidgets(
     'M05 screen keypad fallback parses create_order to ConfirmCard and '
@@ -164,9 +161,7 @@ void main() {
 
       await tester.pumpWidget(
         _wrapApp(
-          M05VoiceCaptureScreen(
-            ttsEngine: DeviceTtsEngine(driver: ttsDriver),
-          ),
+          M05VoiceCaptureScreen(ttsEngine: DeviceTtsEngine(driver: ttsDriver)),
           container: container,
         ),
       );
@@ -300,20 +295,13 @@ void main() {
         available: false,
       );
 
-      await tester.pumpWidget(
-        _wrapApp(S05ModelDownloadScreen(ttsEngine: tts)),
-      );
+      await tester.pumpWidget(_wrapApp(S05ModelDownloadScreen(ttsEngine: tts)));
       await tester.pump();
       await tester.pumpAndSettle();
       expect(find.textContaining('Offline Tamil voice pack'), findsOneWidget);
 
       await tester.pumpWidget(
-        _wrapApp(
-          S06MicTestScreen(
-            ttsEngine: tts,
-            platformStt: unavailableStt,
-          ),
-        ),
+        _wrapApp(S06MicTestScreen(ttsEngine: tts, platformStt: unavailableStt)),
       );
       await tester.pump();
       await tester.pumpAndSettle();

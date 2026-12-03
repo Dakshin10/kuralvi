@@ -139,114 +139,124 @@ void main() {
       await db.close();
     });
 
-    test('member reads only her own lines and is denied another member',
-        () async {
-      final meena = ActiveViewer(
-        profileId: 'mem_meena',
-        groupId: groupId,
-        role: Role.member,
-      );
+    test(
+      'member reads only her own lines and is denied another member',
+      () async {
+        final meena = ActiveViewer(
+          profileId: 'mem_meena',
+          groupId: groupId,
+          role: Role.member,
+        );
 
-      final allocs = await repo.getAllocationLines(meena, orderId);
-      expect((allocs as Ok<List<AllocationLineData>>).value.length, equals(1));
-      expect(allocs.value.first.memberId, equals('mem_meena'));
+        final allocs = await repo.getAllocationLines(meena, orderId);
+        expect(
+          (allocs as Ok<List<AllocationLineData>>).value.length,
+          equals(1),
+        );
+        expect(allocs.value.first.memberId, equals('mem_meena'));
 
-      final prog = await repo.getProgressEntries(meena, orderId);
-      expect((prog as Ok<List<ProgressEntryData>>).value.length, equals(1));
-      expect(prog.value.first.memberId, equals('mem_meena'));
+        final prog = await repo.getProgressEntries(meena, orderId);
+        expect((prog as Ok<List<ProgressEntryData>>).value.length, equals(1));
+        expect(prog.value.first.memberId, equals('mem_meena'));
 
-      final ledger = await repo.getLedgerLines(meena, ledgerId);
-      expect((ledger as Ok<List<LedgerLineData>>).value.length, equals(1));
-      expect(ledger.value.first.memberId, equals('mem_meena'));
+        final ledger = await repo.getLedgerLines(meena, ledgerId);
+        expect((ledger as Ok<List<LedgerLineData>>).value.length, equals(1));
+        expect(ledger.value.first.memberId, equals('mem_meena'));
 
-      // Explicit cross-member query is rejected
-      final forbidden = await repo.getLedgerLines(
-        meena,
-        ledgerId,
-        targetMemberId: 'mem_revathi',
-      );
-      expect(forbidden, isA<Err<List<LedgerLineData>>>());
-      expect(
-        (forbidden as Err<List<LedgerLineData>>).error.code,
-        equals(DomainErrorCode.notAuthorised),
-      );
-    });
+        // Explicit cross-member query is rejected
+        final forbidden = await repo.getLedgerLines(
+          meena,
+          ledgerId,
+          targetMemberId: 'mem_revathi',
+        );
+        expect(forbidden, isA<Err<List<LedgerLineData>>>());
+        expect(
+          (forbidden as Err<List<LedgerLineData>>).error.code,
+          equals(DomainErrorCode.notAuthorised),
+        );
+      },
+    );
 
-    test('leader and approver see all lines; operator cannot read ledger',
-        () async {
-      final leader = ActiveViewer(
-        profileId: 'mem_kavitha',
-        groupId: groupId,
-        role: Role.leader,
-      );
-      final approver = ActiveViewer(
-        profileId: 'mem_selvi',
-        groupId: groupId,
-        role: Role.approver,
-      );
-      final op = ActiveViewer(
-        profileId: 'op_cafe',
-        groupId: groupId,
-        role: Role.operator,
-      );
+    test(
+      'leader and approver see all lines; operator cannot read ledger',
+      () async {
+        final leader = ActiveViewer(
+          profileId: 'mem_kavitha',
+          groupId: groupId,
+          role: Role.leader,
+        );
+        final approver = ActiveViewer(
+          profileId: 'mem_selvi',
+          groupId: groupId,
+          role: Role.approver,
+        );
+        final op = ActiveViewer(
+          profileId: 'op_cafe',
+          groupId: groupId,
+          role: Role.operator,
+        );
 
-      expect(
-        ((await repo.getLedgerLines(leader, ledgerId))
-                as Ok<List<LedgerLineData>>)
-            .value
-            .length,
-        equals(2),
-      );
-      expect(
-        ((await repo.getLedgerLines(approver, ledgerId))
-                as Ok<List<LedgerLineData>>)
-            .value
-            .length,
-        equals(2),
-      );
+        expect(
+          ((await repo.getLedgerLines(leader, ledgerId))
+                  as Ok<List<LedgerLineData>>)
+              .value
+              .length,
+          equals(2),
+        );
+        expect(
+          ((await repo.getLedgerLines(approver, ledgerId))
+                  as Ok<List<LedgerLineData>>)
+              .value
+              .length,
+          equals(2),
+        );
 
-      final opLedger = await repo.getLedgerLines(op, ledgerId);
-      expect(opLedger, isA<Err<List<LedgerLineData>>>());
-      expect(
-        (opLedger as Err<List<LedgerLineData>>).error.code,
-        equals(DomainErrorCode.notAuthorised),
-      );
-    });
+        final opLedger = await repo.getLedgerLines(op, ledgerId);
+        expect(opLedger, isA<Err<List<LedgerLineData>>>());
+        expect(
+          (opLedger as Err<List<LedgerLineData>>).error.code,
+          equals(DomainErrorCode.notAuthorised),
+        );
+      },
+    );
   });
 
   group('Demo scenario generator (reads demo_world.json)', () {
-    test('day 8 ~68% progress, Jaya >= 3 days late, reassignment valid',
-        () async {
-      final db = KuralviDatabase.forTesting(NativeDatabase.memory());
-      addTearDown(db.close);
-      final writer = OpWriter(db: db, deviceId: 'dev_demo_seed');
-      final generator = DemoScenarioGenerator(db: db, opWriter: writer);
+    test(
+      'day 8 ~68% progress, Jaya >= 3 days late, reassignment valid',
+      () async {
+        final db = KuralviDatabase.forTesting(NativeDatabase.memory());
+        addTearDown(db.close);
+        final writer = OpWriter(db: db, deviceId: 'dev_demo_seed');
+        final generator = DemoScenarioGenerator(db: db, opWriter: writer);
 
-      final summary = await generator.seedFromFile(_locateDemoWorld());
+        final summary = await generator.seedFromFile(_locateDemoWorld());
 
-      expect(summary.totalAllocated, equals(500));
-      expect(summary.memberCount, equals(15));
-      expect(summary.disputeWindowSeconds, equals(120));
+        expect(summary.totalAllocated, equals(500));
+        expect(summary.memberCount, equals(15));
+        expect(summary.disputeWindowSeconds, equals(120));
 
-      // Group progress on day 8 must be ~68% (340/500 = 68%)
-      expect(summary.day8CompletedTotal, equals(340));
-      expect(summary.day8ProgressPct, inInclusiveRange(65, 71));
+        // Group progress on day 8 must be ~68% (340/500 = 68%)
+        expect(summary.day8CompletedTotal, equals(340));
+        expect(summary.day8ProgressPct, inInclusiveRange(65, 71));
 
-      // Jaya forecast at least 3 days late
-      expect(summary.jayaForecast.atRisk, isTrue);
-      expect(summary.jayaForecast.daysLate, isNotNull);
-      expect(summary.jayaForecast.daysLate, greaterThanOrEqualTo(3));
+        // Jaya forecast at least 3 days late
+        expect(summary.jayaForecast.atRisk, isTrue);
+        expect(summary.jayaForecast.daysLate, isNotNull);
+        expect(summary.jayaForecast.daysLate, greaterThanOrEqualTo(3));
 
-      // Reassignment moves units only within donors' spare capacity, sum == 500
-      expect(summary.reassignment.movedTotal, greaterThan(0));
-      expect(summary.totalAllocatedAfterReassignment, equals(500));
-      for (final move in summary.reassignment.moves) {
-        expect(move.fromMemberId, equals('mem_jaya'));
-        expect(
-          move.units,
-          lessThanOrEqualTo(summary.donorSpareCapacity[move.toMemberId]!),
-        );
-      }
-    });
+        // Reassignment moves units only within donors' spare capacity,
+        // sum == 500
+        expect(summary.reassignment.movedTotal, greaterThan(0));
+        expect(summary.totalAllocatedAfterReassignment, equals(500));
+        for (final move in summary.reassignment.moves) {
+          expect(move.fromMemberId, equals('mem_jaya'));
+          expect(
+            move.units,
+            lessThanOrEqualTo(summary.donorSpareCapacity[move.toMemberId]!),
+          );
+        }
+      },
+    );
   });
 }

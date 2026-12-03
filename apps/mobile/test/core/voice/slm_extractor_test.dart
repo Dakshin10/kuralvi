@@ -238,31 +238,28 @@ void main() {
       },
     );
 
-    test(
-      'T-NLU-3: drops hallucinated progress units when transcript has no '
-      'number',
-      () {
-        const payload = NluExtractionPayload(
-          intent: VoiceIntent.reportProgress,
-          product: null,
-          quantity: null,
-          deadlineDays: null,
-          pricePerUnitRupees: null,
-          totalPriceRupees: null,
-          memberName: null,
-          units: 30,
-          workDate: 'today',
-        );
-        final guarded = NluHallucinationGuard.apply(
-          payload: payload,
-          transcript: 'இன்று பைகள் முடித்தேன்',
-        );
-        expect(guarded.droppedSlots, <String>['units']);
-        expect(guarded.result.slots.containsKey('units'), isFalse);
-        expect(guarded.result.clarificationSlot, 'units');
-        expect(guarded.result.clarificationQuestionTa, contains('எத்தனை'));
-      },
-    );
+    test('T-NLU-3: drops hallucinated progress units when transcript has no '
+        'number', () {
+      const payload = NluExtractionPayload(
+        intent: VoiceIntent.reportProgress,
+        product: null,
+        quantity: null,
+        deadlineDays: null,
+        pricePerUnitRupees: null,
+        totalPriceRupees: null,
+        memberName: null,
+        units: 30,
+        workDate: 'today',
+      );
+      final guarded = NluHallucinationGuard.apply(
+        payload: payload,
+        transcript: 'இன்று பைகள் முடித்தேன்',
+      );
+      expect(guarded.droppedSlots, <String>['units']);
+      expect(guarded.result.slots.containsKey('units'), isFalse);
+      expect(guarded.result.clarificationSlot, 'units');
+      expect(guarded.result.clarificationQuestionTa, contains('எத்தனை'));
+    });
   });
 
   group('FlutterGemmaSlmExtractor lifecycle, OOM, idle eviction & ADR-05', () {
@@ -283,214 +280,195 @@ void main() {
       }
     });
 
-    test(
-      'lazy-loads only after STT+rules miss, unloads STT first on T2, '
-      'unloads after 60s idle',
-      () async {
-        final registry = await _createReadyRegistry(
-          db: db,
-          rootDir: tempDir,
-          ramMb: 4096,
-          nowProvider: () => now,
-        );
+    test('lazy-loads only after STT+rules miss, unloads STT first on T2, '
+        'unloads after 60s idle', () async {
+      final registry = await _createReadyRegistry(
+        db: db,
+        rootDir: tempDir,
+        ramMb: 4096,
+        nowProvider: () => now,
+      );
 
-        var sttUnloaded = false;
-        await registry.markLoaded(
-          name: 'indicconformer-ta-int8',
-          kind: ModelKind.stt,
-          onUnload: () async => sttUnloaded = true,
-        );
+      var sttUnloaded = false;
+      await registry.markLoaded(
+        name: 'indicconformer-ta-int8',
+        kind: ModelKind.stt,
+        onUnload: () async => sttUnloaded = true,
+      );
 
-        var sttWasUnloadedBeforeGemmaLoad = false;
-        final runtime = _FakeGemmaRuntime(
-          onBeforeLoad: () {
-            sttWasUnloadedBeforeGemmaLoad =
-                sttUnloaded && registry.loadedSttModel == null;
-          },
-          nextResponse: jsonEncode(<String, Object?>{
-            'intent': 'create_order',
-            'product': 'bag',
-            'quantity': 500,
-            'deadline_days': 20,
-            'price_per_unit_rupees': 95,
-            'total_price_rupees': null,
-            'member_name': null,
-            'units': null,
-            'work_date': null,
-          }),
-        );
+      var sttWasUnloadedBeforeGemmaLoad = false;
+      final runtime = _FakeGemmaRuntime(
+        onBeforeLoad: () {
+          sttWasUnloadedBeforeGemmaLoad =
+              sttUnloaded && registry.loadedSttModel == null;
+        },
+        nextResponse: jsonEncode(<String, Object?>{
+          'intent': 'create_order',
+          'product': 'bag',
+          'quantity': 500,
+          'deadline_days': 20,
+          'price_per_unit_rupees': 95,
+          'total_price_rupees': null,
+          'member_name': null,
+          'units': null,
+          'work_date': null,
+        }),
+      );
 
-        final slm = FlutterGemmaSlmExtractor(
-          registry: registry,
-          runtime: runtime,
-          db: db,
-          nowProvider: () => now,
-        );
-        expect(runtime.loadCalls, 0);
+      final slm = FlutterGemmaSlmExtractor(
+        registry: registry,
+        runtime: runtime,
+        db: db,
+        nowProvider: () => now,
+      );
+      expect(runtime.loadCalls, 0);
 
-        final router = NluRouter(
-          grammar: const RulesNluGrammar(),
-          slmHook: slm,
-          db: db,
-          nowProvider: () => now,
-        );
+      final router = NluRouter(
+        grammar: const RulesNluGrammar(),
+        slmHook: slm,
+        db: db,
+        nowProvider: () => now,
+      );
 
-        final rulesRes = await router.route(
-          transcript: 'இன்று 30 பைகள் முடித்தேன்',
-          sttConfidence: 0.95,
-          sttEngine: 'local_indic_conformer',
-          cloudAiConsented: false,
-          isOnline: false,
-          elapsedMs: 120,
-        );
-        expect(rulesRes.tierUsed, NluTierUsed.rules);
-        expect(runtime.loadCalls, 0);
+      final rulesRes = await router.route(
+        transcript: 'இன்று 30 பைகள் முடித்தேன்',
+        sttConfidence: 0.95,
+        sttEngine: 'local_indic_conformer',
+        cloudAiConsented: false,
+        isOnline: false,
+        elapsedMs: 120,
+      );
+      expect(rulesRes.tierUsed, NluTierUsed.rules);
+      expect(runtime.loadCalls, 0);
 
-        final slmRes = await router.route(
-          transcript: 'நாளைய தேவை 500 சணல் பை 20 அவகாசம் கூலி 95',
-          sttConfidence: 0.90,
-          sttEngine: 'local_indic_conformer',
-          cloudAiConsented: false,
-          isOnline: false,
-          elapsedMs: 680,
-        );
+      final slmRes = await router.route(
+        transcript: 'நாளைய தேவை 500 சணல் பை 20 அவகாசம் கூலி 95',
+        sttConfidence: 0.90,
+        sttEngine: 'local_indic_conformer',
+        cloudAiConsented: false,
+        isOnline: false,
+        elapsedMs: 680,
+      );
 
-        expect(runtime.loadCalls, 1);
-        expect(runtime.generateCalls, 1);
-        expect(sttWasUnloadedBeforeGemmaLoad, isTrue);
-        expect(registry.loadedSlmModel, 'gemma-3-1b-int4');
-        expect(slmRes.tierUsed, NluTierUsed.slm);
-        expect(slmRes.result.intent, VoiceIntent.createOrder);
-        expect(slmRes.result.slots['quantity'], 500);
-        expect(slmRes.result.slots['deadline_days'], 20);
-        expect(slmRes.result.slots['price_per_unit_rupees'], 95);
+      expect(runtime.loadCalls, 1);
+      expect(runtime.generateCalls, 1);
+      expect(sttWasUnloadedBeforeGemmaLoad, isTrue);
+      expect(registry.loadedSlmModel, 'gemma-3-1b-int4');
+      expect(slmRes.tierUsed, NluTierUsed.slm);
+      expect(slmRes.result.intent, VoiceIntent.createOrder);
+      expect(slmRes.result.slots['quantity'], 500);
+      expect(slmRes.result.slots['deadline_days'], 20);
+      expect(slmRes.result.slots['price_per_unit_rupees'], 95);
 
-        final loadMetrics = await db.getLocalMetricsByName('slm.load_ms');
-        expect(loadMetrics, hasLength(1));
+      final loadMetrics = await db.getLocalMetricsByName('slm.load_ms');
+      expect(loadMetrics, hasLength(1));
 
-        now = now.add(const Duration(seconds: 61));
-        await registry.evictIdleModels();
-        expect(registry.loadedSlmModel, isNull);
-        expect(runtime.closeCalls, 1);
+      now = now.add(const Duration(seconds: 61));
+      await registry.evictIdleModels();
+      expect(registry.loadedSlmModel, isNull);
+      expect(runtime.closeCalls, 1);
 
-        await registry.dispose();
-      },
-    );
+      await registry.dispose();
+    });
 
-    test(
-      'T1 (< 4 GB) keeps SLM off by default; load OOM disables SLM for '
-      'session & logs slm.oom_count',
-      () async {
-        final t1Registry = await _createReadyRegistry(
-          db: db,
-          rootDir: tempDir,
-          ramMb: 3072,
-          nowProvider: () => now,
-        );
-        final t1Runtime = _FakeGemmaRuntime();
-        final t1Slm = FlutterGemmaSlmExtractor(
-          registry: t1Registry,
-          runtime: t1Runtime,
-          db: db,
-        );
-        expect(
-          await t1Slm.extract(transcript: '500 சணல் பை'),
-          isNull,
-        );
-        expect(t1Runtime.loadCalls, 0);
-        await t1Registry.dispose();
+    test('T1 (< 4 GB) keeps SLM off by default; load OOM disables SLM for '
+        'session & logs slm.oom_count', () async {
+      final t1Registry = await _createReadyRegistry(
+        db: db,
+        rootDir: tempDir,
+        ramMb: 3072,
+        nowProvider: () => now,
+      );
+      final t1Runtime = _FakeGemmaRuntime();
+      final t1Slm = FlutterGemmaSlmExtractor(
+        registry: t1Registry,
+        runtime: t1Runtime,
+        db: db,
+      );
+      expect(await t1Slm.extract(transcript: '500 சணல் பை'), isNull);
+      expect(t1Runtime.loadCalls, 0);
+      await t1Registry.dispose();
 
-        final t2Registry = await _createReadyRegistry(
-          db: db,
-          rootDir: tempDir,
-          ramMb: 4096,
-          nowProvider: () => now,
-        );
-        final oomRuntime = _FakeGemmaRuntime(
-          loadException: PlatformException(
-            code: 'OOM',
-            message:
-                'java.lang.OutOfMemoryError: Failed to allocate 550MB arena',
-          ),
-        );
-        final slm = FlutterGemmaSlmExtractor(
-          registry: t2Registry,
-          runtime: oomRuntime,
-          db: db,
-          nowProvider: () => now,
-        );
+      final t2Registry = await _createReadyRegistry(
+        db: db,
+        rootDir: tempDir,
+        ramMb: 4096,
+        nowProvider: () => now,
+      );
+      final oomRuntime = _FakeGemmaRuntime(
+        loadException: PlatformException(
+          code: 'OOM',
+          message: 'java.lang.OutOfMemoryError: Failed to allocate 550MB arena',
+        ),
+      );
+      final slm = FlutterGemmaSlmExtractor(
+        registry: t2Registry,
+        runtime: oomRuntime,
+        db: db,
+        nowProvider: () => now,
+      );
 
-        final first = await slm.extract(transcript: 'நாளைய தேவை 500 பை');
-        expect(first, isNull);
-        expect(slm.isDisabledForSession, isTrue);
-        expect(oomRuntime.loadCalls, 1);
+      final first = await slm.extract(transcript: 'நாளைய தேவை 500 பை');
+      expect(first, isNull);
+      expect(slm.isDisabledForSession, isTrue);
+      expect(oomRuntime.loadCalls, 1);
 
-        final second = await slm.extract(transcript: 'நாளைய தேவை 500 பை');
-        expect(second, isNull);
-        expect(oomRuntime.loadCalls, 1);
+      final second = await slm.extract(transcript: 'நாளைய தேவை 500 பை');
+      expect(second, isNull);
+      expect(oomRuntime.loadCalls, 1);
 
-        final oomMetrics = await db.getLocalMetricsByName('slm.oom_count');
-        expect(oomMetrics, hasLength(1));
-        expect(oomMetrics.single.valueMilli, 1000);
+      final oomMetrics = await db.getLocalMetricsByName('slm.oom_count');
+      expect(oomMetrics, hasLength(1));
+      expect(oomMetrics.single.valueMilli, 1000);
 
-        await t2Registry.dispose();
-      },
-    );
+      await t2Registry.dispose();
+    });
 
-    test(
-      'generate OOM and slow-load timeout (> 8s) disable SLM cleanly for '
-      'session',
-      () async {
-        final genRegistry = await _createReadyRegistry(
-          db: db,
-          rootDir: tempDir,
-          ramMb: 4096,
-          nowProvider: () => now,
-        );
-        final genOomRuntime = _FakeGemmaRuntime(
-          generateException: PlatformException(
-            code: 'NATIVE_ERR',
-            message: 'std::bad_alloc during inference',
-          ),
-        );
-        final genSlm = FlutterGemmaSlmExtractor(
-          registry: genRegistry,
-          runtime: genOomRuntime,
-          db: db,
-          nowProvider: () => now,
-        );
-        expect(
-          await genSlm.extract(transcript: 'நாளைய தேவை 500 பை'),
-          isNull,
-        );
-        expect(genSlm.isDisabledForSession, isTrue);
-        expect(await db.getLocalMetricsByName('slm.oom_count'), hasLength(1));
-        await genRegistry.dispose();
+    test('generate OOM and slow-load timeout (> 8s) disable SLM cleanly for '
+        'session', () async {
+      final genRegistry = await _createReadyRegistry(
+        db: db,
+        rootDir: tempDir,
+        ramMb: 4096,
+        nowProvider: () => now,
+      );
+      final genOomRuntime = _FakeGemmaRuntime(
+        generateException: PlatformException(
+          code: 'NATIVE_ERR',
+          message: 'std::bad_alloc during inference',
+        ),
+      );
+      final genSlm = FlutterGemmaSlmExtractor(
+        registry: genRegistry,
+        runtime: genOomRuntime,
+        db: db,
+        nowProvider: () => now,
+      );
+      expect(await genSlm.extract(transcript: 'நாளைய தேவை 500 பை'), isNull);
+      expect(genSlm.isDisabledForSession, isTrue);
+      expect(await db.getLocalMetricsByName('slm.oom_count'), hasLength(1));
+      await genRegistry.dispose();
 
-        final slowRegistry = await _createReadyRegistry(
-          db: db,
-          rootDir: tempDir,
-          ramMb: 4096,
-          nowProvider: () => now,
-        );
-        final slowRuntime = _FakeGemmaRuntime(
-          loadDelay: const Duration(milliseconds: 80),
-        );
-        final slowSlm = FlutterGemmaSlmExtractor(
-          registry: slowRegistry,
-          runtime: slowRuntime,
-          db: db,
-          maxLoadDuration: const Duration(milliseconds: 10),
-          nowProvider: () => now,
-        );
-        expect(
-          await slowSlm.extract(transcript: 'நாளைய தேவை 500 பை'),
-          isNull,
-        );
-        expect(slowSlm.isDisabledForSession, isTrue);
-        await slowRegistry.dispose();
-      },
-    );
+      final slowRegistry = await _createReadyRegistry(
+        db: db,
+        rootDir: tempDir,
+        ramMb: 4096,
+        nowProvider: () => now,
+      );
+      final slowRuntime = _FakeGemmaRuntime(
+        loadDelay: const Duration(milliseconds: 80),
+      );
+      final slowSlm = FlutterGemmaSlmExtractor(
+        registry: slowRegistry,
+        runtime: slowRuntime,
+        db: db,
+        maxLoadDuration: const Duration(milliseconds: 10),
+        nowProvider: () => now,
+      );
+      expect(await slowSlm.extract(transcript: 'நாளைய தேவை 500 பை'), isNull);
+      expect(slowSlm.isDisabledForSession, isTrue);
+      await slowRegistry.dispose();
+    });
 
     test(
       'app NLU behaviour is identical with SLM disabled vs no SLM hook',

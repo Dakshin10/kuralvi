@@ -13,6 +13,7 @@ from app.db import check_db_ready, engine
 from app.errors import register_exception_handlers
 from app.groups.router import router as groups_router
 from app.jobs.daily_monitor import router as daily_monitor_router
+from app.ledger.router import router as ledger_router
 from app.observability import configure_logging, configure_metrics, get_logger
 from app.rate_limit import limiter
 from app.sync.router import router as sync_router
@@ -85,6 +86,7 @@ def create_app() -> FastAPI:
 
     app.include_router(auth_router)
     app.include_router(groups_router)
+    app.include_router(ledger_router)
     app.include_router(sync_router)
     app.include_router(daily_monitor_router)
 

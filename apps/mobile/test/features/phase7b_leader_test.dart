@@ -813,7 +813,10 @@ void main() {
       await tester.tap(find.byKey(const Key('m03_approver_card')));
       await tester.pumpAndSettle();
       expect(find.textContaining('L09'), findsAtLeastNWidgets(1));
-      expect(find.textContaining('Approve / Reject'), findsOneWidget);
+      expect(
+        find.textContaining('Approver Mode (Second Approver)'),
+        findsOneWidget,
+      );
 
       // Operator mode on LeaderShell shows Home (read-only), Assist, Sync; no Orders/Approvals
       final operatorContainer = ProviderContainer(

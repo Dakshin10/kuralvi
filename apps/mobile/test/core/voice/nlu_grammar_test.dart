@@ -47,26 +47,27 @@ void main() {
     test(
       'T-NLU-1 & T-NLU-2: parses Tamil words, compounds, and code-mixed',
       () {
-      expect(parseTamilNumber('ஐநூறு'), 500);
-      expect(parseTamilNumber('இருபது'), 20);
-      expect(parseTamilNumber('இருவது'), 20);
-      expect(parseTamilNumber('ஐநூற்று இருபது'), 520);
+        expect(parseTamilNumber('ஐநூறு'), 500);
+        expect(parseTamilNumber('இருபது'), 20);
+        expect(parseTamilNumber('இருவது'), 20);
+        expect(parseTamilNumber('ஐநூற்று இருபது'), 520);
 
-      final tamilOrder = grammar.parse(
-        'ஐநூறு பைகள் இருபது நாளில் பைக்கு நூறு ரூபாய்',
-      );
-      expect(tamilOrder.intent, VoiceIntent.createOrder);
-      expect(tamilOrder.slots['quantity'], 500);
-      expect(tamilOrder.slots['deadline_days'], 20);
-      expect(tamilOrder.slots['price_per_unit_rupees'], 100);
-      expect(tamilOrder.missingSlots, isEmpty);
+        final tamilOrder = grammar.parse(
+          'ஐநூறு பைகள் இருபது நாளில் பைக்கு நூறு ரூபாய்',
+        );
+        expect(tamilOrder.intent, VoiceIntent.createOrder);
+        expect(tamilOrder.slots['quantity'], 500);
+        expect(tamilOrder.slots['deadline_days'], 20);
+        expect(tamilOrder.slots['price_per_unit_rupees'], 100);
+        expect(tamilOrder.missingSlots, isEmpty);
 
-      final codeMixed = grammar.parse('500 bags 20 naal');
-      expect(codeMixed.intent, VoiceIntent.createOrder);
-      expect(codeMixed.slots['quantity'], 500);
-      expect(codeMixed.slots['deadline_days'], 20);
-      expect(codeMixed.clarificationSlot, 'price');
-    });
+        final codeMixed = grammar.parse('500 bags 20 naal');
+        expect(codeMixed.intent, VoiceIntent.createOrder);
+        expect(codeMixed.slots['quantity'], 500);
+        expect(codeMixed.slots['deadline_days'], 20);
+        expect(codeMixed.clarificationSlot, 'price');
+      },
+    );
 
     test('T-NLU-4: missing deadline asks ONLY for deadline', () {
       final res = grammar.parse('400 பை ஆர்டர் பைக்கு 95 ரூபாய்');
@@ -118,10 +119,7 @@ void main() {
     });
 
     test('T-VOICE-1: speakNumbers converts 840000 paise accurately', () {
-      expect(
-        speakNumbers(840000),
-        equals('எட்டாயிரத்து நானூறு ரூபாய்'),
-      );
+      expect(speakNumbers(840000), equals('எட்டாயிரத்து நானூறு ரூபாய்'));
     });
   });
 
@@ -177,35 +175,36 @@ void main() {
     test(
       'consent-off blocks cloud escalation even when rules+SLM fail',
       () async {
-      final slm = _SpySlmExtractor();
-      final cloud = _SpyCloudExtractor(
-        nextResult: const NluResult(
-          intent: VoiceIntent.createOrder,
-          confidence: 0.95,
-          slots: <String, Object?>{'quantity': 100},
-        ),
-      );
-      final router = NluRouter(
-        grammar: grammar,
-        slmHook: slm,
-        cloudHook: cloud,
-        db: db,
-      );
+        final slm = _SpySlmExtractor();
+        final cloud = _SpyCloudExtractor(
+          nextResult: const NluResult(
+            intent: VoiceIntent.createOrder,
+            confidence: 0.95,
+            slots: <String, Object?>{'quantity': 100},
+          ),
+        );
+        final router = NluRouter(
+          grammar: grammar,
+          slmHook: slm,
+          cloudHook: cloud,
+          db: db,
+        );
 
-      final res = await router.route(
-        transcript: 'புரியாத பேச்சு சத்தம்',
-        sttConfidence: 0.85,
-        sttEngine: 'local_indic_conformer',
-        cloudAiConsented: false,
-        isOnline: true,
-        elapsedMs: 650,
-      );
+        final res = await router.route(
+          transcript: 'புரியாத பேச்சு சத்தம்',
+          sttConfidence: 0.85,
+          sttEngine: 'local_indic_conformer',
+          cloudAiConsented: false,
+          isOnline: true,
+          elapsedMs: 650,
+        );
 
-      expect(slm.calls, 1);
-      expect(cloud.calls, 0);
-      expect(res.tierUsed, NluTierUsed.rules);
-      expect(res.result.intent, VoiceIntent.unknown);
-    });
+        expect(slm.calls, 1);
+        expect(cloud.calls, 0);
+        expect(res.tierUsed, NluTierUsed.rules);
+        expect(res.result.intent, VoiceIntent.unknown);
+      },
+    );
 
     test('tau_stt < 0.70 asks to repeat cleanly below threshold', () async {
       final router = NluRouter(grammar: grammar, db: db);

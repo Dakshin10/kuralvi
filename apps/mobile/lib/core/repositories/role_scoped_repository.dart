@@ -112,4 +112,33 @@ final class RoleScopedRepository {
   Future<List<AnnouncementData>> getAnnouncements(ActiveViewer viewer) {
     return _db.getAnnouncementsForGroup(viewer.groupId);
   }
+
+  Future<Result<List<PayoutTxnData>>> getPayoutTxnsForMember(
+    ActiveViewer viewer, {
+    String? targetMemberId,
+  }) async {
+    if (viewer.role == Role.operator) {
+      return const Err(
+        DomainError(
+          code: DomainErrorCode.notAuthorised,
+          message: 'Operators cannot view payout transactions.',
+        ),
+      );
+    }
+    if (viewer.role == Role.member &&
+        targetMemberId != null &&
+        targetMemberId != viewer.profileId) {
+      return const Err(
+        DomainError(
+          code: DomainErrorCode.notAuthorised,
+          message: 'Members can only view their own payout receipts.',
+        ),
+      );
+    }
+    final memberId = viewer.role == Role.member
+        ? viewer.profileId
+        : (targetMemberId ?? viewer.profileId);
+    final rows = await _db.getPayoutTxnsForMember(memberId);
+    return Ok(rows.where((r) => r.groupId == viewer.groupId).toList());
+  }
 }

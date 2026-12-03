@@ -45,35 +45,37 @@ void main() {
       await db.close();
     });
 
-    test('entity write creates op_log (savedLocally) + audit_log in one tx',
-        () async {
-      final groupId = await writer.createGroup(
-        profileId: 'mem_kavitha',
-        name: 'Mullai SHG',
-        village: 'Thondamuthur',
-        district: 'Coimbatore',
-        state: 'Tamil Nadu',
-        settingsJson: '{}',
-      );
+    test(
+      'entity write creates op_log (savedLocally) + audit_log in one tx',
+      () async {
+        final groupId = await writer.createGroup(
+          profileId: 'mem_kavitha',
+          name: 'Mullai SHG',
+          village: 'Thondamuthur',
+          district: 'Coimbatore',
+          state: 'Tamil Nadu',
+          settingsJson: '{}',
+        );
 
-      final group = await db.getGroupById(groupId);
-      expect(group, isNotNull);
-      expect(group!.version, equals(1));
+        final group = await db.getGroupById(groupId);
+        expect(group, isNotNull);
+        expect(group!.version, equals(1));
 
-      final ops = await db.getAllOps();
-      expect(ops.length, equals(1));
-      expect(UuidV7.isValidV7(ops.first.opId), isTrue);
-      expect(ops.first.entity, equals('group'));
-      expect(ops.first.entityId, equals(groupId));
-      expect(ops.first.state, equals('savedLocally'));
-      expect(ops.first.baseVersion, equals(0));
+        final ops = await db.getAllOps();
+        expect(ops.length, equals(1));
+        expect(UuidV7.isValidV7(ops.first.opId), isTrue);
+        expect(ops.first.entity, equals('group'));
+        expect(ops.first.entityId, equals(groupId));
+        expect(ops.first.state, equals('savedLocally'));
+        expect(ops.first.baseVersion, equals(0));
 
-      final audits = await db.getAuditLogsForGroup(groupId);
-      expect(audits.length, equals(1));
-      expect(audits.first.prevHash, equals('GENESIS'));
-      expect(verifyAuditChain(audits).valid, isTrue);
-      expect(notifications, equals(1));
-    });
+        final audits = await db.getAuditLogsForGroup(groupId);
+        expect(audits.length, equals(1));
+        expect(audits.first.prevHash, equals('GENESIS'));
+        expect(verifyAuditChain(audits).valid, isTrue);
+        expect(notifications, equals(1));
+      },
+    );
 
     test('update increments version and soft delete sets deletedAt', () async {
       final groupId = await writer.createGroup(
@@ -224,15 +226,18 @@ void main() {
       await db2.close();
     });
 
-    test('v1 -> v2 schema migration preserves rows and creates indexes',
-        () async {
-      final tempDir = Directory.systemTemp.createTempSync('kuralvi_mig_test_');
-      addTearDown(() => tempDir.deleteSync(recursive: true));
-      final dbFile = File('${tempDir.path}/migrate.db');
+    test(
+      'v1 -> v2 schema migration preserves rows and creates indexes',
+      () async {
+        final tempDir = Directory.systemTemp.createTempSync(
+          'kuralvi_mig_test_',
+        );
+        addTearDown(() => tempDir.deleteSync(recursive: true));
+        final dbFile = File('${tempDir.path}/migrate.db');
 
-      // Seed a v1 SQLite database manually with user_version = 1
-      raw_sqlite.sqlite3.open(dbFile.path)
-        ..execute('''
+        // Seed a v1 SQLite database manually with user_version = 1
+        raw_sqlite.sqlite3.open(dbFile.path)
+          ..execute('''
         CREATE TABLE groups (
           id TEXT NOT NULL PRIMARY KEY,
           name TEXT NOT NULL,
@@ -250,80 +255,82 @@ void main() {
           origin_device_id TEXT NOT NULL
         );
       ''')
-        ..execute('''
+          ..execute('''
         INSERT INTO groups (id, name, village, district, state, settings_json, created_at, updated_at, origin_device_id)
         VALUES ('grp_v1', 'Legacy SHG', 'V', 'D', 'TN', '{}', 1000, 1000, 'dev_1');
       ''')
-        ..execute('PRAGMA user_version = 1;')
-        ..dispose();
+          ..execute('PRAGMA user_version = 1;')
+          ..dispose();
 
-      final db = KuralviDatabase.forTesting(NativeDatabase(dbFile));
-      final group = await db.getGroupById('grp_v1');
-      expect(group, isNotNull);
-      expect(group!.name, equals('Legacy SHG'));
+        final db = KuralviDatabase.forTesting(NativeDatabase(dbFile));
+        final group = await db.getGroupById('grp_v1');
+        expect(group, isNotNull);
+        expect(group!.name, equals('Legacy SHG'));
 
-      // Verify doc 04 §3 indexes exist after migration
-      final indexes = await db
-          .customSelect(
-            "SELECT name FROM sqlite_master WHERE type = 'index'",
-          )
-          .get();
-      final idxNames = indexes.map((r) => r.read<String>('name')).toSet();
-      expect(idxNames, contains('idx_orders_group_status_deadline'));
-      expect(idxNames, contains('idx_progress_order_member_date'));
-      expect(idxNames, contains('idx_audit_group_at'));
-      expect(idxNames, contains('idx_oplog_state_created'));
-      expect(idxNames, contains('idx_members_group_active'));
-      await db.close();
-    });
+        // Verify doc 04 §3 indexes exist after migration
+        final indexes = await db
+            .customSelect("SELECT name FROM sqlite_master WHERE type = 'index'")
+            .get();
+        final idxNames = indexes.map((r) => r.read<String>('name')).toSet();
+        expect(idxNames, contains('idx_orders_group_status_deadline'));
+        expect(idxNames, contains('idx_progress_order_member_date'));
+        expect(idxNames, contains('idx_audit_group_at'));
+        expect(idxNames, contains('idx_oplog_state_created'));
+        expect(idxNames, contains('idx_members_group_active'));
+        await db.close();
+      },
+    );
 
-    test('no DAO bypasses OpWriter; append-only tables have no update/delete',
-        () {
-      final dbDir = Directory('lib/core/db').existsSync()
-          ? Directory('lib/core/db')
-          : Directory('apps/mobile/lib/core/db');
-      final dbFiles = dbDir
-          .listSync(recursive: true)
-          .whereType<File>()
-          .where(
-            (f) => f.path.endsWith('.dart') && !f.path.endsWith('.g.dart'),
+    test(
+      'no DAO bypasses OpWriter; append-only tables have no update/delete',
+      () {
+        final dbDir = Directory('lib/core/db').existsSync()
+            ? Directory('lib/core/db')
+            : Directory('apps/mobile/lib/core/db');
+        final dbFiles = dbDir
+            .listSync(recursive: true)
+            .whereType<File>()
+            .where(
+              (f) => f.path.endsWith('.dart') && !f.path.endsWith('.g.dart'),
+            );
+
+        for (final file in dbFiles) {
+          final content = file.readAsStringSync();
+          expect(
+            content.contains('update(auditLogs)') ||
+                content.contains('delete(auditLogs)') ||
+                content.contains('update(progressEntries)') ||
+                content.contains('delete(progressEntries)') ||
+                content.contains('update(ledgerLines)') ||
+                content.contains('delete(ledgerLines)'),
+            isFalse,
+            reason: '${file.path} must never update/delete append-only tables',
           );
+        }
 
-      for (final file in dbFiles) {
-        final content = file.readAsStringSync();
-        expect(
-          content.contains('update(auditLogs)') ||
-              content.contains('delete(auditLogs)') ||
-              content.contains('update(progressEntries)') ||
-              content.contains('delete(progressEntries)') ||
-              content.contains('update(ledgerLines)') ||
-              content.contains('delete(ledgerLines)'),
-          isFalse,
-          reason: '${file.path} must never update/delete append-only tables',
-        );
-      }
-
-      // Ensure no file outside core/oplog calls entity insert/update directly
-      final coreDir = Directory('lib/core').existsSync()
-          ? Directory('lib/core')
-          : Directory('apps/mobile/lib/core');
-      final coreFiles = coreDir
-          .listSync(recursive: true)
-          .whereType<File>()
-          .where(
-            (f) => f.path.endsWith('.dart') && !f.path.endsWith('.g.dart'),
+        // Ensure no file outside core/oplog calls entity insert/update directly
+        final coreDir = Directory('lib/core').existsSync()
+            ? Directory('lib/core')
+            : Directory('apps/mobile/lib/core');
+        final coreFiles = coreDir
+            .listSync(recursive: true)
+            .whereType<File>()
+            .where(
+              (f) => f.path.endsWith('.dart') && !f.path.endsWith('.g.dart'),
+            );
+        for (final file in coreFiles) {
+          final normalized = file.path.replaceAll(r'\', '/');
+          if (normalized.endsWith('/core/db/kuralvi_database.dart')) continue;
+          final content = file.readAsStringSync();
+          expect(
+            RegExp(r'\.(into|update|delete)\(').hasMatch(content),
+            isFalse,
+            reason:
+                '${file.path} must not perform raw Drift writes '
+                'outside OpWriter',
           );
-      for (final file in coreFiles) {
-        final normalized = file.path.replaceAll(r'\', '/');
-        if (normalized.endsWith('/core/db/kuralvi_database.dart')) continue;
-        final content = file.readAsStringSync();
-        expect(
-          RegExp(r'\.(into|update|delete)\(').hasMatch(content),
-          isFalse,
-          reason:
-              '${file.path} must not perform raw Drift writes outside OpWriter',
-        );
-      }
-    });
+        }
+      },
+    );
   });
 }

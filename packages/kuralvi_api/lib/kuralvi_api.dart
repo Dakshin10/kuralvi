@@ -12,5 +12,7 @@ export 'package:dio/dio.dart'
 
 export 'src/api_error.dart';
 export 'src/interceptors.dart';
+export 'src/ledger_api_client.dart';
+export 'src/ledger_dto.dart';
 export 'src/sync_api_client.dart';
 export 'src/sync_dto.dart';

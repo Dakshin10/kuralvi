@@ -57,8 +57,8 @@ final class _FakeSyncServerAdapter implements HttpClientAdapter {
         final entityId = op['entity_id'] as String;
         final baseVer = (op['base_version'] as num).toInt();
         final opType = op['op_type'] as String;
-        final payload =
-            (op['payload'] as Map<String, dynamic>).cast<String, Object?>();
+        final payload = (op['payload'] as Map<String, dynamic>)
+            .cast<String, Object?>();
 
         if (appliedOps.containsKey(opId)) {
           final prev = appliedOps[opId]!;
@@ -110,13 +110,11 @@ final class _FakeSyncServerAdapter implements HttpClientAdapter {
           continue;
         }
 
-        final newVer =
-            isCommutative || current == null
-                ? 1
-                : (current['version']! as int) + 1;
+        final newVer = isCommutative || current == null
+            ? 1
+            : (current['version']! as int) + 1;
         final mergedData = <String, Object?>{
-          if (current != null)
-            ...(current['data']! as Map<String, Object?>),
+          if (current != null) ...(current['data']! as Map<String, Object?>),
           ...payload,
           'id': entityId,
           'group_id': (payload['group_id'] as String?) ?? 'grp_mullai',
@@ -131,10 +129,9 @@ final class _FakeSyncServerAdapter implements HttpClientAdapter {
         }
 
         final seq = nextSeq++;
-        final owner =
-            entity == 'progress_entry'
-                ? mergedData['member_id'] as String?
-                : null;
+        final owner = entity == 'progress_entry'
+            ? mergedData['member_id'] as String?
+            : null;
         changeLog.add(<String, Object?>{
           'server_seq': seq,
           'entity': entity,
@@ -246,9 +243,7 @@ void main() {
       (_) => SyncWorker.calculateBackoff(1, random: minRand),
     );
     expect(
-      delays.every(
-        (d) => d.inMilliseconds >= 1600 && d.inMilliseconds <= 2400,
-      ),
+      delays.every((d) => d.inMilliseconds >= 1600 && d.inMilliseconds <= 2400),
       isTrue,
     );
 
@@ -257,9 +252,7 @@ void main() {
       (_) => SyncWorker.calculateBackoff(2, random: minRand),
     );
     expect(
-      second.every(
-        (d) => d.inMilliseconds >= 3200 && d.inMilliseconds <= 4800,
-      ),
+      second.every((d) => d.inMilliseconds >= 3200 && d.inMilliseconds <= 4800),
       isTrue,
     );
 
@@ -275,163 +268,162 @@ void main() {
     );
   });
 
-  test(
-    'offline queue -> reconnect sync across 2 devices, replay idempotency, '
-    'mid-sync interruption, and metrics',
-    () async {
-      final server = _FakeSyncServerAdapter(
-        roleByToken: <String, String>{'tok_meena': 'mem_meena'},
-      );
-      final db1 = KuralviDatabase.forTesting(NativeDatabase.memory());
-      final db2 = KuralviDatabase.forTesting(NativeDatabase.memory());
-      addTearDown(() async {
-        await db1.close();
-        await db2.close();
-      });
+  test('offline queue -> reconnect sync across 2 devices, replay idempotency, '
+      'mid-sync interruption, and metrics', () async {
+    final server = _FakeSyncServerAdapter(
+      roleByToken: <String, String>{'tok_meena': 'mem_meena'},
+    );
+    final db1 = KuralviDatabase.forTesting(NativeDatabase.memory());
+    final db2 = KuralviDatabase.forTesting(NativeDatabase.memory());
+    addTearDown(() async {
+      await db1.close();
+      await db2.close();
+    });
 
-      var isOnline = false;
-      final onlineController = StreamController<bool>.broadcast();
-      addTearDown(onlineController.close);
+    var isOnline = false;
+    final onlineController = StreamController<bool>.broadcast();
+    addTearDown(onlineController.close);
 
-      late final SyncWorker worker1;
-      late final SyncWorker worker2;
-      worker1 = SyncWorker(
-        db: db1,
-        api: DioSyncApiClient(
-          baseUrl: 'https://sync.test',
-          accessTokenProvider: () => 'tok_meena',
-          httpClientAdapter: server,
-        ),
-        deviceId: 'dev_meena',
-        isOnlineCheck: () async => isOnline,
-        onlineStream: onlineController.stream,
-      );
-      worker2 = SyncWorker(
-        db: db2,
-        api: DioSyncApiClient(
-          baseUrl: 'https://sync.test',
-          accessTokenProvider: () => 'tok_kavitha',
-          httpClientAdapter: server,
-        ),
-        deviceId: 'dev_kavitha',
-        isOnlineCheck: () async => isOnline,
-      );
-      addTearDown(() async {
-        await worker1.dispose();
-        await worker2.dispose();
-      });
-
-      final writer1 = OpWriter(
-        db: db1,
-        deviceId: 'dev_meena',
-        onOpCommitted: worker1.onOpCommitted,
-      );
-      final writer2 = OpWriter(
-        db: db2,
-        deviceId: 'dev_kavitha',
-        onOpCommitted: worker2.onOpCommitted,
-      );
-
-      await worker1.start();
-
-      // Airplane mode: writes stay savedLocally and are never dropped
-      final orderId = await writer2.createOrder(
-        profileId: 'mem_kavitha',
-        groupId: 'grp_mullai',
-        productName: 'Tote Bags',
-        productNameTa: 'துணிப் பைகள்',
-        quantity: 100,
-        orderValuePaise: 1000000,
-        deadline: '2026-12-20',
-        status: 'confirmed',
-        intakeChannel: 'voice',
-      );
-      await writer1.appendProgressEntry(
-        profileId: 'mem_meena',
-        groupId: 'grp_mullai',
-        orderId: orderId,
-        memberId: 'mem_meena',
-        workDate: '2026-12-03',
-        units: 10,
-        channel: 'voice',
-        reportedByProfileId: 'mem_meena',
-      );
-      await writer2.appendProgressEntry(
-        profileId: 'mem_kavitha',
-        groupId: 'grp_mullai',
-        orderId: orderId,
-        memberId: 'mem_revathi',
-        workDate: '2026-12-03',
-        units: 12,
-        channel: 'voice',
-        reportedByProfileId: 'mem_kavitha',
-      );
-
-      final offlineSummary = await worker1.refreshState();
-      expect(offlineSummary.savedLocallyCount, 1);
-      expect(offlineSummary.worstState, SyncState.savedLocally);
-
-      // Drain any background offline opCommitted cycle before reconnecting
-      await worker1.syncNow();
-      await worker2.syncNow();
-
-      // Reconnect + simulate app killed/503 mid-sync
-      // (after push succeeds, before pull completes)
-      isOnline = true;
-      server.failPullOnce = true;
-      final interrupted = await worker2.syncNow();
-      expect(interrupted.deferredRetry, isTrue);
-      expect(interrupted.nextRetryDelay, isNotNull);
-
-      // Next sync recovers cleanly and replays idempotently if needed
-      final recovered = await worker2.syncNow();
-      expect(recovered.error, isNull);
-
-      onlineController.add(true);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      await worker1.syncNow();
-
-      // Replay raw push for Meena's already-synced op_id -> 0 server dups
-      final meenaOp = (await db1.getAllOps()).single;
-      final replayResp = await DioSyncApiClient(
+    late final SyncWorker worker1;
+    late final SyncWorker worker2;
+    worker1 = SyncWorker(
+      db: db1,
+      api: DioSyncApiClient(
         baseUrl: 'https://sync.test',
         accessTokenProvider: () => 'tok_meena',
         httpClientAdapter: server,
-      ).push(
-        SyncPushRequest(
-          deviceId: 'dev_meena',
-          ops: <SyncPushOp>[
-            SyncPushOp(
-              opId: meenaOp.opId,
-              entity: meenaOp.entity,
-              entityId: meenaOp.entityId,
-              baseVersion: meenaOp.baseVersion,
-              opType: meenaOp.opType,
-              payload: await db1.enrichOpPayload(meenaOp),
-              createdAt: meenaOp.createdAt,
-            ),
-          ],
-        ),
-      );
-      expect(replayResp.results.single.status, SyncOpApplyStatus.duplicate);
-      expect(server.progressEntryCount, 2);
+      ),
+      deviceId: 'dev_meena',
+      isOnlineCheck: () async => isOnline,
+      onlineStream: onlineController.stream,
+    );
+    worker2 = SyncWorker(
+      db: db2,
+      api: DioSyncApiClient(
+        baseUrl: 'https://sync.test',
+        accessTokenProvider: () => 'tok_kavitha',
+        httpClientAdapter: server,
+      ),
+      deviceId: 'dev_kavitha',
+      isOnlineCheck: () async => isOnline,
+    );
+    addTearDown(() async {
+      await worker1.dispose();
+      await worker2.dispose();
+    });
 
-      // Role-scoped pull: Meena sees shared Order + only Meena's progress
-      expect(await db1.getOrderById(orderId), isNotNull);
-      final meenaSeenProgress = await db1.getProgressEntriesForOrder(orderId);
-      expect(meenaSeenProgress.map((p) => p.memberId).toList(), <String>[
-        'mem_meena',
-      ]);
+    final writer1 = OpWriter(
+      db: db1,
+      deviceId: 'dev_meena',
+      onOpCommitted: worker1.onOpCommitted,
+    );
+    final writer2 = OpWriter(
+      db: db2,
+      deviceId: 'dev_kavitha',
+      onOpCommitted: worker2.onOpCommitted,
+    );
 
-      // Metrics persisted to local_metrics
-      final depthMetrics = await db1.getLocalMetricsByName('sync.queue_depth');
-      final lastOkMetrics =
-          await db1.getLocalMetricsByName('sync.last_success_at');
-      expect(depthMetrics, isNotEmpty);
-      expect(depthMetrics.last.valueMilli, 0);
-      expect(lastOkMetrics, isNotEmpty);
-    },
-  );
+    await worker1.start();
+
+    // Airplane mode: writes stay savedLocally and are never dropped
+    final orderId = await writer2.createOrder(
+      profileId: 'mem_kavitha',
+      groupId: 'grp_mullai',
+      productName: 'Tote Bags',
+      productNameTa: 'துணிப் பைகள்',
+      quantity: 100,
+      orderValuePaise: 1000000,
+      deadline: '2026-12-20',
+      status: 'confirmed',
+      intakeChannel: 'voice',
+    );
+    await writer1.appendProgressEntry(
+      profileId: 'mem_meena',
+      groupId: 'grp_mullai',
+      orderId: orderId,
+      memberId: 'mem_meena',
+      workDate: '2026-12-03',
+      units: 10,
+      channel: 'voice',
+      reportedByProfileId: 'mem_meena',
+    );
+    await writer2.appendProgressEntry(
+      profileId: 'mem_kavitha',
+      groupId: 'grp_mullai',
+      orderId: orderId,
+      memberId: 'mem_revathi',
+      workDate: '2026-12-03',
+      units: 12,
+      channel: 'voice',
+      reportedByProfileId: 'mem_kavitha',
+    );
+
+    final offlineSummary = await worker1.refreshState();
+    expect(offlineSummary.savedLocallyCount, 1);
+    expect(offlineSummary.worstState, SyncState.savedLocally);
+
+    // Drain any background offline opCommitted cycle before reconnecting
+    await worker1.syncNow();
+    await worker2.syncNow();
+
+    // Reconnect + simulate app killed/503 mid-sync
+    // (after push succeeds, before pull completes)
+    isOnline = true;
+    server.failPullOnce = true;
+    final interrupted = await worker2.syncNow();
+    expect(interrupted.deferredRetry, isTrue);
+    expect(interrupted.nextRetryDelay, isNotNull);
+
+    // Next sync recovers cleanly and replays idempotently if needed
+    final recovered = await worker2.syncNow();
+    expect(recovered.error, isNull);
+
+    onlineController.add(true);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await worker1.syncNow();
+
+    // Replay raw push for Meena's already-synced op_id -> 0 server dups
+    final meenaOp = (await db1.getAllOps()).single;
+    final replayResp =
+        await DioSyncApiClient(
+          baseUrl: 'https://sync.test',
+          accessTokenProvider: () => 'tok_meena',
+          httpClientAdapter: server,
+        ).push(
+          SyncPushRequest(
+            deviceId: 'dev_meena',
+            ops: <SyncPushOp>[
+              SyncPushOp(
+                opId: meenaOp.opId,
+                entity: meenaOp.entity,
+                entityId: meenaOp.entityId,
+                baseVersion: meenaOp.baseVersion,
+                opType: meenaOp.opType,
+                payload: await db1.enrichOpPayload(meenaOp),
+                createdAt: meenaOp.createdAt,
+              ),
+            ],
+          ),
+        );
+    expect(replayResp.results.single.status, SyncOpApplyStatus.duplicate);
+    expect(server.progressEntryCount, 2);
+
+    // Role-scoped pull: Meena sees shared Order + only Meena's progress
+    expect(await db1.getOrderById(orderId), isNotNull);
+    final meenaSeenProgress = await db1.getProgressEntriesForOrder(orderId);
+    expect(meenaSeenProgress.map((p) => p.memberId).toList(), <String>[
+      'mem_meena',
+    ]);
+
+    // Metrics persisted to local_metrics
+    final depthMetrics = await db1.getLocalMetricsByName('sync.queue_depth');
+    final lastOkMetrics = await db1.getLocalMetricsByName(
+      'sync.last_success_at',
+    );
+    expect(depthMetrics, isNotEmpty);
+    expect(depthMetrics.last.valueMilli, 0);
+    expect(lastOkMetrics, isNotEmpty);
+  });
 
   test(
     'poison op after 5 non-stale rejections moves to rejected without drop',

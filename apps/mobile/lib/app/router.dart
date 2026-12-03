@@ -13,6 +13,8 @@ import 'package:kuralvi_mobile/features/leader/l04_feasibility_costing_screen.da
 import 'package:kuralvi_mobile/features/leader/l05_allocation_screen.dart';
 import 'package:kuralvi_mobile/features/leader/l06_order_detail_screen.dart';
 import 'package:kuralvi_mobile/features/leader/l07_delay_reassignment_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l08_ledger_disputes_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l09_payout_approval_screen.dart';
 import 'package:kuralvi_mobile/features/leader/l10_group_list_screen.dart';
 import 'package:kuralvi_mobile/features/leader/l11_member_detail_screen.dart';
 import 'package:kuralvi_mobile/features/leader/l12_orders_list_screen.dart';
@@ -25,14 +27,16 @@ import 'package:kuralvi_mobile/features/leader/l18_activity_feed_screen.dart';
 import 'package:kuralvi_mobile/features/member/m01_profile_picker_screen.dart';
 import 'package:kuralvi_mobile/features/member/m03_home_screen.dart';
 import 'package:kuralvi_mobile/features/member/m04_report_progress_screen.dart';
-import 'package:kuralvi_mobile/features/member/m06_earnings_placeholders.dart';
+import 'package:kuralvi_mobile/features/member/m06_my_earnings_screen.dart';
+import 'package:kuralvi_mobile/features/member/m07_why_amount_screen.dart';
+import 'package:kuralvi_mobile/features/member/m08_dispute_screen.dart';
+import 'package:kuralvi_mobile/features/member/m09_agree_payout_screen.dart';
 import 'package:kuralvi_mobile/features/member/m10_messages_screen.dart';
 import 'package:kuralvi_mobile/features/member/m11_records_screen.dart';
 import 'package:kuralvi_mobile/features/member/m12_more_screen.dart';
 import 'package:kuralvi_mobile/features/shared/component_gallery_screen.dart';
 import 'package:kuralvi_mobile/features/shared/debug_simulation_screen.dart';
 import 'package:kuralvi_mobile/features/shared/m05_voice_capture_modal.dart';
-import 'package:kuralvi_mobile/features/shared/placeholder_screen.dart';
 import 'package:kuralvi_mobile/features/shared/s01_language_screen.dart';
 import 'package:kuralvi_mobile/features/shared/s02_join_create_screen.dart';
 import 'package:kuralvi_mobile/features/shared/s03_add_profile_screen.dart';
@@ -207,17 +211,17 @@ GoRouter createKuralviRouter(WidgetRef ref, {String initialLocation = '/s01'}) {
             routes: [
               GoRoute(
                 path: '/m/earnings',
-                builder: (_, __) => const M06EarningsPlaceholderScreen(),
+                builder: (_, __) => const M06MyEarningsScreen(),
                 routes: [
                   GoRoute(
                     path: ':lineId',
-                    builder: (_, state) => M07WhyPlaceholderScreen(
+                    builder: (_, state) => M07WhyAmountScreen(
                       lineId: state.pathParameters['lineId'],
                     ),
                     routes: [
                       GoRoute(
                         path: 'dispute',
-                        builder: (_, state) => M08DisputePlaceholderScreen(
+                        builder: (_, state) => M08DisputeScreen(
                           lineId: state.pathParameters['lineId'],
                         ),
                       ),
@@ -225,7 +229,7 @@ GoRouter createKuralviRouter(WidgetRef ref, {String initialLocation = '/s01'}) {
                   ),
                   GoRoute(
                     path: ':ledgerId/agree',
-                    builder: (_, state) => M09AgreePlaceholderScreen(
+                    builder: (_, state) => M09AgreePayoutScreen(
                       ledgerId: state.pathParameters['ledgerId'],
                     ),
                   ),
@@ -314,18 +318,14 @@ GoRouter createKuralviRouter(WidgetRef ref, {String initialLocation = '/s01'}) {
                       ),
                       GoRoute(
                         path: 'ledger',
-                        builder: (_, state) {
-                          final id = state.pathParameters['id'];
-                          return PlaceholderScreen(
-                            screenId: 'L08',
-                            title: 'Ledger Review ($id)',
-                          );
-                        },
+                        builder: (_, state) => L08LedgerDisputesScreen(
+                          orderId: state.pathParameters['id']!,
+                        ),
                       ),
                       GoRoute(
                         path: 'payout',
-                        builder: (_, state) => L09PayoutPlaceholderScreen(
-                          orderId: state.pathParameters['id'],
+                        builder: (_, state) => L09PayoutApprovalScreen(
+                          orderId: state.pathParameters['id']!,
                         ),
                       ),
                     ],

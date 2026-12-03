@@ -4,7 +4,7 @@ from typing import Any
 
 import structlog
 from fastapi import FastAPI
-from prometheus_client import Counter
+from prometheus_client import Counter, Histogram
 from prometheus_fastapi_instrumentator import Instrumentator
 
 _PII_KEYS = frozenset(
@@ -72,6 +72,27 @@ SYNC_OPS_APPLIED_TOTAL = Counter(
 SYNC_STALE_REJECTIONS_TOTAL = Counter(
     "sync_stale_rejections_total",
     "Total sync operations rejected due to stale base_version",
+)
+
+LEDGER_MISMATCH_TOTAL = Counter(
+    "ledger_mismatch_total",
+    "Total ledger device-vs-server hash mismatches (alert on any)",
+)
+
+LEDGER_VERIFY_LATENCY_MS = Histogram(
+    "ledger_verify_latency_ms",
+    "Latency of server ledger verification in milliseconds",
+)
+
+PAYOUT_RELEASE_TOTAL = Counter(
+    "payout_release_total",
+    "Total simulated payout release outcomes",
+    ["result"],
+)
+
+PAYOUT_TXN_FAIL_TOTAL = Counter(
+    "payout_txn_fail_total",
+    "Total failed simulated payout transactions",
 )
 
 

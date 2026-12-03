@@ -309,7 +309,11 @@ final class AgentToolExecutor {
     ),
     'record_approval': _ToolMeta(
       name: 'record_approval',
-      allowedRoles: <dom.Role>{dom.Role.leader, dom.Role.approver},
+      allowedRoles: <dom.Role>{
+        dom.Role.leader,
+        dom.Role.approver,
+        dom.Role.member,
+      },
       isMoneyTool: true,
       cloudAllowed: false,
       description: 'Record a PIN-verified two-person quorum approval.',
@@ -330,6 +334,20 @@ final class AgentToolExecutor {
       },
     ),
   };
+
+  /// Pace anomaly guard (`docs/16` §1 threat #4): flags progress entries that
+  /// exceed 2x the member's usual daily rate or push cumulative progress past
+  /// allocated capacity.
+  static bool isPaceAnomaly({
+    required int entryUnits,
+    required int memberDailyRate,
+    required int allocatedUnits,
+    required int cumulativeUnits,
+  }) {
+    final usual = math.max(1, memberDailyRate);
+    return entryUnits > 2 * usual ||
+        (allocatedUnits > 0 && cumulativeUnits > allocatedUnits);
+  }
 
   /// Exposes ONLY non-money, device-safe read/proposal tools to cloud LLMs.
   static List<Map<String, Object?>> cloudToolSchemaManifest() {
@@ -1038,12 +1056,60 @@ final class AgentToolExecutor {
     final ruleMap = (jsonDecode(ruleRow.ruleJson) as Map).map(
       (k, v) => MapEntry(k.toString(), v),
     );
+    final Map<String, Object?> costingSnap;
+    if (order.costingSnapshotJson != null &&
+        order.costingSnapshotJson!.trim().isNotEmpty) {
+      var parsedSnap = const <String, Object?>{};
+      try {
+        final decoded = jsonDecode(order.costingSnapshotJson!);
+        if (decoded is Map) {
+          parsedSnap = decoded.map((k, v) => MapEntry(k.toString(), v));
+        }
+      } on FormatException catch (_) {}
+      costingSnap = parsedSnap;
+    } else {
+      costingSnap = const <String, Object?>{};
+    }
+
+    final bomRows = await _db.getBomLinesForOrder(orderId);
+    final bomMaterials = bomRows.fold<int>(
+      0,
+      (sum, b) =>
+          sum +
+          (((b.qtyPerUnitMilli * b.unitPricePaise) ~/ 1000) * order.quantity),
+    );
     final unitMatPaise = (ruleMap['unit_material_paise'] as num?)?.toInt() ?? 0;
-    final overheadPaise = (ruleMap['overhead_paise'] as num?)?.toInt() ?? 0;
+    final materialsCost =
+        (ruleMap['materials_paise'] as num?)?.toInt() ??
+        (costingSnap['materials_paise'] as num?)?.toInt() ??
+        (bomMaterials > 0 ? bomMaterials : unitMatPaise * order.quantity);
+    final overheadPaise =
+        (ruleMap['other_expenses_paise'] as num?)?.toInt() ??
+        (ruleMap['overhead_paise'] as num?)?.toInt() ??
+        (costingSnap['other_expenses_paise'] as num?)?.toInt() ??
+        0;
+    final leaderStipendPaise =
+        (ruleMap['leader_stipend_paise'] as num?)?.toInt() ??
+        (costingSnap['leader_stipend_paise'] as num?)?.toInt() ??
+        0;
     final groupFundPct = (ruleMap['group_fund_pct'] as num?)?.toInt() ?? 0;
     final ratePaise =
         (ruleMap['rate_paise'] as num?)?.toInt() ?? order.ratePaisePerUnit ?? 0;
-    final materialsCost = unitMatPaise * order.quantity;
+    final ruleType =
+        (ruleMap['rule_type'] as String?) ??
+        (ruleMap['mode'] as String?) ??
+        'piece_rate';
+    final deductionsAllowed =
+        (ruleMap['deductions_allowed'] as List<Object?>?)
+            ?.map((e) => e.toString())
+            .toList() ??
+        const <String>['advance'];
+    final includeZero =
+        (ruleMap['include_zero_unit_members'] as bool?) ?? false;
+    final rawAdj = ruleMap['member_adjustments'];
+    final adjMap = rawAdj is Map
+        ? rawAdj.map((k, v) => MapEntry(k.toString(), v))
+        : const <String, Object?>{};
 
     final members = await _db.getMembersForGroup(actor.groupId);
     final nameMap = {for (final m in members) m.id: m.displayName};
@@ -1059,60 +1125,105 @@ final class AgentToolExecutor {
     final progress = await _db.getProgressEntriesForOrder(orderId);
     final unitsByMember = <String, int>{};
     for (final p in progress) {
-      unitsByMember[p.memberId] = (unitsByMember[p.memberId] ?? 0) + p.units;
+      final accepted = p.acceptedUnits ?? p.units;
+      unitsByMember[p.memberId] = (unitsByMember[p.memberId] ?? 0) + accepted;
+    }
+
+    final seenIds = <String>{
+      ...unitsByMember.keys,
+      ...adjMap.keys,
+      if (includeZero)
+        for (final m in members)
+          if (m.role != dom.Role.operator.name) m.id,
+    }.toList()..sort();
+
+    final ledgerMembers = <dom.LedgerMemberInput>[];
+    for (final mid in seenIds) {
+      final rawMemberAdj = adjMap[mid];
+      final memberAdj = rawMemberAdj is Map
+          ? rawMemberAdj.map((k, v) => MapEntry(k.toString(), v))
+          : const <String, Object?>{};
+      final rawDeds =
+          memberAdj['deductions'] as List<Object?>? ?? const <Object?>[];
+      final deds = <dom.DeductionInput>[
+        for (final d in rawDeds)
+          if (d is Map)
+            dom.DeductionInput(
+              type: (d['type'] as String?) ?? '',
+              amountPaise: (d['amount_paise'] as num?)?.toInt() ?? 0,
+              approvalId: d['approval_id'] as String?,
+            ),
+      ];
+      final bonus = (memberAdj['bonus_paise'] as num?)?.toInt() ?? 0;
+      ledgerMembers.add(
+        dom.LedgerMemberInput(
+          memberId: mid,
+          name: nameMap[mid] ?? mid,
+          acceptedUnits: unitsByMember[mid] ?? 0,
+          allocatedUnits: allocMap[mid] ?? (unitsByMember[mid] ?? 0),
+          deductions: deds,
+          bonusPaise: bonus,
+        ),
+      );
     }
 
     final ledgerRes = dom.computeLedger(
       orderValuePaise: order.orderValuePaise,
       materialsPaise: materialsCost,
       otherExpensesPaise: overheadPaise,
-      leaderStipendPaise: 0,
+      leaderStipendPaise: leaderStipendPaise,
       rule: dom.PayoutRule(
-        ruleType: (ruleMap['mode'] as String?) ?? 'piece_rate',
+        ruleType: ruleType,
         ruleVersion: ruleRow.ruleVersion,
         ratePaise: ratePaise,
         groupFundPct: groupFundPct,
+        deductionsAllowed: deductionsAllowed,
+        includeZeroUnitMembers: includeZero,
       ),
-      members: [
-        for (final entry in unitsByMember.entries)
-          dom.LedgerMemberInput(
-            memberId: entry.key,
-            name: nameMap[entry.key] ?? entry.key,
-            acceptedUnits: entry.value,
-            allocatedUnits: allocMap[entry.key] ?? entry.value,
-          ),
-      ],
+      members: ledgerMembers,
     );
 
     return switch (ledgerRes) {
       dom.Err(:final error) => dom.Err(error),
       dom.Ok(:final value) => () async {
         final hash = dom.canonicalLedgerHash(value);
-        final ledgerId = await _opWriter.createLedger(
-          profileId: actor.profileId,
-          groupId: actor.groupId,
-          orderId: orderId,
-          ruleVersion: ruleRow.ruleVersion,
-          poolPaise: value.poolPaise,
-          totalGrossPaise: value.totalGrossPaise,
-          totalNetPaise: value.totalNetPaise,
-          residualToFundPaise: value.residualToFundPaise,
-          inputHash: 'v${ruleRow.ruleVersion}:${order.quantity}',
-          deviceResultHash: hash,
-          status: 'draft',
-        );
-        for (final line in value.lines) {
-          await _opWriter.appendLedgerLine(
+        final existingLedger = await _db.getLedgerForOrder(orderId);
+        final String ledgerId;
+        if (existingLedger == null) {
+          ledgerId = await _opWriter.createLedger(
             profileId: actor.profileId,
             groupId: actor.groupId,
+            orderId: orderId,
+            ruleVersion: ruleRow.ruleVersion,
+            poolPaise: value.poolPaise,
+            totalGrossPaise: value.totalGrossPaise,
+            totalNetPaise: value.totalNetPaise,
+            residualToFundPaise: value.residualToFundPaise,
+            inputHash: 'v${ruleRow.ruleVersion}:${order.quantity}',
+            deviceResultHash: hash,
+            status: 'draft',
+          );
+          for (final line in value.lines) {
+            await _opWriter.appendLedgerLine(
+              profileId: actor.profileId,
+              groupId: actor.groupId,
+              ledgerId: ledgerId,
+              memberId: line.memberId,
+              kind: line.kind,
+              units: line.units,
+              ratePaise: line.ratePaise,
+              amountPaise: line.amountPaise,
+              explanationTa: line.explanationTa,
+              explanationEn: line.explanationEn,
+            );
+          }
+        } else {
+          ledgerId = existingLedger.id;
+          await _reconcileLedgerRows(
+            actor: actor,
             ledgerId: ledgerId,
-            memberId: line.memberId,
-            kind: line.kind,
-            units: line.units,
-            ratePaise: line.ratePaise,
-            amountPaise: line.amountPaise,
-            explanationTa: line.explanationTa,
-            explanationEn: line.explanationEn,
+            computed: value,
+            hash: hash,
           );
         }
         return dom.Ok(
@@ -1152,7 +1263,17 @@ final class AgentToolExecutor {
     if (keyErr != null) return dom.Err(keyErr);
 
     final ledgerId = input['ledger_id']! as String;
-    final windowSec = (input['dispute_window_seconds'] as num?)?.toInt() ?? 120;
+    final group = await _db.getGroupById(actor.groupId);
+    var defaultWindow = 120;
+    if (group != null) {
+      try {
+        final sMap = jsonDecode(group.settingsJson) as Map<String, dynamic>;
+        defaultWindow =
+            (sMap['dispute_window_seconds'] as num?)?.toInt() ?? 120;
+      } on FormatException catch (_) {}
+    }
+    final windowSec =
+        (input['dispute_window_seconds'] as num?)?.toInt() ?? defaultWindow;
     if (windowSec < 60) {
       return const dom.Err(
         dom.DomainError(
@@ -1251,7 +1372,12 @@ final class AgentToolExecutor {
     final keyErr = _checkKeys(
       input,
       requiredKeys: const {'ledger_line_id', 'reason'},
-      allowedKeys: const {'ledger_line_id', 'reason', 'claimed_units'},
+      allowedKeys: const {
+        'ledger_line_id',
+        'reason',
+        'claimed_units',
+        'voice_transcript',
+      },
     );
     if (keyErr != null) return dom.Err(keyErr);
 
@@ -1266,13 +1392,29 @@ final class AgentToolExecutor {
         ),
       );
     }
+    if (actor.role == dom.Role.member && line.memberId != actor.profileId) {
+      return const dom.Err(
+        dom.DomainError(
+          code: dom.DomainErrorCode.notAuthorised,
+          message: 'Members can dispute only their own ledger lines.',
+        ),
+      );
+    }
+    final raisedBy = line.memberId ?? actor.profileId;
     final disputeId = await _opWriter.createDispute(
       profileId: actor.profileId,
       groupId: actor.groupId,
       ledgerLineId: line.id,
-      raisedByMemberId: line.memberId ?? actor.profileId,
+      raisedByMemberId: raisedBy,
       reasonCode: input['reason']! as String,
+      voiceTranscript: input['voice_transcript'] as String?,
       claimedUnits: (input['claimed_units'] as num?)?.toInt(),
+    );
+    // Opening a dispute automatically withdraws her prior ack (T-Q-2)
+    await _opWriter.withdrawMemberAckForDispute(
+      profileId: raisedBy,
+      groupId: actor.groupId,
+      ledgerId: line.ledgerId,
     );
     return dom.Ok(
       ToolResult(
@@ -1319,7 +1461,15 @@ final class AgentToolExecutor {
       );
     }
     final resolution = input['resolution']! as String;
-    final note = input['note']! as String;
+    final note = (input['note']! as String).trim();
+    if (resolution == 'rejected' && note.isEmpty) {
+      return const dom.Err(
+        dom.DomainError(
+          code: dom.DomainErrorCode.validation,
+          message: 'Rejection requires a note spoken to the member.',
+        ),
+      );
+    }
     final adj = (input['adjustment_paise'] as num?)?.toInt() ?? 0;
 
     await _opWriter.resolveDisputeRecord(
@@ -1329,28 +1479,60 @@ final class AgentToolExecutor {
       newStatus: resolution,
       note: note,
     );
-    if (adj != 0) {
-      final line = await _db.getLedgerLineById(dispute.ledgerLineId);
-      if (line != null) {
-        await _opWriter.appendLedgerLine(
-          profileId: actor.profileId,
-          groupId: actor.groupId,
-          ledgerId: line.ledgerId,
-          memberId: line.memberId,
-          kind: 'adjustment',
-          units: null,
-          ratePaise: null,
-          amountPaise: adj,
-          explanationTa: 'சர்ச்சை தீர்வு: $note',
-          explanationEn: 'Dispute adjustment: $note',
+
+    final line = await _db.getLedgerLineById(dispute.ledgerLineId);
+    if (resolution == 'accepted' && line != null) {
+      final ledger = await _db.getLedgerById(line.ledgerId);
+      if (ledger != null) {
+        if (dispute.claimedUnits != null) {
+          final currentProgress = await _db.getProgressEntriesForOrder(
+            ledger.orderId,
+          );
+          final currentAccepted = currentProgress
+              .where((p) => p.memberId == dispute.raisedByMemberId)
+              .fold<int>(0, (s, p) => s + (p.acceptedUnits ?? p.units));
+          final delta = dispute.claimedUnits! - currentAccepted;
+          if (delta != 0) {
+            await _opWriter.appendProgressAdjustment(
+              profileId: actor.profileId,
+              groupId: actor.groupId,
+              orderId: ledger.orderId,
+              memberId: dispute.raisedByMemberId,
+              workDate: _fmtDate(_nowProvider().toUtc()),
+              unitsDelta: delta,
+              targetEntryId: line.id,
+              reason: note.isEmpty ? 'Dispute accepted' : note,
+            );
+          }
+        }
+        await computeLedgerTool(
+          actor: actor,
+          input: <String, Object?>{'order_id': ledger.orderId},
         );
       }
+    } else if (adj != 0 && line != null) {
+      await _opWriter.appendLedgerLine(
+        profileId: actor.profileId,
+        groupId: actor.groupId,
+        ledgerId: line.ledgerId,
+        memberId: line.memberId,
+        kind: 'adjustment',
+        units: null,
+        ratePaise: null,
+        amountPaise: adj,
+        explanationTa: 'சர்ச்சை தீர்வு: $note',
+        explanationEn: 'Dispute adjustment: $note',
+      );
     }
     return dom.Ok(
       ToolResult(
         data: dispute.id,
-        spokenTa: 'சர்ச்சை தீர்க்கப்பட்டது.',
-        spokenEn: 'Dispute resolved.',
+        spokenTa: resolution == 'rejected'
+            ? 'சர்ச்சை நிராகரிக்கப்பட்டது: $note'
+            : 'சர்ச்சை ஏற்கப்பட்டு கணக்கு புதுப்பிக்கப்பட்டது.',
+        spokenEn: resolution == 'rejected'
+            ? 'Dispute rejected: $note'
+            : 'Dispute accepted and ledger recomputed.',
       ),
     );
   }
@@ -1387,8 +1569,16 @@ final class AgentToolExecutor {
       );
     }
     final decision = input['decision']! as String;
+    final roleAtApproval = actor.role == dom.Role.member
+        ? 'member_ack'
+        : actor.role.name;
     final existingApprovals = await _db.getApprovalsForLedger(ledgerId);
-    if (existingApprovals.any((a) => a.profileId == actor.profileId)) {
+    if (roleAtApproval != 'member_ack' &&
+        existingApprovals.any(
+          (a) =>
+              a.profileId == actor.profileId &&
+              a.roleAtApproval != roleAtApproval,
+        )) {
       return const dom.Err(
         dom.DomainError(
           code: dom.DomainErrorCode.quorumNotMet,
@@ -1401,7 +1591,7 @@ final class AgentToolExecutor {
       profileId: actor.profileId,
       groupId: actor.groupId,
       ledgerId: ledgerId,
-      roleAtApproval: actor.role.name,
+      roleAtApproval: roleAtApproval,
       decision: decision,
       pinVerified: true,
     );
@@ -1432,6 +1622,7 @@ final class AgentToolExecutor {
     final secondApproval = updatedApprovals
         .where(
           (a) =>
+              a.roleAtApproval == dom.Role.approver.name &&
               a.profileId != leaderApproval?.profileId &&
               a.decision == 'approve' &&
               a.pinVerified,
@@ -1440,11 +1631,18 @@ final class AgentToolExecutor {
 
     final memberIdsWithLines = {
       for (final l in lines)
-        if (l.memberId != null && l.kind == 'earnings') l.memberId!,
+        if (l.memberId != null && l.kind == 'earning') l.memberId!,
     };
+    final ackedMemberIds = [
+      for (final a in updatedApprovals)
+        if (a.roleAtApproval == 'member_ack' &&
+            a.decision == 'ack' &&
+            a.pinVerified)
+          a.profileId,
+    ];
 
     final quorum = dom.checkQuorum(
-      ledgerVerified: true,
+      ledgerVerified: ledger.verified,
       openDisputes: openDisputes,
       disputeWindowClosed: windowClosed,
       leaderId: leaderApproval?.profileId ?? '',
@@ -1452,7 +1650,7 @@ final class AgentToolExecutor {
       secondApproverId: secondApproval?.profileId,
       secondApproverApproved: secondApproval != null,
       membersWithLines: memberIdsWithLines.length,
-      ackedMemberIds: memberIdsWithLines.toList(),
+      ackedMemberIds: ackedMemberIds,
       disputingMemberIds: disputingMemberIds,
     );
 
@@ -1489,6 +1687,59 @@ final class AgentToolExecutor {
         message: 'request_release is server-only and cannot run on device.',
       ),
     );
+  }
+
+  Future<void> _reconcileLedgerRows({
+    required ToolActor actor,
+    required String ledgerId,
+    required dom.LedgerResult computed,
+    required String hash,
+  }) async {
+    await _opWriter.updateLedgerTotals(
+      profileId: actor.profileId,
+      groupId: actor.groupId,
+      ledgerId: ledgerId,
+      poolPaise: computed.poolPaise,
+      totalGrossPaise: computed.totalGrossPaise,
+      totalNetPaise: computed.totalNetPaise,
+      residualToFundPaise: computed.residualToFundPaise,
+      deviceResultHash: hash,
+    );
+    final existingLines = await _db.getLedgerLinesForLedger(ledgerId);
+    final byKey = <(String?, String), LedgerLineData>{
+      for (final l in existingLines) (l.memberId, l.kind): l,
+    };
+    for (final line in computed.lines) {
+      final old = byKey[(line.memberId, line.kind)];
+      if (old == null) {
+        await _opWriter.appendLedgerLine(
+          profileId: actor.profileId,
+          groupId: actor.groupId,
+          ledgerId: ledgerId,
+          memberId: line.memberId,
+          kind: line.kind,
+          units: line.units,
+          ratePaise: line.ratePaise,
+          amountPaise: line.amountPaise,
+          explanationTa: line.explanationTa,
+          explanationEn: line.explanationEn,
+        );
+      } else if (old.units != line.units ||
+          old.ratePaise != line.ratePaise ||
+          old.amountPaise != line.amountPaise ||
+          old.explanationTa != line.explanationTa) {
+        await _opWriter.updateLedgerLineRecompute(
+          profileId: actor.profileId,
+          groupId: actor.groupId,
+          ledgerLineId: old.id,
+          units: line.units,
+          ratePaise: line.ratePaise,
+          amountPaise: line.amountPaise,
+          explanationTa: line.explanationTa,
+          explanationEn: line.explanationEn,
+        );
+      }
+    }
   }
 
   static String _fmtDate(DateTime d) {

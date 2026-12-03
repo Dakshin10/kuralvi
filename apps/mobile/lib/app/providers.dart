@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kuralvi_api/kuralvi_api.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_mobile/core/agent/monitor.dart';
 import 'package:kuralvi_mobile/core/agent/proposals.dart';
@@ -169,6 +170,12 @@ final draftIntakeProvider = StateProvider<OrderIntakeDraft>(
 final cloudAiAvailableProvider = StateProvider<bool>((ref) => false);
 
 final demoTimeOffsetDaysProvider = StateProvider<int>((ref) => 0);
+
+final onlineConnectivityProvider = StateProvider<bool>((ref) => true);
+
+final ledgerPayoutGatewayProvider = Provider<LedgerPayoutGateway?>(
+  (ref) => null,
+);
 
 final firstOpenGreetingSpokenProvider = StateProvider<Set<String>>(
   (ref) => const <String>{},

@@ -1114,6 +1114,9 @@ final class OpWriter {
     final payload = <String, Object?>{
       'ledger_id': ledgerId,
       'status': newStatus,
+      if (publishedAtMs != null) 'published_at': publishedAtMs,
+      if (disputeWindowEndsAtMs != null)
+        'dispute_window_ends_at': disputeWindowEndsAtMs,
     };
     await _commitWrite(
       groupId: groupId,
@@ -1146,12 +1149,169 @@ final class OpWriter {
     );
   }
 
+  Future<void> updateLedgerTotals({
+    required String profileId,
+    required String groupId,
+    required String ledgerId,
+    required int poolPaise,
+    required int totalGrossPaise,
+    required int totalNetPaise,
+    required int residualToFundPaise,
+    required String deviceResultHash,
+    String? newStatus,
+    String actorKind = 'system',
+  }) async {
+    final existing = await _db.getLedgerById(ledgerId);
+    if (existing == null) throw StateError('Ledger not found: $ledgerId');
+    final payload = <String, Object?>{
+      'ledger_id': ledgerId,
+      'pool_paise': poolPaise,
+      'total_gross_paise': totalGrossPaise,
+      'total_net_paise': totalNetPaise,
+      'residual_to_fund_paise': residualToFundPaise,
+      'device_result_hash': deviceResultHash,
+      'verified': false,
+      if (newStatus != null) 'status': newStatus,
+    };
+    await _commitWrite(
+      groupId: groupId,
+      profileId: profileId,
+      actorKind: actorKind,
+      action: 'recompute_ledger_totals',
+      entity: 'ledger',
+      entityId: ledgerId,
+      opType: 'update',
+      baseVersion: existing.version,
+      payload: payload,
+      beforeJson: jsonEncode(<String, Object?>{
+        'device_result_hash': existing.deviceResultHash,
+        'total_net_paise': existing.totalNetPaise,
+      }),
+      afterJson: jsonEncode(payload),
+      applyEntity: (exec, nowMs) async {
+        await exec.updateLedger(
+          ledgerId,
+          LedgersCompanion(
+            poolPaise: Value(poolPaise),
+            totalGrossPaise: Value(totalGrossPaise),
+            totalNetPaise: Value(totalNetPaise),
+            residualToFundPaise: Value(residualToFundPaise),
+            deviceResultHash: Value(deviceResultHash),
+            serverResultHash: const Value(null),
+            verified: const Value(false),
+            status: newStatus != null ? Value(newStatus) : const Value.absent(),
+            version: Value(existing.version + 1),
+            updatedAt: Value(nowMs),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> updateLedgerLineRecompute({
+    required String profileId,
+    required String groupId,
+    required String ledgerLineId,
+    required int? units,
+    required int? ratePaise,
+    required int amountPaise,
+    required String explanationTa,
+    required String explanationEn,
+  }) async {
+    final existing = await _db.getLedgerLineById(ledgerLineId);
+    if (existing == null) {
+      throw StateError('LedgerLine not found: $ledgerLineId');
+    }
+    final payload = <String, Object?>{
+      'ledger_id': existing.ledgerId,
+      'member_id': existing.memberId,
+      'kind': existing.kind,
+      'units': units,
+      'rate_paise': ratePaise,
+      'amount_paise': amountPaise,
+    };
+    await _commitWrite(
+      groupId: groupId,
+      profileId: profileId,
+      actorKind: 'system',
+      action: 'recompute_ledger_line',
+      entity: 'ledger_line',
+      entityId: ledgerLineId,
+      opType: 'update',
+      baseVersion: existing.version,
+      payload: payload,
+      beforeJson: jsonEncode(<String, Object?>{
+        'units': existing.units,
+        'amount_paise': existing.amountPaise,
+      }),
+      afterJson: jsonEncode(payload),
+      applyEntity: (exec, nowMs) async {
+        await exec.updateLedgerLine(
+          ledgerLineId,
+          LedgerLinesCompanion(
+            units: Value(units),
+            ratePaise: Value(ratePaise),
+            amountPaise: Value(amountPaise),
+            explanationTa: Value(explanationTa),
+            explanationEn: Value(explanationEn),
+            version: Value(existing.version + 1),
+            updatedAt: Value(nowMs),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> markLedgerVerifiedFromServer({
+    required String profileId,
+    required String groupId,
+    required String ledgerId,
+    required String serverResultHash,
+    required bool verified,
+  }) async {
+    final existing = await _db.getLedgerById(ledgerId);
+    if (existing == null) throw StateError('Ledger not found: $ledgerId');
+    final payload = <String, Object?>{
+      'ledger_id': ledgerId,
+      'server_result_hash': serverResultHash,
+      'verified': verified,
+    };
+    await _commitWrite(
+      groupId: groupId,
+      profileId: profileId,
+      actorKind: 'system',
+      action: 'verify_ledger_from_server',
+      entity: 'ledger',
+      entityId: ledgerId,
+      opType: 'update',
+      baseVersion: existing.version,
+      payload: payload,
+      beforeJson: jsonEncode(<String, Object?>{
+        'verified': existing.verified,
+        'server_result_hash': existing.serverResultHash,
+      }),
+      afterJson: jsonEncode(payload),
+      applyEntity: (exec, nowMs) async {
+        await exec.updateLedger(
+          ledgerId,
+          LedgersCompanion(
+            serverResultHash: Value(serverResultHash),
+            verified: Value(verified),
+            version: Value(existing.version + 1),
+            updatedAt: Value(nowMs),
+          ),
+        );
+      },
+    );
+  }
+
   Future<String> createDispute({
     required String profileId,
     required String groupId,
     required String ledgerLineId,
     required String raisedByMemberId,
     required String reasonCode,
+    String? voiceTranscript,
     int? claimedUnits,
   }) async {
     final entityId = UuidV7.generate(now: _nowProvider());
@@ -1159,6 +1319,7 @@ final class OpWriter {
       'ledger_line_id': ledgerLineId,
       'raised_by_member_id': raisedByMemberId,
       'reason_code': reasonCode,
+      if (voiceTranscript != null) 'voice_transcript': voiceTranscript,
       if (claimedUnits != null) 'claimed_units': claimedUnits,
     };
     return _commitWrite(
@@ -1181,6 +1342,7 @@ final class OpWriter {
             ledgerLineId: ledgerLineId,
             raisedByMemberId: raisedByMemberId,
             reasonCode: reasonCode,
+            voiceTranscript: Value(voiceTranscript),
             claimedUnits: Value(claimedUnits),
             status: 'open',
             createdAt: nowMs,
@@ -1243,8 +1405,52 @@ final class OpWriter {
     required String decision,
     required bool pinVerified,
   }) async {
-    final entityId = UuidV7.generate(now: _nowProvider());
+    final existingList = await _db.getApprovalsForLedger(ledgerId);
+    final existing = existingList
+        .where(
+          (a) => a.profileId == profileId && a.roleAtApproval == roleAtApproval,
+        )
+        .firstOrNull;
     final nowMs = _nowMs();
+    if (existing != null) {
+      final payload = <String, Object?>{
+        'ledger_id': ledgerId,
+        'profile_id': profileId,
+        'role_at_approval': roleAtApproval,
+        'decision': decision,
+        'pin_verified': pinVerified,
+      };
+      await _commitWrite(
+        groupId: groupId,
+        profileId: profileId,
+        actorKind: 'human',
+        action: 'update_approval',
+        entity: 'approval',
+        entityId: existing.id,
+        opType: 'update',
+        baseVersion: existing.version,
+        payload: payload,
+        beforeJson: jsonEncode(<String, Object?>{
+          'decision': existing.decision,
+        }),
+        afterJson: jsonEncode(payload),
+        applyEntity: (exec, ts) async {
+          await exec.updateApproval(
+            existing.id,
+            ApprovalsCompanion(
+              decision: Value(decision),
+              pinVerified: Value(pinVerified),
+              decidedAt: Value(nowMs),
+              version: Value(existing.version + 1),
+              updatedAt: Value(ts),
+            ),
+          );
+        },
+      );
+      return existing.id;
+    }
+
+    final entityId = UuidV7.generate(now: _nowProvider());
     final payload = <String, Object?>{
       'ledger_id': ledgerId,
       'profile_id': profileId,
@@ -1281,6 +1487,181 @@ final class OpWriter {
           ),
         );
         return entityId;
+      },
+    );
+  }
+
+  /// Withdraws any prior `member_ack` approval when the member opens a dispute
+  /// (`docs/03` §6.6, `T-Q-2`).
+  Future<void> withdrawMemberAckForDispute({
+    required String profileId,
+    required String groupId,
+    required String ledgerId,
+  }) async {
+    final existingList = await _db.getApprovalsForLedger(ledgerId);
+    final ackRow = existingList
+        .where(
+          (a) =>
+              a.profileId == profileId &&
+              a.roleAtApproval == 'member_ack' &&
+              a.decision == 'ack',
+        )
+        .firstOrNull;
+    if (ackRow == null) return;
+    final nowMs = _nowMs();
+    final payload = <String, Object?>{
+      'ledger_id': ledgerId,
+      'profile_id': profileId,
+      'role_at_approval': 'member_ack',
+      'decision': 'withdrawn',
+    };
+    await _commitWrite(
+      groupId: groupId,
+      profileId: profileId,
+      actorKind: 'system',
+      action: 'withdraw_member_ack_on_dispute',
+      entity: 'approval',
+      entityId: ackRow.id,
+      opType: 'update',
+      baseVersion: ackRow.version,
+      payload: payload,
+      beforeJson: jsonEncode(<String, Object?>{'decision': ackRow.decision}),
+      afterJson: jsonEncode(payload),
+      applyEntity: (exec, ts) async {
+        await exec.updateApproval(
+          ackRow.id,
+          ApprovalsCompanion(
+            decision: const Value('withdrawn'),
+            decidedAt: Value(nowMs),
+            version: Value(ackRow.version + 1),
+            updatedAt: Value(ts),
+          ),
+        );
+      },
+    );
+  }
+
+  /// Persists server-authoritative SIMULATED_UPI payout batch & transactions.
+  Future<void> saveSimulatedPayoutBatch({
+    required String profileId,
+    required String groupId,
+    required String batchId,
+    required String ledgerId,
+    required String status,
+    required String provider,
+    required String idempotencyKey,
+    required List<
+      ({
+        String id,
+        String memberId,
+        int amountPaise,
+        String status,
+        String? providerRef,
+        int attempts,
+        String? lastError,
+      })
+    >
+    txns,
+  }) async {
+    final existingLedger = await _db.getLedgerById(ledgerId);
+    final payload = <String, Object?>{
+      'batch_id': batchId,
+      'ledger_id': ledgerId,
+      'status': status,
+      'provider': provider,
+      'idempotency_key': idempotencyKey,
+      'txn_count': txns.length,
+    };
+    await _commitWrite(
+      groupId: groupId,
+      profileId: profileId,
+      actorKind: 'human',
+      action: 'record_simulated_payout',
+      entity: 'payout_batch',
+      entityId: batchId,
+      opType: 'action',
+      baseVersion: existingLedger?.version ?? 0,
+      payload: payload,
+      beforeJson: existingLedger == null
+          ? null
+          : jsonEncode(<String, Object?>{'status': existingLedger.status}),
+      afterJson: jsonEncode(payload),
+      applyEntity: (exec, nowMs) async {
+        await exec.upsertPayoutBatch(
+          PayoutBatchesCompanion.insert(
+            id: batchId,
+            groupId: groupId,
+            ledgerId: ledgerId,
+            status: status,
+            provider: provider,
+            idempotencyKey: idempotencyKey,
+            createdAt: nowMs,
+            updatedAt: nowMs,
+            originDeviceId: 'server',
+          ),
+        );
+        for (final t in txns) {
+          await exec.upsertPayoutTxn(
+            PayoutTxnsCompanion.insert(
+              id: t.id,
+              groupId: groupId,
+              batchId: batchId,
+              memberId: t.memberId,
+              amountPaise: t.amountPaise,
+              status: t.status,
+              providerRef: Value(t.providerRef),
+              attempts: Value(t.attempts),
+              lastError: Value(t.lastError),
+              createdAt: nowMs,
+              updatedAt: nowMs,
+              originDeviceId: 'server',
+            ),
+          );
+        }
+        if (existingLedger != null && status == 'done') {
+          await exec.updateLedger(
+            ledgerId,
+            LedgersCompanion(
+              status: const Value('paid'),
+              version: Value(existingLedger.version + 1),
+              updatedAt: Value(nowMs),
+            ),
+          );
+        }
+      },
+    );
+  }
+
+  Future<void> markPayoutReceiptSpoken({
+    required String profileId,
+    required String groupId,
+    required String txnId,
+  }) async {
+    final txns = await _db.getPayoutTxnsForMember(profileId);
+    final existing = txns.where((t) => t.id == txnId).firstOrNull;
+    if (existing == null || existing.receiptSpokenAt != null) return;
+    final payload = <String, Object?>{'txn_id': txnId, 'receipt_spoken': true};
+    await _commitWrite(
+      groupId: groupId,
+      profileId: profileId,
+      actorKind: 'human',
+      action: 'mark_payout_receipt_spoken',
+      entity: 'payout_txn',
+      entityId: txnId,
+      opType: 'update',
+      baseVersion: existing.version,
+      payload: payload,
+      beforeJson: null,
+      afterJson: jsonEncode(payload),
+      applyEntity: (exec, nowMs) async {
+        await exec.updatePayoutTxn(
+          txnId,
+          PayoutTxnsCompanion(
+            receiptSpokenAt: Value(nowMs),
+            version: Value(existing.version + 1),
+            updatedAt: Value(nowMs),
+          ),
+        );
       },
     );
   }

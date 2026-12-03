@@ -19,10 +19,7 @@ void main() {
 
     // Fast parameters for deterministic unit test runs; production defaults
     // are documented in docs/PIN_TUNING.md.
-    const testParams = Argon2Params(
-      memoryKiB: 1024,
-      iterations: 2,
-    );
+    const testParams = Argon2Params(memoryKiB: 1024, iterations: 2);
 
     setUp(() async {
       now = DateTime.utc(2026, 12, 3, 10);
@@ -84,82 +81,86 @@ void main() {
       expect(Argon2id.verifyPin('9999', hash), isFalse);
     });
 
-    test('T-SEC-3: 3 wrong PINs trigger 30 s lockout and unlock after 30 s',
-        () async {
-      // Attempt 1 & 2 wrong
-      final r1 = await authService.verifyMemberPin(
-        memberId: memberId,
-        pin: '0000',
-      );
-      expect(r1.ok, isFalse);
-      expect(r1.locked, isFalse);
+    test(
+      'T-SEC-3: 3 wrong PINs trigger 30 s lockout and unlock after 30 s',
+      () async {
+        // Attempt 1 & 2 wrong
+        final r1 = await authService.verifyMemberPin(
+          memberId: memberId,
+          pin: '0000',
+        );
+        expect(r1.ok, isFalse);
+        expect(r1.locked, isFalse);
 
-      final r2 = await authService.verifyMemberPin(
-        memberId: memberId,
-        pin: '0000',
-      );
-      expect(r2.ok, isFalse);
-      expect(r2.locked, isFalse);
+        final r2 = await authService.verifyMemberPin(
+          memberId: memberId,
+          pin: '0000',
+        );
+        expect(r2.ok, isFalse);
+        expect(r2.locked, isFalse);
 
-      // Attempt 3 wrong -> locked for 30 s
-      final r3 = await authService.verifyMemberPin(
-        memberId: memberId,
-        pin: '0000',
-      );
-      expect(r3.ok, isFalse);
-      expect(r3.locked, isTrue);
-      expect(r3.remainingSeconds, equals(30));
+        // Attempt 3 wrong -> locked for 30 s
+        final r3 = await authService.verifyMemberPin(
+          memberId: memberId,
+          pin: '0000',
+        );
+        expect(r3.ok, isFalse);
+        expect(r3.locked, isTrue);
+        expect(r3.remainingSeconds, equals(30));
 
-      // Even the correct PIN fails while locked
-      now = now.add(const Duration(seconds: 10));
-      final rDuring = await authService.verifyMemberPin(
-        memberId: memberId,
-        pin: '4729',
-      );
-      expect(rDuring.ok, isFalse);
-      expect(rDuring.locked, isTrue);
-      expect(rDuring.remainingSeconds, equals(20));
+        // Even the correct PIN fails while locked
+        now = now.add(const Duration(seconds: 10));
+        final rDuring = await authService.verifyMemberPin(
+          memberId: memberId,
+          pin: '4729',
+        );
+        expect(rDuring.ok, isFalse);
+        expect(rDuring.locked, isTrue);
+        expect(rDuring.remainingSeconds, equals(20));
 
-      // After 30 seconds total, correct PIN succeeds
-      now = now.add(const Duration(seconds: 21));
-      final rAfter = await authService.verifyMemberPin(
-        memberId: memberId,
-        pin: '4729',
-      );
-      expect(rAfter.ok, isTrue);
-      expect(rAfter.locked, isFalse);
-    });
+        // After 30 seconds total, correct PIN succeeds
+        now = now.add(const Duration(seconds: 21));
+        final rAfter = await authService.verifyMemberPin(
+          memberId: memberId,
+          pin: '4729',
+        );
+        expect(rAfter.ok, isTrue);
+        expect(rAfter.locked, isFalse);
+      },
+    );
 
-    test('leader can reset locked member PIN; non-leader is rejected',
-        () async {
-      for (var i = 0; i < 3; i++) {
-        await authService.verifyMemberPin(memberId: memberId, pin: '0000');
-      }
+    test(
+      'leader can reset locked member PIN; non-leader is rejected',
+      () async {
+        for (var i = 0; i < 3; i++) {
+          await authService.verifyMemberPin(memberId: memberId, pin: '0000');
+        }
 
-      final unauth = await authService.resetMemberPin(
-        leaderId: memberId,
-        targetMemberId: memberId,
-        newPin: '5678',
-      );
-      expect(unauth, isA<Err<void>>());
-      expect(
-        (unauth as Err<void>).error.code,
-        equals(DomainErrorCode.notAuthorised),
-      );
+        final unauth = await authService.resetMemberPin(
+          leaderId: memberId,
+          targetMemberId: memberId,
+          newPin: '5678',
+        );
+        expect(unauth, isA<Err<void>>());
+        expect(
+          (unauth as Err<void>).error.code,
+          equals(DomainErrorCode.notAuthorised),
+        );
 
-      final reset = await authService.resetMemberPin(
-        leaderId: leaderId,
-        targetMemberId: memberId,
-        newPin: '5678',
-      );
-      expect(reset, isA<Ok<void>>());
+        final reset = await authService.resetMemberPin(
+          leaderId: leaderId,
+          targetMemberId: memberId,
+          newPin: '5678',
+        );
+        expect(reset, isA<Ok<void>>());
 
-      final login = await authService.verifyMemberPin(
-        memberId: memberId,
-        pin: '5678',
-      );
-      expect(login.ok, isTrue);
-    });
+        final login = await authService.verifyMemberPin(
+          memberId: memberId,
+          pin: '5678',
+        );
+        expect(login.ok, isTrue);
+      },
+    );
 
     test('PinRepromptService gates sensitive actions and audits', () async {
       final reprompt = PinRepromptService(authService: authService);

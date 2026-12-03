@@ -26,7 +26,7 @@ from app.errors import (
     store_idempotency,
 )
 from app.groups.qr_bundle import build_offline_join_qr_bundle
-from app.models import Group, Ledger, LedgerLine, Member, SyncChange
+from app.models import Group, LedgerLine, Member, SyncChange
 
 router = APIRouter(tags=["groups"])
 
@@ -261,68 +261,6 @@ async def get_my_group(
             for m in members
         ],
         "join_qr_bundle": qr_bundle,
-    }
-
-
-@router.get("/v1/orders/{order_id}/ledger")
-async def get_order_ledger(
-    order_id: str,
-    db: Annotated[AsyncSession, Depends(get_db)],
-    user: GroupMemberUser,
-) -> dict[str, Any]:
-    ledger = (
-        await db.execute(
-            select(Ledger).where(
-                Ledger.group_id == user.group_id,
-                Ledger.order_id == order_id,
-                Ledger.deleted_at.is_(None),
-            )
-        )
-    ).scalar_one_or_none()
-    if ledger is None:
-        raise AppError(
-            code="LEDGER_NOT_FOUND",
-            message="Order ledger not found.",
-            message_ta="இந்த ஆர்டருக்கான கணக்குப் பட்டியல் இல்லை.",
-            status_code=status.HTTP_404_NOT_FOUND,
-        )
-
-    lines_stmt = select(LedgerLine).where(
-        LedgerLine.group_id == user.group_id,
-        LedgerLine.ledger_id == ledger.id,
-        LedgerLine.deleted_at.is_(None),
-    )
-    if user.role == "member":
-        lines_stmt = lines_stmt.where(LedgerLine.member_id == user.profile_id)
-    lines = (await db.execute(lines_stmt.order_by(LedgerLine.created_at.asc()))).scalars().all()
-
-    return {
-        "ledger": {
-            "id": ledger.id,
-            "order_id": ledger.order_id,
-            "rule_version": ledger.rule_version,
-            "pool_paise": ledger.pool_paise,
-            "total_gross_paise": ledger.total_gross_paise,
-            "total_net_paise": ledger.total_net_paise,
-            "residual_to_fund_paise": ledger.residual_to_fund_paise,
-            "status": ledger.status,
-            "verified": ledger.verified,
-            "version": ledger.version,
-        },
-        "lines": [
-            {
-                "id": line.id,
-                "ledger_id": line.ledger_id,
-                "member_id": line.member_id,
-                "kind": line.kind,
-                "units": line.units,
-                "rate_paise": line.rate_paise,
-                "amount_paise": line.amount_paise,
-                "explanation_ta": line.explanation_ta,
-                "explanation_en": line.explanation_en,
-            }
-            for line in lines
-        ],
     }
 
 

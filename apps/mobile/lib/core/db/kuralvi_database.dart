@@ -106,6 +106,9 @@ final class OpWriteExecutor {
   Future<void> insertLedgerLine(LedgerLinesCompanion row) =>
       _db.into(_db.ledgerLines).insert(row);
 
+  Future<void> updateLedgerLine(String id, LedgerLinesCompanion row) =>
+      (_db.update(_db.ledgerLines)..where((t) => t.id.equals(id))).write(row);
+
   Future<void> insertDispute(DisputesCompanion row) =>
       _db.into(_db.disputes).insert(row);
 
@@ -114,6 +117,18 @@ final class OpWriteExecutor {
 
   Future<void> insertApproval(ApprovalsCompanion row) =>
       _db.into(_db.approvals).insert(row);
+
+  Future<void> updateApproval(String id, ApprovalsCompanion row) =>
+      (_db.update(_db.approvals)..where((t) => t.id.equals(id))).write(row);
+
+  Future<void> upsertPayoutBatch(PayoutBatchesCompanion row) =>
+      _db.into(_db.payoutBatches).insertOnConflictUpdate(row);
+
+  Future<void> upsertPayoutTxn(PayoutTxnsCompanion row) =>
+      _db.into(_db.payoutTxns).insertOnConflictUpdate(row);
+
+  Future<void> updatePayoutTxn(String id, PayoutTxnsCompanion row) =>
+      (_db.update(_db.payoutTxns)..where((t) => t.id.equals(id))).write(row);
 
   Future<void> insertAnnouncement(AnnouncementsCompanion row) =>
       _db.into(_db.announcements).insert(row);
@@ -325,6 +340,23 @@ class KuralviDatabase extends _$KuralviDatabase {
   Future<List<ApprovalData>> getApprovalsForLedger(String ledgerId) => (select(
     approvals,
   )..where((t) => t.ledgerId.equals(ledgerId) & t.deletedAt.isNull())).get();
+
+  Future<PayoutBatchData?> getPayoutBatchForLedger(String ledgerId) =>
+      (select(payoutBatches)
+            ..where((t) => t.ledgerId.equals(ledgerId) & t.deletedAt.isNull()))
+          .getSingleOrNull();
+
+  Future<List<PayoutTxnData>> getPayoutTxnsForBatch(String batchId) =>
+      (select(payoutTxns)
+            ..where((t) => t.batchId.equals(batchId) & t.deletedAt.isNull())
+            ..orderBy([(t) => OrderingTerm.asc(t.memberId)]))
+          .get();
+
+  Future<List<PayoutTxnData>> getPayoutTxnsForMember(String memberId) =>
+      (select(payoutTxns)
+            ..where((t) => t.memberId.equals(memberId) & t.deletedAt.isNull())
+            ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+          .get();
 
   Future<List<CaseMemoryData>> getCaseMemoriesForOrder(String orderId) =>
       (select(caseMemories)

@@ -129,15 +129,9 @@ void main() {
       () async {
         var now = DateTime.utc(2026, 12, 3, 10);
         final source = _FakeAudioSource();
-        final recorder = VoiceRecorder(
-          source: source,
-          nowProvider: () => now,
-        );
+        final recorder = VoiceRecorder(source: source, nowProvider: () => now);
 
-        await expectLater(
-          recorder.startInternalWithoutTap(),
-          throwsStateError,
-        );
+        await expectLater(recorder.startInternalWithoutTap(), throwsStateError);
 
         await recorder.startFromUserTap();
         expect(source.started, isTrue);
@@ -179,55 +173,56 @@ void main() {
     test(
       'retries once on low confidence then falls back to ManualKeypad',
       () async {
-      final primary = _FakeSttAdapter(
-        name: 'local_indic_conformer',
-        outcomes: const <SttResult>[
-          SttResult(
-            transcript: '',
-            confidence: 0.25,
-            engineName: 'local_indic_conformer',
-            errorMessage: 'low_conf',
-          ),
-          SttResult(
-            transcript: 'தெரியலை',
-            confidence: 0.40,
-            engineName: 'local_indic_conformer',
-          ),
-        ],
-      );
-      final platform = _FakeSttAdapter(
-        name: 'platform_android_ta',
-        available: false,
-        outcomes: const <SttResult>[],
-      );
-      final cloud = _FakeSttAdapter(
-        name: 'cloud_groq_whisper',
-        outcomes: const <SttResult>[
-          SttResult(
-            transcript: '500 பை',
-            confidence: 0.92,
-            engineName: 'cloud_groq_whisper',
-          ),
-        ],
-      );
+        final primary = _FakeSttAdapter(
+          name: 'local_indic_conformer',
+          outcomes: const <SttResult>[
+            SttResult(
+              transcript: '',
+              confidence: 0.25,
+              engineName: 'local_indic_conformer',
+              errorMessage: 'low_conf',
+            ),
+            SttResult(
+              transcript: 'தெரியலை',
+              confidence: 0.40,
+              engineName: 'local_indic_conformer',
+            ),
+          ],
+        );
+        final platform = _FakeSttAdapter(
+          name: 'platform_android_ta',
+          available: false,
+          outcomes: const <SttResult>[],
+        );
+        final cloud = _FakeSttAdapter(
+          name: 'cloud_groq_whisper',
+          outcomes: const <SttResult>[
+            SttResult(
+              transcript: '500 பை',
+              confidence: 0.92,
+              engineName: 'cloud_groq_whisper',
+            ),
+          ],
+        );
 
-      final router = SttRouter(
-        primaryLocal: primary,
-        platformFallback: platform,
-        cloudFallback: cloud,
-      );
+        final router = SttRouter(
+          primaryLocal: primary,
+          platformFallback: platform,
+          cloudFallback: cloud,
+        );
 
-      // Consent OFF -> never touches cloud even on low confidence
-      final result = await router.transcribeWithRetry(
-        pcm16Mono16k: _pcmFrame(amplitude: 3000, samples: 1600),
-        cloudAiConsented: false,
-        isOnline: true,
-      );
-      expect(primary.calls, 2);
-      expect(cloud.calls, 0);
-      expect(result.shouldOpenKeypad, isTrue);
-      expect(result.attempts, 2);
-    });
+        // Consent OFF -> never touches cloud even on low confidence
+        final result = await router.transcribeWithRetry(
+          pcm16Mono16k: _pcmFrame(amplitude: 3000, samples: 1600),
+          cloudAiConsented: false,
+          isOnline: true,
+        );
+        expect(primary.calls, 2);
+        expect(cloud.calls, 0);
+        expect(result.shouldOpenKeypad, isTrue);
+        expect(result.attempts, 2);
+      },
+    );
   });
 
   group('TtsEngine Tamil voice pack detection & assets', () {
@@ -279,125 +274,128 @@ void main() {
     test(
       'detects RAM tiers T1/T2/T3 and enforces STT/SLM mutual exclusion',
       () async {
-      expect(ModelRegistry.detectTier(3072), DeviceTier.t1);
-      expect(ModelRegistry.detectTier(4096), DeviceTier.t2);
-      expect(ModelRegistry.detectTier(6144), DeviceTier.t2);
-      expect(ModelRegistry.detectTier(8192), DeviceTier.t3);
+        expect(ModelRegistry.detectTier(3072), DeviceTier.t1);
+        expect(ModelRegistry.detectTier(4096), DeviceTier.t2);
+        expect(ModelRegistry.detectTier(6144), DeviceTier.t2);
+        expect(ModelRegistry.detectTier(8192), DeviceTier.t3);
 
-      var now = DateTime.utc(2026, 12, 3, 12);
-      var sttUnloads = 0;
-      var slmUnloads = 0;
-      final reg = ModelRegistry(
-        db: db,
-        modelsRootDir: tempDir,
-        totalRamMbProvider: () async => 4096, // T2
-        isWifiProvider: () async => true,
-        nowProvider: () => now,
-      );
+        var now = DateTime.utc(2026, 12, 3, 12);
+        var sttUnloads = 0;
+        var slmUnloads = 0;
+        final reg = ModelRegistry(
+          db: db,
+          modelsRootDir: tempDir,
+          totalRamMbProvider: () async => 4096, // T2
+          isWifiProvider: () async => true,
+          nowProvider: () => now,
+        );
 
-      expect(await reg.detectDeviceTier(), DeviceTier.t2);
+        expect(await reg.detectDeviceTier(), DeviceTier.t2);
 
-      // Mutual exclusion: loading SLM unloads STT on T1/T2
-      await reg.markLoaded(
-        name: 'indicconformer-ta',
-        kind: ModelKind.stt,
-        onUnload: () async => sttUnloads += 1,
-      );
-      expect(reg.loadedSttModel, 'indicconformer-ta');
+        // Mutual exclusion: loading SLM unloads STT on T1/T2
+        await reg.markLoaded(
+          name: 'indicconformer-ta',
+          kind: ModelKind.stt,
+          onUnload: () async => sttUnloads += 1,
+        );
+        expect(reg.loadedSttModel, 'indicconformer-ta');
 
-      await reg.markLoaded(
-        name: 'gemma-3-1b-it',
-        kind: ModelKind.slm,
-        onUnload: () async => slmUnloads += 1,
-      );
-      expect(sttUnloads, 1);
-      expect(reg.loadedSttModel, isNull);
-      expect(reg.loadedSlmModel, 'gemma-3-1b-it');
+        await reg.markLoaded(
+          name: 'gemma-3-1b-it',
+          kind: ModelKind.slm,
+          onUnload: () async => slmUnloads += 1,
+        );
+        expect(sttUnloads, 1);
+        expect(reg.loadedSttModel, isNull);
+        expect(reg.loadedSlmModel, 'gemma-3-1b-it');
 
-      // 60 s idle timer unloads active model
-      now = now.add(const Duration(seconds: 61));
-      await reg.evictIdleModels();
-      expect(slmUnloads, 1);
-      expect(reg.loadedSlmModel, isNull);
-    });
+        // 60 s idle timer unloads active model
+        now = now.add(const Duration(seconds: 61));
+        await reg.evictIdleModels();
+        expect(slmUnloads, 1);
+        expect(reg.loadedSlmModel, isNull);
+      },
+    );
 
     test(
       'Wi-Fi-only download, SHA-256 verification, and SD/USB side-load',
       () async {
-      final payloadBytes = Uint8List.fromList(
-        utf8.encode('fake-onnx-model-v1'),
-      );
-      final validSha = sha256Hex(payloadBytes);
+        final payloadBytes = Uint8List.fromList(
+          utf8.encode('fake-onnx-model-v1'),
+        );
+        final validSha = sha256Hex(payloadBytes);
 
-      var onWifi = false;
-      final reg = ModelRegistry(
-        db: db,
-        modelsRootDir: Directory('${tempDir.path}/store'),
-        totalRamMbProvider: () async => 4096,
-        isWifiProvider: () async => onWifi,
-        chunkFetcher: (uri, offset) async =>
-            payloadBytes.sublist(offset),
-      );
+        var onWifi = false;
+        final reg = ModelRegistry(
+          db: db,
+          modelsRootDir: Directory('${tempDir.path}/store'),
+          totalRamMbProvider: () async => 4096,
+          isWifiProvider: () async => onWifi,
+          chunkFetcher: (uri, offset) async => payloadBytes.sublist(offset),
+        );
 
-      final spec = ModelPackSpec(
-        name: 'indicconformer-ta-int8',
-        kind: ModelKind.stt,
-        version: '1.0.0',
-        minTier: DeviceTier.t1,
-        downloadUrl: Uri.parse('https://models.kuralvi.test/icf-ta.onnx'),
-        expectedSha256: validSha,
-        expectedSizeBytes: payloadBytes.length,
-        relativeFileName: 'icf-ta.onnx',
-      );
+        final spec = ModelPackSpec(
+          name: 'indicconformer-ta-int8',
+          kind: ModelKind.stt,
+          version: '1.0.0',
+          minTier: DeviceTier.t1,
+          downloadUrl: Uri.parse('https://models.kuralvi.test/icf-ta.onnx'),
+          expectedSha256: validSha,
+          expectedSizeBytes: payloadBytes.length,
+          relativeFileName: 'icf-ta.onnx',
+        );
 
-      // Blocked on cellular when wifiOnly = true
-      await expectLater(
-        reg.downloadPack(spec),
-        throwsA(isA<WifiRequiredException>()),
-      );
+        // Blocked on cellular when wifiOnly = true
+        await expectLater(
+          reg.downloadPack(spec),
+          throwsA(isA<WifiRequiredException>()),
+        );
 
-      // Succeeds when on Wi-Fi and checks sha256
-      onWifi = true;
-      final path = await reg.downloadPack(spec);
-      expect(File(path).readAsBytesSync(), payloadBytes);
-      final dbEntry = await db.getModelRegistryEntry(spec.name);
-      expect(dbEntry?.status, 'ready');
-      expect(dbEntry?.sha256, validSha);
+        // Succeeds when on Wi-Fi and checks sha256
+        onWifi = true;
+        final path = await reg.downloadPack(spec);
+        expect(File(path).readAsBytesSync(), payloadBytes);
+        final dbEntry = await db.getModelRegistryEntry(spec.name);
+        expect(dbEntry?.status, 'ready');
+        expect(dbEntry?.sha256, validSha);
 
-      // Corrupted side-load file rejected via SHA-256 mismatch
-      final sdDir = Directory('${tempDir.path}/usb_pack')..createSync();
-      File('${sdDir.path}/icf-ta.onnx')
-          .writeAsBytesSync(utf8.encode('corrupted-data'));
-      await expectLater(
-        reg.sideLoadFromDirectory(spec, sdDir),
-        throwsA(isA<ModelChecksumMismatchException>()),
-      );
+        // Corrupted side-load file rejected via SHA-256 mismatch
+        final sdDir = Directory('${tempDir.path}/usb_pack')..createSync();
+        File(
+          '${sdDir.path}/icf-ta.onnx',
+        ).writeAsBytesSync(utf8.encode('corrupted-data'));
+        await expectLater(
+          reg.sideLoadFromDirectory(spec, sdDir),
+          throwsA(isA<ModelChecksumMismatchException>()),
+        );
 
-      // Valid side-load file succeeds for JanAI Cafe operator
-      File('${sdDir.path}/icf-ta.onnx').writeAsBytesSync(payloadBytes);
-      final sidePath = await reg.sideLoadFromDirectory(spec, sdDir);
-      expect(File(sidePath).existsSync(), isTrue);
-    });
+        // Valid side-load file succeeds for JanAI Cafe operator
+        File('${sdDir.path}/icf-ta.onnx').writeAsBytesSync(payloadBytes);
+        final sidePath = await reg.sideLoadFromDirectory(spec, sdDir);
+        expect(File(sidePath).existsSync(), isTrue);
+      },
+    );
   });
 
   group('RulesNluGrammar route consistency sanity check', () {
     test(
       'pipeline end-to-end transcript -> rules NluRouter confirms cleanly',
       () async {
-      final db = KuralviDatabase.forTesting(NativeDatabase.memory());
-      addTearDown(db.close);
-      final router = NluRouter(grammar: const RulesNluGrammar(), db: db);
-      final out = await router.route(
-        transcript: '500 பை ஆர்டர், 20 நாள், பைக்கு 100 ரூபாய்',
-        sttConfidence: 0.89,
-        sttEngine: 'local_indic_conformer',
-        cloudAiConsented: false,
-        isOnline: false,
-        elapsedMs: 510,
-      );
-      expect(out.requiresReadBack, isTrue);
-      expect(out.result.intent, VoiceIntent.createOrder);
-      expect(out.result.slots['quantity'], 500);
-    });
+        final db = KuralviDatabase.forTesting(NativeDatabase.memory());
+        addTearDown(db.close);
+        final router = NluRouter(grammar: const RulesNluGrammar(), db: db);
+        final out = await router.route(
+          transcript: '500 பை ஆர்டர், 20 நாள், பைக்கு 100 ரூபாய்',
+          sttConfidence: 0.89,
+          sttEngine: 'local_indic_conformer',
+          cloudAiConsented: false,
+          isOnline: false,
+          elapsedMs: 510,
+        );
+        expect(out.requiresReadBack, isTrue);
+        expect(out.result.intent, VoiceIntent.createOrder);
+        expect(out.result.slots['quantity'], 500);
+      },
+    );
   });
 }

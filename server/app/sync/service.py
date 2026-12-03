@@ -627,6 +627,37 @@ async def apply_single_op(
         ops_row.server_seq = sync_change.server_seq
         await db.commit()
         SYNC_OPS_APPLIED_TOTAL.labels(result="applied").inc()
+
+        # Auto-recompute order ledger when relevant order ops land
+        target_order_id: str | None = None
+        if canonical_entity in {"progress_entry", "ledger", "payout_rule", "bom_line"}:
+            raw_oid = after_data.get("order_id")
+            if raw_oid:
+                target_order_id = str(raw_oid)
+        elif canonical_entity == "ledger_line":
+            raw_lid = after_data.get("ledger_id")
+            if raw_lid:
+                led_row = (
+                    await db.execute(
+                        select(Ledger).where(
+                            Ledger.id == str(raw_lid), Ledger.group_id == user.group_id
+                        )
+                    )
+                ).scalar_one_or_none()
+                if led_row is not None:
+                    target_order_id = led_row.order_id
+        if target_order_id is not None:
+            from app.ledger.service import auto_recompute_order_ledger_if_exists
+
+            await auto_recompute_order_ledger_if_exists(
+                db,
+                order_id=target_order_id,
+                group_id=user.group_id,
+                actor_profile_id=user.profile_id,
+                device_id=user.device_id,
+                now_ms=now_ms,
+            )
+
         return SyncOpResult(
             op_id=op.op_id,
             status="applied",
