@@ -25,7 +25,8 @@ abstract final class Argon2id {
     Argon2Params params = const Argon2Params(),
     Uint8List? salt,
   }) {
-    final s = salt ??
+    final s =
+        salt ??
         Uint8List.fromList(List<int>.generate(16, (_) => _rng.nextInt(256)));
     final pwd = Uint8List.fromList(utf8.encode(pin));
     final tag = _compute(pwd, s, params);
@@ -209,11 +210,7 @@ abstract final class Argon2id {
             final refIndex = (startPos + relPos) % laneLen;
             final refOffset = refLane * laneLen + refIndex;
 
-            _compressG(
-              blocks[prevOffset],
-              blocks[refOffset],
-              tmpBlock,
-            );
+            _compressG(blocks[prevOffset], blocks[refOffset], tmpBlock);
             if (pass == 0) {
               blocks[currOffset].setAll(0, tmpBlock);
             } else {
@@ -394,11 +391,11 @@ abstract final class Argon2id {
   static int _rotr64(int x, int n) => (x >>> n) | (x << (64 - n));
 
   static Uint8List _le32(int v) => Uint8List.fromList([
-        v & 0xFF,
-        (v >> 8) & 0xFF,
-        (v >> 16) & 0xFF,
-        (v >> 24) & 0xFF,
-      ]);
+    v & 0xFF,
+    (v >> 8) & 0xFF,
+    (v >> 16) & 0xFF,
+    (v >> 24) & 0xFF,
+  ]);
 
   static Uint8List _blake2bLong(Uint8List input, int outLen) {
     if (outLen <= 64) {
@@ -494,15 +491,7 @@ abstract final class Argon2id {
     return h.buffer.asUint8List(0, outLen);
   }
 
-  static void _b2bG(
-    Uint64List v,
-    int a,
-    int b,
-    int c,
-    int d,
-    int x,
-    int y,
-  ) {
+  static void _b2bG(Uint64List v, int a, int b, int c, int d, int x, int y) {
     v[a] = v[a] + v[b] + x;
     v[d] = _rotr64(v[d] ^ v[a], 32);
     v[c] = v[c] + v[d];

@@ -40,13 +40,10 @@ final class DemoScenarioGenerator {
   DemoScenarioGenerator({
     required KuralviDatabase db,
     required OpWriter opWriter,
-    Argon2Params pinParams = const Argon2Params(
-      memoryKiB: 1024,
-      iterations: 2,
-    ),
-  })  : _db = db,
-        _opWriter = opWriter,
-        _pinParams = pinParams;
+    Argon2Params pinParams = const Argon2Params(memoryKiB: 1024, iterations: 2),
+  }) : _db = db,
+       _opWriter = opWriter,
+       _pinParams = pinParams;
 
   final KuralviDatabase _db;
   final OpWriter _opWriter;
@@ -57,8 +54,8 @@ final class DemoScenarioGenerator {
         jsonDecode(demoWorldFile.readAsStringSync()) as Map<String, dynamic>;
     final grp = jsonMap['group'] as Map<String, dynamic>;
     final settings = grp['settings'] as Map<String, dynamic>;
-    final membersRaw =
-        (jsonMap['members'] as List<dynamic>).cast<Map<String, dynamic>>();
+    final membersRaw = (jsonMap['members'] as List<dynamic>)
+        .cast<Map<String, dynamic>>();
     final orderRaw = jsonMap['demo_order'] as Map<String, dynamic>;
 
     final groupId = grp['id'] as String;
@@ -214,8 +211,10 @@ final class DemoScenarioGenerator {
           (summedCompleted[p.memberId] ?? 0) + p.units;
     }
 
-    final day8CompletedTotal =
-        summedCompleted.values.fold<int>(0, (a, b) => a + b);
+    final day8CompletedTotal = summedCompleted.values.fold<int>(
+      0,
+      (a, b) => a + b,
+    );
     final day8ProgressPct = (day8CompletedTotal * 100) ~/ quantity;
     if (day8ProgressPct < 65 || day8ProgressPct > 71) {
       throw StateError(
@@ -240,8 +239,9 @@ final class DemoScenarioGenerator {
       throw StateError('Forecast failed: ${forecastRes.error}');
     }
     final orderForecast = (forecastRes as Ok<OrderForecast>).value;
-    final jayaForecast =
-        orderForecast.members.firstWhere((f) => f.memberId == behindId);
+    final jayaForecast = orderForecast.members.firstWhere(
+      (f) => f.memberId == behindId,
+    );
     if (jayaForecast.daysLate == null || jayaForecast.daysLate! < 3) {
       throw StateError(
         'Demo invariant failed: Jaya daysLate=${jayaForecast.daysLate} < 3',
@@ -285,8 +285,10 @@ final class DemoScenarioGenerator {
       throw StateError('Reassignment failed: ${reassignRes.error}');
     }
     final reassignment = (reassignRes as Ok<ReassignmentProposal>).value;
-    final totalAfter =
-        reassignment.newAllocations.values.fold<int>(0, (a, b) => a + b);
+    final totalAfter = reassignment.newAllocations.values.fold<int>(
+      0,
+      (a, b) => a + b,
+    );
     if (totalAfter != quantity) {
       throw StateError(
         'Demo invariant failed: allocation sum $totalAfter != $quantity',

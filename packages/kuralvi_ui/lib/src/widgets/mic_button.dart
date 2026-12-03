@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:kuralvi_l10n/kuralvi_l10n.dart';
@@ -70,8 +72,8 @@ class _MicButtonState extends State<MicButton>
     super.dispose();
   }
 
-  Future<void> _handleTap() async {
-    await HapticFeedback.mediumImpact();
+  void _handleTap() {
+    unawaited(HapticFeedback.mediumImpact());
     widget.onPressed?.call();
   }
 

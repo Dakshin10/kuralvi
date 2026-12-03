@@ -43,14 +43,13 @@ class M05VoiceCaptureModal extends StatelessWidget {
   Widget build(BuildContext context) {
     final l10n = KuralviLocalizations.of(context);
     final isTamil = Localizations.localeOf(context).languageCode == 'ta';
-    final example =
-        intentHint == 'create_order'
-            ? (isTamil
-                ? 'எ.கா: "500 பை ஆர்டர், 20 நாள், பைக்கு 100 ரூபாய்"'
-                : 'Try: "500 bags, 20 days, 100 rupees per bag"')
-            : (isTamil
-                ? 'எ.கா: "இன்று 30 பைகள் முடித்தேன்"'
-                : 'Try: "Finished 30 bags today"');
+    final example = intentHint == 'create_order'
+        ? (isTamil
+              ? 'எ.கா: "500 பை ஆர்டர், 20 நாள், பைக்கு 100 ரூபாய்"'
+              : 'Try: "500 bags, 20 days, 100 rupees per bag"')
+        : (isTamil
+              ? 'எ.கா: "இன்று 30 பைகள் முடித்தேன்"'
+              : 'Try: "Finished 30 bags today"');
 
     return ColoredBox(
       color: KuralviColors.overlay,
@@ -70,12 +69,11 @@ class M05VoiceCaptureModal extends StatelessWidget {
               ),
               const Spacer(),
               MicButton(
-                state:
-                    errorText != null
-                        ? MicButtonState.error
-                        : (isListening
-                            ? MicButtonState.listening
-                            : MicButtonState.idle),
+                state: errorText != null
+                    ? MicButtonState.error
+                    : (isListening
+                          ? MicButtonState.listening
+                          : MicButtonState.idle),
                 audioLevel: audioLevel,
                 onPressed: isListening ? onStopPressed : onStartPressed,
               ),
@@ -100,10 +98,7 @@ class M05VoiceCaptureModal extends StatelessWidget {
                       KuralviSpacing.radiusCard,
                     ),
                   ),
-                  child: Text(
-                    partialTranscript,
-                    style: KuralviTypography.body,
-                  ),
+                  child: Text(partialTranscript, style: KuralviTypography.body),
                 ),
               ],
               if (errorText != null) ...[
@@ -215,8 +210,7 @@ class M05VoiceCaptureScreen extends ConsumerStatefulWidget {
       _M05VoiceCaptureScreenState();
 }
 
-class _M05VoiceCaptureScreenState
-    extends ConsumerState<M05VoiceCaptureScreen> {
+class _M05VoiceCaptureScreenState extends ConsumerState<M05VoiceCaptureScreen> {
   late final VoiceRecorder _recorder =
       widget.recorder ?? VoiceRecorder(armWallClockTimers: true);
   late final bool _ownsRecorder = widget.recorder == null;
@@ -355,10 +349,9 @@ class _M05VoiceCaptureScreenState
             (e) => ConfirmField(
               label: e.key,
               value: '${e.value}',
-              source:
-                  routing.sttEngine == 'manual_keypad'
-                      ? FieldSource.typed
-                      : FieldSource.voice,
+              source: routing.sttEngine == 'manual_keypad'
+                  ? FieldSource.typed
+                  : FieldSource.voice,
               lowConfidence: routing.lowSttConfidence,
             ),
           )
@@ -383,15 +376,14 @@ class _M05VoiceCaptureScreenState
                 ),
               ConfirmCard(
                 transcript: _transcript,
-                fields:
-                    fields.isNotEmpty
-                        ? fields
-                        : <ConfirmField>[
-                            ConfirmField(
-                              label: 'intent',
-                              value: routing.result.intent.name,
-                            ),
-                          ],
+                fields: fields.isNotEmpty
+                    ? fields
+                    : <ConfirmField>[
+                        ConfirmField(
+                          label: 'intent',
+                          value: routing.result.intent.name,
+                        ),
+                      ],
                 onShowAutoTts: () {
                   final summary = _buildReadbackTa(routing.result);
                   ref.read(lastSpokenTextProvider.notifier).state = summary;
@@ -421,8 +413,9 @@ class _M05VoiceCaptureScreenState
               TextField(
                 controller: _typeController,
                 decoration: InputDecoration(
-                  labelText:
-                      isTamil ? 'விவரத்தைத் தட்டச்சு செய்க' : 'Type command',
+                  labelText: isTamil
+                      ? 'விவரத்தைத் தட்டச்சு செய்க'
+                      : 'Type command',
                 ),
               ),
               const SizedBox(height: KuralviSpacing.s16),

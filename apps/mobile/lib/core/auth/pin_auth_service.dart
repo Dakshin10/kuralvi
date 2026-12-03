@@ -24,10 +24,10 @@ final class PinAuthService {
     required OpWriter opWriter,
     DateTime Function()? nowProvider,
     Argon2Params params = const Argon2Params(),
-  })  : _db = db,
-        _opWriter = opWriter,
-        _nowProvider = nowProvider ?? DateTime.now,
-        _params = params;
+  }) : _db = db,
+       _opWriter = opWriter,
+       _nowProvider = nowProvider ?? DateTime.now,
+       _params = params;
 
   static const int maxAttempts = 3;
   static const int lockoutDurationMs = 30 * 1000;
@@ -162,7 +162,7 @@ final class PinAuthService {
 /// Re-prompts for profile PIN before approvals, disputes, or profile switching (`docs/11` §1).
 final class PinRepromptService {
   PinRepromptService({required PinAuthService authService})
-      : _authService = authService;
+    : _authService = authService;
 
   final PinAuthService _authService;
 

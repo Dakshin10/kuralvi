@@ -104,6 +104,7 @@ class _ConfirmCardState extends State<ConfirmCard> {
                 label: Text(l10n.edit),
               ),
               FilledButton.icon(
+                key: const Key('confirm_ok_btn'),
                 onPressed: widget.onConfirm,
                 icon: const Icon(Icons.check_rounded),
                 label: Text(l10n.confirm),
@@ -123,8 +124,11 @@ class _ConfirmFieldRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (String badgeEmoji, IconData badgeIcon, String sourceLabel) =
-        switch (field.source) {
+    final (
+      String badgeEmoji,
+      IconData badgeIcon,
+      String sourceLabel,
+    ) = switch (field.source) {
       FieldSource.voice => ('🎙️', Icons.mic_none_rounded, 'Voice'),
       FieldSource.typed => ('✎', Icons.keyboard_outlined, 'Typed'),
       FieldSource.ai => ('🤖', Icons.auto_awesome_outlined, 'AI'),

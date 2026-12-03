@@ -146,11 +146,9 @@ typedef AssetAudioHook = Future<void> Function(String assetPath);
 /// On-device TTS powered by Android/system voices (`flutter_tts`) + bundled
 /// WAV earcons (`docs/06` §2.3, `docs/15` §6).
 final class DeviceTtsEngine implements TtsEngine {
-  DeviceTtsEngine({
-    TtsDriver? driver,
-    AssetAudioHook? onPlayAsset,
-  }) : _driver = driver ?? FlutterTtsDriver(),
-       _onPlayAsset = onPlayAsset;
+  DeviceTtsEngine({TtsDriver? driver, AssetAudioHook? onPlayAsset})
+    : _driver = driver ?? FlutterTtsDriver(),
+      _onPlayAsset = onPlayAsset;
 
   final TtsDriver _driver;
   final AssetAudioHook? _onPlayAsset;
@@ -159,9 +157,7 @@ final class DeviceTtsEngine implements TtsEngine {
   Future<TtsAvailability> checkTamilAvailability() async {
     final voices = await _driver.getVoices();
     final tamilVoices = voices
-        .where(
-          (v) => (v['locale'] ?? '').toLowerCase().startsWith('ta'),
-        )
+        .where((v) => (v['locale'] ?? '').toLowerCase().startsWith('ta'))
         .map((v) => v['name'] ?? v['locale'] ?? 'ta-IN')
         .toList(growable: false);
 
@@ -181,10 +177,7 @@ final class DeviceTtsEngine implements TtsEngine {
       );
     }
 
-    return TtsAvailability(
-      hasTamilVoice: true,
-      availableVoices: tamilVoices,
-    );
+    return TtsAvailability(hasTamilVoice: true, availableVoices: tamilVoices);
   }
 
   @override

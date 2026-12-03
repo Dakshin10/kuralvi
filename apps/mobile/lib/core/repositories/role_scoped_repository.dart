@@ -41,9 +41,7 @@ final class RoleScopedRepository {
     );
     final inGroup = all.where((r) => r.groupId == viewer.groupId);
     if (viewer.role == Role.member) {
-      return Ok(
-        inGroup.where((r) => r.memberId == viewer.profileId).toList(),
-      );
+      return Ok(inGroup.where((r) => r.memberId == viewer.profileId).toList());
     }
     if (targetMemberId != null) {
       return Ok(inGroup.where((r) => r.memberId == targetMemberId).toList());
@@ -69,9 +67,7 @@ final class RoleScopedRepository {
     final all = await _db.getProgressEntriesForOrder(orderId);
     final inGroup = all.where((r) => r.groupId == viewer.groupId);
     if (viewer.role == Role.member) {
-      return Ok(
-        inGroup.where((r) => r.memberId == viewer.profileId).toList(),
-      );
+      return Ok(inGroup.where((r) => r.memberId == viewer.profileId).toList());
     }
     if (targetMemberId != null) {
       return Ok(inGroup.where((r) => r.memberId == targetMemberId).toList());
@@ -105,9 +101,7 @@ final class RoleScopedRepository {
     final all = await _db.getLedgerLinesForLedger(ledgerId);
     final inGroup = all.where((r) => r.groupId == viewer.groupId);
     if (viewer.role == Role.member) {
-      return Ok(
-        inGroup.where((r) => r.memberId == viewer.profileId).toList(),
-      );
+      return Ok(inGroup.where((r) => r.memberId == viewer.profileId).toList());
     }
     if (targetMemberId != null) {
       return Ok(inGroup.where((r) => r.memberId == targetMemberId).toList());

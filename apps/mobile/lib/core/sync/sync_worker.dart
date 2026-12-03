@@ -91,6 +91,11 @@ final class SyncCycleReport {
   final Object? error;
 }
 
+typedef PullNotificationHook =
+    void Function(
+      List<({String entity, String entityId, int version})> pulledEntities,
+    );
+
 /// Offline-first sync engine orchestrating push -> pull -> ack (`docs/09` §3).
 final class SyncWorker {
   SyncWorker({
@@ -105,6 +110,7 @@ final class SyncWorker {
     DateTime Function()? nowProvider,
     Random? random,
     int poisonThreshold = kDefaultPoisonThreshold,
+    PullNotificationHook? onPullCompleted,
   }) : _db = db,
        _api = api,
        _deviceId = deviceId,
@@ -116,7 +122,8 @@ final class SyncWorker {
        _scheduleRetryTimers = scheduleRetryTimers,
        _nowProvider = nowProvider ?? DateTime.now,
        _random = random ?? Random(),
-       _poisonThreshold = poisonThreshold {
+       _poisonThreshold = poisonThreshold,
+       _onPullCompleted = onPullCompleted {
     _stateSubscription = _db.watchAllOpLogs().listen((_) {
       unawaited(refreshState());
     });
@@ -134,6 +141,7 @@ final class SyncWorker {
   final DateTime Function() _nowProvider;
   final Random _random;
   final int _poisonThreshold;
+  final PullNotificationHook? _onPullCompleted;
 
   final StreamController<SyncStateSummary> _stateController =
       StreamController<SyncStateSummary>.broadcast();
@@ -160,10 +168,7 @@ final class SyncWorker {
   }
 
   /// Computes bounded exponential backoff (`2 s -> 5 min`) with `+/- 20%` jitter.
-  static Duration calculateBackoff(
-    int consecutiveFailures, {
-    Random? random,
-  }) {
+  static Duration calculateBackoff(int consecutiveFailures, {Random? random}) {
     if (consecutiveFailures <= 0) {
       return Duration.zero;
     }
@@ -335,16 +340,16 @@ final class SyncWorker {
                   serverVersion:
                       result.currentVersion ?? (localOp.baseVersion + 1),
                   localData: localMap,
-                  serverData:
-                      result.currentData ?? const <String, Object?>{},
+                  serverData: result.currentData ?? const <String, Object?>{},
                   detectedAtMs: _nowMs(),
                 ),
               );
             case SyncOpApplyStatus.rejected:
               rejected += 1;
               final nextAttempts = localOp.attempts + 1;
-              final nextState =
-                  nextAttempts >= _poisonThreshold ? 'rejected' : 'queued';
+              final nextState = nextAttempts >= _poisonThreshold
+                  ? 'rejected'
+                  : 'queued';
               await _db.markOpAttemptFailed(
                 opId: localOp.opId,
                 attempts: nextAttempts,
@@ -363,6 +368,8 @@ final class SyncWorker {
       var cursor = (await _db.getSyncCursor())?.lastPullSeq ?? 0;
       var hasMore = true;
       var pages = 0;
+      final pulledForNotif =
+          <({String entity, String entityId, int version})>[];
       while (hasMore && pages < 50) {
         pages += 1;
         final pullResp = await _api.pull(cursor: cursor);
@@ -406,15 +413,18 @@ final class SyncWorker {
             deleted: change.deleted,
           );
           pulled += 1;
+          pulledForNotif.add((
+            entity: change.entity,
+            entityId: change.entityId,
+            version: change.version,
+          ));
         }
 
         cursor = pullResp.nextCursor;
         hasMore = pullResp.hasMore;
-        await _db.saveSyncCursor(
-          lastPullSeq: cursor,
-          lastPullAt: _nowMs(),
-        );
+        await _db.saveSyncCursor(lastPullSeq: cursor, lastPullAt: _nowMs());
       }
+      _onPullCompleted?.call(pulledForNotif);
 
       // 3. Deliver acks for unacknowledged receipts
       final undelivered = await _db.getUndeliveredReceipts();
@@ -599,16 +609,14 @@ final class SyncWorker {
       switch (op.state) {
         case 'savedLocally':
           savedLocally += 1;
-          oldestUnsyncedMs =
-              oldestUnsyncedMs == null
-                  ? op.createdAt
-                  : min(oldestUnsyncedMs, op.createdAt);
+          oldestUnsyncedMs = oldestUnsyncedMs == null
+              ? op.createdAt
+              : min(oldestUnsyncedMs, op.createdAt);
         case 'queued':
           queued += 1;
-          oldestUnsyncedMs =
-              oldestUnsyncedMs == null
-                  ? op.createdAt
-                  : min(oldestUnsyncedMs, op.createdAt);
+          oldestUnsyncedMs = oldestUnsyncedMs == null
+              ? op.createdAt
+              : min(oldestUnsyncedMs, op.createdAt);
         case 'synced':
           synced += 1;
         case 'delivered':
@@ -631,10 +639,9 @@ final class SyncWorker {
       worst = SyncState.delivered;
     }
 
-    final oldestAgeS =
-        oldestUnsyncedMs == null
-            ? 0
-            : max(0, (nowMs - oldestUnsyncedMs) ~/ 1000);
+    final oldestAgeS = oldestUnsyncedMs == null
+        ? 0
+        : max(0, (nowMs - oldestUnsyncedMs) ~/ 1000);
 
     final summary = SyncStateSummary(
       savedLocallyCount: savedLocally,
@@ -664,12 +671,14 @@ final class SyncWorker {
     for (final op in ops) {
       if (op.state == 'savedLocally' || op.state == 'queued') {
         unsynced += 1;
-        oldestMs =
-            oldestMs == null ? op.createdAt : min(oldestMs, op.createdAt);
+        oldestMs = oldestMs == null
+            ? op.createdAt
+            : min(oldestMs, op.createdAt);
       }
     }
-    final ageSeconds =
-        oldestMs == null ? 0 : max(0, (nowMs - oldestMs) ~/ 1000);
+    final ageSeconds = oldestMs == null
+        ? 0
+        : max(0, (nowMs - oldestMs) ~/ 1000);
 
     await _db.insertLocalMetric(
       id: UuidV7.generate(now: _nowProvider()),

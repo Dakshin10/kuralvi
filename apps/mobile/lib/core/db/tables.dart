@@ -48,8 +48,8 @@ class Members extends Table {
 
   @override
   List<Set<Column<Object>>> get uniqueKeys => [
-        {groupId, phoneE164},
-      ];
+    {groupId, phoneE164},
+  ];
 }
 
 @DataClassName('AvailabilityData')
@@ -177,8 +177,8 @@ class AllocationLines extends Table {
 
   @override
   List<Set<Column<Object>>> get uniqueKeys => [
-        {orderId, memberId, allocationVersion},
-      ];
+    {orderId, memberId, allocationVersion},
+  ];
 }
 
 /// Append-only progress entries: no update/delete exposed anywhere.
@@ -299,8 +299,8 @@ class LedgerLines extends Table {
 
   @override
   List<Set<Column<Object>>> get uniqueKeys => [
-        {ledgerId, memberId, kind},
-      ];
+    {ledgerId, memberId, kind},
+  ];
 }
 
 @DataClassName('DisputeData')
@@ -347,8 +347,8 @@ class Approvals extends Table {
 
   @override
   List<Set<Column<Object>>> get uniqueKeys => [
-        {ledgerId, profileId, roleAtApproval},
-      ];
+    {ledgerId, profileId, roleAtApproval},
+  ];
 }
 
 @DataClassName('PayoutBatchData')

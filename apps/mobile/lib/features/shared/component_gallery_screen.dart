@@ -19,7 +19,9 @@ class ComponentGalleryScreen extends StatelessWidget {
       body: ListView(
         padding: const EdgeInsets.all(KuralviSpacing.s16),
         children: [
-          const _SectionHeader('MicButton (idle / listening / processing / error)'),
+          const _SectionHeader(
+            'MicButton (idle / listening / processing / error)',
+          ),
           Wrap(
             spacing: KuralviSpacing.s16,
             runSpacing: KuralviSpacing.s16,
@@ -34,10 +36,7 @@ class ComponentGalleryScreen extends StatelessWidget {
           ConfirmCard(
             transcript: '500 பை ஆர்டர், 20 நாள், பைக்கு 100 ரூபாய்',
             fields: const [
-              ConfirmField(
-                label: 'பொருள் / Product',
-                value: 'துணிப் பைகள்',
-              ),
+              ConfirmField(label: 'பொருள் / Product', value: 'துணிப் பைகள்'),
               ConfirmField(
                 label: 'எண்ணிக்கை / Quantity',
                 value: '500',
@@ -140,10 +139,7 @@ class ComponentGalleryScreen extends StatelessWidget {
           ),
           const _SectionHeader('PinPad'),
           Center(
-            child: PinPad(
-              onCompleted: (_) {},
-              onSpokenCount: (_) {},
-            ),
+            child: PinPad(onCompleted: (_) {}, onSpokenCount: (_) {}),
           ),
           const SizedBox(height: KuralviSpacing.s32),
         ],

@@ -1,6 +1,21 @@
+import 'dart:async';
+
+import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
+import 'package:kuralvi_mobile/core/agent/monitor.dart';
+import 'package:kuralvi_mobile/core/agent/proposals.dart';
+import 'package:kuralvi_mobile/core/agent/tools.dart';
+import 'package:kuralvi_mobile/core/auth/argon2id.dart';
+import 'package:kuralvi_mobile/core/auth/pin_auth_service.dart';
+import 'package:kuralvi_mobile/core/consent/consent_service.dart';
+import 'package:kuralvi_mobile/core/db/kuralvi_database.dart';
+import 'package:kuralvi_mobile/core/notifications/notification_scheduler.dart';
+import 'package:kuralvi_mobile/core/oplog/op_writer.dart';
+import 'package:kuralvi_mobile/core/repositories/role_scoped_repository.dart';
+import 'package:kuralvi_mobile/core/sync/conflict_handler.dart';
+import 'package:kuralvi_mobile/core/voice/tts/tts_engine.dart';
 import 'package:kuralvi_ui/kuralvi_ui.dart';
 
 final class ActiveProfile {
@@ -8,21 +23,64 @@ final class ActiveProfile {
     required this.id,
     required this.name,
     required this.role,
+    this.groupId = 'grp_mullai',
+    this.groupName = 'Mullai SHG',
+    this.voiceNameAudioRef,
   });
 
   final String id;
   final String name;
   final Role role;
+  final String groupId;
+  final String groupName;
+  final String? voiceNameAudioRef;
+}
+
+final class AppSettingsState {
+  const AppSettingsState({
+    this.slowSpeech = false,
+    this.textScaleFactor = 1.0,
+    this.cloudAiConsented = false,
+    this.wifiOnlyDownloads = true,
+    this.voiceSkippedForNow = false,
+    this.reduceMotion = false,
+  });
+
+  final bool slowSpeech;
+  final double textScaleFactor;
+  final bool cloudAiConsented;
+  final bool wifiOnlyDownloads;
+  final bool voiceSkippedForNow;
+  final bool reduceMotion;
+
+  AppSettingsState copyWith({
+    bool? slowSpeech,
+    double? textScaleFactor,
+    bool? cloudAiConsented,
+    bool? wifiOnlyDownloads,
+    bool? voiceSkippedForNow,
+    bool? reduceMotion,
+  }) {
+    return AppSettingsState(
+      slowSpeech: slowSpeech ?? this.slowSpeech,
+      textScaleFactor: textScaleFactor ?? this.textScaleFactor,
+      cloudAiConsented: cloudAiConsented ?? this.cloudAiConsented,
+      wifiOnlyDownloads: wifiOnlyDownloads ?? this.wifiOnlyDownloads,
+      voiceSkippedForNow: voiceSkippedForNow ?? this.voiceSkippedForNow,
+      reduceMotion: reduceMotion ?? this.reduceMotion,
+    );
+  }
 }
 
 final localeProvider = StateProvider<Locale>((ref) => const Locale('ta'));
 
 final activeProfileProvider = StateProvider<ActiveProfile>(
-  (ref) => const ActiveProfile(
-    id: 'mem_meena',
-    name: 'Meena',
-    role: Role.member,
-  ),
+  (ref) =>
+      const ActiveProfile(id: 'mem_meena', name: 'Meena', role: Role.member),
+);
+
+final appSettingsProvider = StateProvider<AppSettingsState>(
+  (ref) => const AppSettingsState(),
 );
 
 final syncStateProvider = StateProvider<SyncVisualState>(
@@ -31,14 +89,227 @@ final syncStateProvider = StateProvider<SyncVisualState>(
 
 final lastSpokenTextProvider = StateProvider<String?>((ref) => null);
 
+final dataRevisionProvider = StateProvider<int>((ref) => 0);
+
+final lastSyncedAtMsProvider = StateProvider<int?>((ref) => null);
+
+final pendingGroupJoinProvider = StateProvider<({String id, String name})?>(
+  (ref) => null,
+);
+
+final class OrderIntakeDraft {
+  const OrderIntakeDraft({
+    this.product = 'Cloth Bag',
+    this.quantity,
+    this.deadlineDays,
+    this.buyerPricePaisePerUnit,
+    this.memberRatePaisePerUnit,
+    this.buyerName,
+    this.transcript = '',
+    this.ambiguousAmountPaise,
+    this.fieldSources = const <String, String>{},
+    this.lowConfidenceFields = const <String>{},
+  });
+
+  final String product;
+  final int? quantity;
+  final int? deadlineDays;
+  final int? buyerPricePaisePerUnit;
+  final int? memberRatePaisePerUnit;
+  final String? buyerName;
+  final String transcript;
+  final int? ambiguousAmountPaise;
+  final Map<String, String> fieldSources;
+  final Set<String> lowConfidenceFields;
+
+  OrderIntakeDraft copyWith({
+    String? product,
+    int? quantity,
+    bool clearQuantity = false,
+    int? deadlineDays,
+    bool clearDeadlineDays = false,
+    int? buyerPricePaisePerUnit,
+    bool clearBuyerPrice = false,
+    int? memberRatePaisePerUnit,
+    bool clearMemberRate = false,
+    String? buyerName,
+    String? transcript,
+    int? ambiguousAmountPaise,
+    bool clearAmbiguous = false,
+    Map<String, String>? fieldSources,
+    Set<String>? lowConfidenceFields,
+  }) {
+    return OrderIntakeDraft(
+      product: product ?? this.product,
+      quantity: clearQuantity ? null : (quantity ?? this.quantity),
+      deadlineDays: clearDeadlineDays
+          ? null
+          : (deadlineDays ?? this.deadlineDays),
+      buyerPricePaisePerUnit: clearBuyerPrice
+          ? null
+          : (buyerPricePaisePerUnit ?? this.buyerPricePaisePerUnit),
+      memberRatePaisePerUnit: clearMemberRate
+          ? null
+          : (memberRatePaisePerUnit ?? this.memberRatePaisePerUnit),
+      buyerName: buyerName ?? this.buyerName,
+      transcript: transcript ?? this.transcript,
+      ambiguousAmountPaise: clearAmbiguous
+          ? null
+          : (ambiguousAmountPaise ?? this.ambiguousAmountPaise),
+      fieldSources: fieldSources ?? this.fieldSources,
+      lowConfidenceFields: lowConfidenceFields ?? this.lowConfidenceFields,
+    );
+  }
+}
+
+final draftIntakeProvider = StateProvider<OrderIntakeDraft>(
+  (ref) => const OrderIntakeDraft(),
+);
+
+final cloudAiAvailableProvider = StateProvider<bool>((ref) => false);
+
+final demoTimeOffsetDaysProvider = StateProvider<int>((ref) => 0);
+
+final firstOpenGreetingSpokenProvider = StateProvider<Set<String>>(
+  (ref) => const <String>{},
+);
+
+final nowProvider = Provider<DateTime Function()>((ref) {
+  final offsetDays = ref.watch(demoTimeOffsetDaysProvider);
+  return () => DateTime.now().add(Duration(days: offsetDays));
+});
+
+final appDbProvider = Provider<KuralviDatabase>((ref) {
+  final db = KuralviDatabase.forTesting(NativeDatabase.memory());
+  ref.onDispose(() => unawaited(db.close()));
+  return db;
+});
+
+final argon2ParamsProvider = Provider<Argon2Params>(
+  (ref) => const Argon2Params(memoryKiB: 1024, iterations: 2),
+);
+
+final opWriterProvider = Provider<OpWriter>((ref) {
+  final db = ref.watch(appDbProvider);
+  final now = ref.watch(nowProvider);
+  return OpWriter(
+    db: db,
+    deviceId: 'dev_mobile_local',
+    nowProvider: now,
+    onOpCommitted: () {
+      ref.read(syncStateProvider.notifier).state = SyncVisualState.savedLocally;
+      ref.read(dataRevisionProvider.notifier).state += 1;
+    },
+  );
+});
+
+final pinAuthServiceProvider = Provider<PinAuthService>((ref) {
+  return PinAuthService(
+    db: ref.watch(appDbProvider),
+    opWriter: ref.watch(opWriterProvider),
+    nowProvider: ref.watch(nowProvider),
+    params: ref.watch(argon2ParamsProvider),
+  );
+});
+
+final consentServiceProvider = Provider<ConsentService>((ref) {
+  return ConsentService(
+    db: ref.watch(appDbProvider),
+    opWriter: ref.watch(opWriterProvider),
+  );
+});
+
+final roleScopedRepoProvider = Provider<RoleScopedRepository>((ref) {
+  return RoleScopedRepository(db: ref.watch(appDbProvider));
+});
+
+final approvalGateProvider = Provider<ApprovalGate>((ref) {
+  return ApprovalGate(
+    db: ref.watch(appDbProvider),
+    opWriter: ref.watch(opWriterProvider),
+    pinAuth: ref.watch(pinAuthServiceProvider),
+    nowProvider: ref.watch(nowProvider),
+  );
+});
+
+final agentToolExecutorProvider = Provider<AgentToolExecutor>((ref) {
+  return AgentToolExecutor(
+    db: ref.watch(appDbProvider),
+    opWriter: ref.watch(opWriterProvider),
+    nowProvider: ref.watch(nowProvider),
+  );
+});
+
+final orderMonitorProvider = Provider<OrderMonitor>((ref) {
+  return OrderMonitor(
+    db: ref.watch(appDbProvider),
+    tools: ref.watch(agentToolExecutorProvider),
+    gate: ref.watch(approvalGateProvider),
+    nowProvider: ref.watch(nowProvider),
+  );
+});
+
+final conflictHandlerProvider = Provider<InMemoryConflictHandler>((ref) {
+  final handler = InMemoryConflictHandler();
+  ref.onDispose(() => unawaited(handler.dispose()));
+  return handler;
+});
+
+final ttsEngineProvider = Provider<TtsEngine>((ref) => DeviceTtsEngine());
+
+final notificationAdapterProvider = Provider<LocalNotificationAdapter>(
+  (ref) => InMemoryNotificationAdapter(),
+);
+
+final notificationSchedulerProvider = Provider<NotificationScheduler>((ref) {
+  return NotificationScheduler(
+    db: ref.watch(appDbProvider),
+    adapter: ref.watch(notificationAdapterProvider),
+    nowProvider: ref.watch(nowProvider),
+  );
+});
+
+/// Optional overrideable manual sync action for S07 & offline F7 tests.
+final manualSyncActionProvider = Provider<Future<void> Function(WidgetRef ref)>(
+  (ref) {
+    return (WidgetRef r) async {
+      final db = r.read(appDbProvider);
+      final ops = await db.getPendingOps();
+      r.read(syncStateProvider.notifier).state = SyncVisualState.queued;
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      var seq = 1;
+      for (final op in ops) {
+        await db.markOpSynced(opId: op.opId, serverSeq: seq);
+        seq += 1;
+      }
+      r.read(lastSyncedAtMsProvider.notifier).state = r
+          .read(nowProvider)()
+          .toUtc()
+          .millisecondsSinceEpoch;
+      r.read(syncStateProvider.notifier).state = SyncVisualState.synced;
+      r.read(dataRevisionProvider.notifier).state += 1;
+    };
+  },
+);
+
+/// Speaks [text] through [TtsEngine] respecting locale & slow/normal speed,
+/// while updating [lastSpokenTextProvider] for accessibility/testing.
+Future<void> speakUiSummary(WidgetRef ref, String text) async {
+  ref.read(lastSpokenTextProvider.notifier).state = text;
+  final settings = ref.read(appSettingsProvider);
+  final locale = ref.read(localeProvider);
+  final tts = ref.read(ttsEngineProvider);
+  await tts.speak(
+    text,
+    locale: locale.languageCode == 'ta' ? 'ta-IN' : 'en-IN',
+    speechRate: settings.slowSpeech ? 0.35 : 0.5,
+  );
+}
+
 enum VoiceNavKind { navigate, readAloud, back, unknown }
 
 final class VoiceNavAction {
-  const VoiceNavAction({
-    required this.kind,
-    this.route,
-    this.spokenMessage,
-  });
+  const VoiceNavAction({required this.kind, this.route, this.spokenMessage});
 
   final VoiceNavKind kind;
   final String? route;

@@ -226,10 +226,9 @@ final class VoiceRecorder {
 
     final pcm = _buffer?.takeBytes() ?? Uint8List(0);
     _buffer = null;
-    final elapsedMs =
-        _startedAt == null
-            ? 0
-            : max(0, _nowProvider().difference(_startedAt!).inMilliseconds);
+    final elapsedMs = _startedAt == null
+        ? 0
+        : max(0, _nowProvider().difference(_startedAt!).inMilliseconds);
 
     File? persistedFile;
     if (_persistOptIn && _optInDir != null) {

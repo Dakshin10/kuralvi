@@ -195,10 +195,7 @@ final class PlatformSttEngine implements SttEngine {
     try {
       final map = await _channel.invokeMapMethod<String, dynamic>(
         'listenOnce',
-        <String, Object?>{
-          'locale': locale,
-          'preferOffline': preferOffline,
-        },
+        <String, Object?>{'locale': locale, 'preferOffline': preferOffline},
       );
       final transcript = (map?['transcript'] as String? ?? '').trim();
       final conf = (map?['confidence'] as num?)?.toDouble() ?? 0.0;
@@ -272,10 +269,7 @@ final class CloudSttEngine implements SttEngine {
 
 /// Deterministic manual keypad fallback representation (`docs/17` §1).
 final class ManualKeypadFallback {
-  const ManualKeypadFallback({
-    required this.reasonTa,
-    required this.reasonEn,
-  });
+  const ManualKeypadFallback({required this.reasonTa, required this.reasonEn});
 
   final String reasonTa;
   final String reasonEn;
@@ -303,12 +297,11 @@ final class SttRouter {
     required bool isOnline,
     String locale = 'ta-IN',
   }) async {
-    final engine =
-        await _primaryLocal.isAvailable()
-            ? _primaryLocal
-            : (await _platformFallback.isAvailable()
-                ? _platformFallback
-                : _primaryLocal);
+    final engine = await _primaryLocal.isAvailable()
+        ? _primaryLocal
+        : (await _platformFallback.isAvailable()
+              ? _platformFallback
+              : _primaryLocal);
 
     var attempts = 0;
     late SttResult latest;

@@ -46,11 +46,20 @@ final class OpWriteExecutor {
   Future<void> insertGroup(GroupsCompanion row) =>
       _db.into(_db.groups).insert(row);
 
+  Future<void> updateGroup(String id, GroupsCompanion row) =>
+      (_db.update(_db.groups)..where((t) => t.id.equals(id))).write(row);
+
   Future<void> insertMember(MembersCompanion row) =>
       _db.into(_db.members).insert(row);
 
   Future<void> updateMember(String id, MembersCompanion row) =>
       (_db.update(_db.members)..where((t) => t.id.equals(id))).write(row);
+
+  Future<void> insertAvailability(AvailabilitiesCompanion row) =>
+      _db.into(_db.availabilities).insert(row);
+
+  Future<void> insertBomLine(BomLinesCompanion row) =>
+      _db.into(_db.bomLines).insert(row);
 
   Future<void> insertConsent(ConsentsCompanion row) =>
       _db.into(_db.consents).insert(row);
@@ -67,6 +76,9 @@ final class OpWriteExecutor {
   Future<void> insertPayoutRule(PayoutRulesCompanion row) =>
       _db.into(_db.payoutRules).insert(row);
 
+  Future<void> updatePayoutRule(String id, PayoutRulesCompanion row) =>
+      (_db.update(_db.payoutRules)..where((t) => t.id.equals(id))).write(row);
+
   Future<void> insertAllocationLine(AllocationLinesCompanion row) =>
       _db.into(_db.allocationLines).insert(row);
 
@@ -76,8 +88,20 @@ final class OpWriteExecutor {
   Future<void> insertProposal(ProposalsCompanion row) =>
       _db.into(_db.proposals).insert(row);
 
+  Future<void> updateProposal(String id, ProposalsCompanion row) =>
+      (_db.update(_db.proposals)..where((t) => t.id.equals(id))).write(row);
+
+  Future<void> insertDelayAlert(DelayAlertsCompanion row) =>
+      _db.into(_db.delayAlerts).insert(row);
+
+  Future<void> updateDelayAlert(String id, DelayAlertsCompanion row) =>
+      (_db.update(_db.delayAlerts)..where((t) => t.id.equals(id))).write(row);
+
   Future<void> insertLedger(LedgersCompanion row) =>
       _db.into(_db.ledgers).insert(row);
+
+  Future<void> updateLedger(String id, LedgersCompanion row) =>
+      (_db.update(_db.ledgers)..where((t) => t.id.equals(id))).write(row);
 
   Future<void> insertLedgerLine(LedgerLinesCompanion row) =>
       _db.into(_db.ledgerLines).insert(row);
@@ -85,11 +109,24 @@ final class OpWriteExecutor {
   Future<void> insertDispute(DisputesCompanion row) =>
       _db.into(_db.disputes).insert(row);
 
+  Future<void> updateDispute(String id, DisputesCompanion row) =>
+      (_db.update(_db.disputes)..where((t) => t.id.equals(id))).write(row);
+
   Future<void> insertApproval(ApprovalsCompanion row) =>
       _db.into(_db.approvals).insert(row);
 
   Future<void> insertAnnouncement(AnnouncementsCompanion row) =>
       _db.into(_db.announcements).insert(row);
+
+  Future<void> insertAnnouncementReceipt(AnnouncementReceiptsCompanion row) =>
+      _db.into(_db.announcementReceipts).insert(row);
+
+  Future<void> updateAnnouncementReceipt(
+    String id,
+    AnnouncementReceiptsCompanion row,
+  ) => (_db.update(
+    _db.announcementReceipts,
+  )..where((t) => t.id.equals(id))).write(row);
 
   Future<void> insertOpLog(OpLogsCompanion row) =>
       _db.into(_db.opLogs).insert(row);
@@ -137,25 +174,25 @@ class KuralviDatabase extends _$KuralviDatabase {
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
-        onCreate: (m) async {
-          await m.createAll();
-          for (final sql in _doc04Indexes) {
-            await customStatement(sql);
-          }
-        },
-        onUpgrade: (m, from, to) async {
-          if (from < 2) {
-            await m.createAll();
-            for (final sql in _doc04Indexes) {
-              await customStatement(sql);
-            }
-          }
-        },
-        beforeOpen: (details) async {
-          await customStatement('PRAGMA foreign_keys = ON;');
-          await customStatement('PRAGMA synchronous = FULL;');
-        },
-      );
+    onCreate: (m) async {
+      await m.createAll();
+      for (final sql in _doc04Indexes) {
+        await customStatement(sql);
+      }
+    },
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.createAll();
+        for (final sql in _doc04Indexes) {
+          await customStatement(sql);
+        }
+      }
+    },
+    beforeOpen: (details) async {
+      await customStatement('PRAGMA foreign_keys = ON;');
+      await customStatement('PRAGMA synchronous = FULL;');
+    },
+  );
 
   /// Only entry point for mutating business tables (called solely by OpWriter).
   Future<T> runOpTransaction<T>(
@@ -173,10 +210,9 @@ class KuralviDatabase extends _$KuralviDatabase {
   Future<MemberData?> getMemberById(String id) =>
       (select(members)..where((t) => t.id.equals(id))).getSingleOrNull();
 
-  Future<List<MemberData>> getMembersForGroup(String groupId) =>
-      (select(members)
-            ..where((t) => t.groupId.equals(groupId) & t.deletedAt.isNull()))
-          .get();
+  Future<List<MemberData>> getMembersForGroup(String groupId) => (select(
+    members,
+  )..where((t) => t.groupId.equals(groupId) & t.deletedAt.isNull())).get();
 
   Future<ConsentData?> getConsentById(String id) =>
       (select(consents)..where((t) => t.id.equals(id))).getSingleOrNull();
@@ -194,6 +230,128 @@ class KuralviDatabase extends _$KuralviDatabase {
 
   Future<OrderData?> getOrderById(String id) =>
       (select(orders)..where((t) => t.id.equals(id))).getSingleOrNull();
+
+  Future<List<OrderData>> getOrdersForGroup(String groupId) =>
+      (select(orders)
+            ..where((t) => t.groupId.equals(groupId) & t.deletedAt.isNull())
+            ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+          .get();
+
+  Future<List<BomLineData>> getBomLinesForOrder(String orderId) => (select(
+    bomLines,
+  )..where((t) => t.orderId.equals(orderId) & t.deletedAt.isNull())).get();
+
+  Future<PayoutRuleData?> getPayoutRuleForOrder(String orderId) =>
+      (select(payoutRules)
+            ..where((t) => t.orderId.equals(orderId) & t.deletedAt.isNull()))
+          .getSingleOrNull();
+
+  Future<ProposalData?> getProposalById(String id) =>
+      (select(proposals)..where((t) => t.id.equals(id))).getSingleOrNull();
+
+  Future<List<ProposalData>> getProposalsForOrder(String orderId) =>
+      (select(proposals)
+            ..where((t) => t.orderId.equals(orderId) & t.deletedAt.isNull())
+            ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+          .get();
+
+  Future<List<ProposalData>> getPendingProposalsForGroup(String groupId) =>
+      (select(proposals)
+            ..where(
+              (t) =>
+                  t.groupId.equals(groupId) &
+                  t.status.equals('pending') &
+                  t.deletedAt.isNull(),
+            )
+            ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+          .get();
+
+  Future<List<ProposalData>> getAllProposalsForGroup(String groupId) =>
+      (select(proposals)
+            ..where((t) => t.groupId.equals(groupId) & t.deletedAt.isNull())
+            ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+          .get();
+
+  Future<List<AvailabilityData>> getAvailabilitiesForMember(String memberId) =>
+      (select(availabilities)
+            ..where((t) => t.memberId.equals(memberId) & t.deletedAt.isNull())
+            ..orderBy([(t) => OrderingTerm.asc(t.dateFrom)]))
+          .get();
+
+  Future<List<AvailabilityData>> getAvailabilitiesForGroup(String groupId) =>
+      (select(availabilities)
+            ..where((t) => t.groupId.equals(groupId) & t.deletedAt.isNull())
+            ..orderBy([(t) => OrderingTerm.asc(t.dateFrom)]))
+          .get();
+
+  Future<List<DelayAlertData>> getDelayAlertsForOrder(String orderId) =>
+      (select(delayAlerts)
+            ..where((t) => t.orderId.equals(orderId) & t.deletedAt.isNull())
+            ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+          .get();
+
+  Future<List<DelayAlertData>> getOpenDelayAlertsForGroup(String groupId) =>
+      (select(delayAlerts)
+            ..where(
+              (t) =>
+                  t.groupId.equals(groupId) &
+                  t.status.equals('open') &
+                  t.deletedAt.isNull(),
+            )
+            ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+          .get();
+
+  Future<LedgerData?> getLedgerById(String id) =>
+      (select(ledgers)..where((t) => t.id.equals(id))).getSingleOrNull();
+
+  Future<LedgerData?> getLedgerForOrder(String orderId) =>
+      (select(ledgers)
+            ..where((t) => t.orderId.equals(orderId) & t.deletedAt.isNull()))
+          .getSingleOrNull();
+
+  Future<LedgerLineData?> getLedgerLineById(String id) =>
+      (select(ledgerLines)..where((t) => t.id.equals(id))).getSingleOrNull();
+
+  Future<List<DisputeData>> getDisputesForLedgerLines(List<String> lineIds) {
+    if (lineIds.isEmpty) return Future.value(const <DisputeData>[]);
+    return (select(
+      disputes,
+    )..where((t) => t.ledgerLineId.isIn(lineIds) & t.deletedAt.isNull())).get();
+  }
+
+  Future<DisputeData?> getDisputeById(String id) =>
+      (select(disputes)..where((t) => t.id.equals(id))).getSingleOrNull();
+
+  Future<List<ApprovalData>> getApprovalsForLedger(String ledgerId) => (select(
+    approvals,
+  )..where((t) => t.ledgerId.equals(ledgerId) & t.deletedAt.isNull())).get();
+
+  Future<List<CaseMemoryData>> getCaseMemoriesForOrder(String orderId) =>
+      (select(caseMemories)
+            ..where((t) => t.orderId.equals(orderId))
+            ..orderBy([
+              (t) => OrderingTerm.asc(t.turnNo),
+              (t) => OrderingTerm.asc(t.createdAt),
+            ]))
+          .get();
+
+  Future<void> insertCaseMemory(CaseMemoriesCompanion row) =>
+      into(caseMemories).insert(row);
+
+  Future<void> deleteCaseMemoryRowsByIds(List<String> ids) {
+    if (ids.isEmpty) return Future.value();
+    return (delete(caseMemories)..where((t) => t.id.isIn(ids))).go();
+  }
+
+  /// Clears all rows strictly for debug/demo scenario reset without exposing
+  /// DAO update/delete APIs on append-only tables.
+  Future<void> clearAllTablesForDemo() async {
+    await transaction(() async {
+      for (final table in allTables.toList().reversed) {
+        await customStatement('DELETE FROM ${table.actualTableName}');
+      }
+    });
+  }
 
   Future<List<AllocationLineData>> getAllocationLinesForOrder(
     String orderId, {
@@ -216,6 +374,12 @@ class KuralviDatabase extends _$KuralviDatabase {
             ]))
           .get();
 
+  Future<List<ProgressEntryData>> getProgressEntriesForGroup(String groupId) =>
+      (select(progressEntries)
+            ..where((t) => t.groupId.equals(groupId) & t.deletedAt.isNull())
+            ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+          .get();
+
   Future<List<LedgerLineData>> getLedgerLinesForLedger(String ledgerId) =>
       (select(ledgerLines)
             ..where((t) => t.ledgerId.equals(ledgerId) & t.deletedAt.isNull()))
@@ -227,15 +391,44 @@ class KuralviDatabase extends _$KuralviDatabase {
             ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
           .get();
 
+  Future<List<AnnouncementReceiptData>> getAnnouncementReceiptsForMember(
+    String memberId,
+  ) => (select(
+    announcementReceipts,
+  )..where((t) => t.memberId.equals(memberId) & t.deletedAt.isNull())).get();
+
+  Future<List<AnnouncementReceiptData>> getAnnouncementReceiptsForGroup(
+    String groupId,
+  ) => (select(
+    announcementReceipts,
+  )..where((t) => t.groupId.equals(groupId) & t.deletedAt.isNull())).get();
+
+  Future<AnnouncementReceiptData?> getAnnouncementReceipt(
+    String announcementId,
+    String memberId,
+  ) =>
+      (select(announcementReceipts)..where(
+            (t) =>
+                t.announcementId.equals(announcementId) &
+                t.memberId.equals(memberId) &
+                t.deletedAt.isNull(),
+          ))
+          .getSingleOrNull();
+
+  Future<List<LedgerData>> getLedgersForGroup(String groupId) =>
+      (select(ledgers)
+            ..where((t) => t.groupId.equals(groupId) & t.deletedAt.isNull())
+            ..orderBy([(t) => OrderingTerm.desc(t.createdAt)]))
+          .get();
+
   Future<List<OpLogData>> getAllOps() =>
       (select(opLogs)..orderBy([(t) => OrderingTerm.asc(t.createdAt)])).get();
 
   Future<List<AuditLogData>> getAllAuditLogs() =>
-      (select(auditLogs)
-            ..orderBy([
-              (t) => OrderingTerm.asc(t.at),
-              (t) => OrderingTerm.asc(t.id),
-            ]))
+      (select(auditLogs)..orderBy([
+            (t) => OrderingTerm.asc(t.at),
+            (t) => OrderingTerm.asc(t.id),
+          ]))
           .get();
 
   Future<List<AuditLogData>> getAuditLogsForGroup(String groupId) =>
@@ -277,12 +470,9 @@ class KuralviDatabase extends _$KuralviDatabase {
 
   Future<Set<(String, String)>> getPendingEntityKeys() async {
     final rows =
-        await (select(opLogs)
-              ..where(
-                (t) => t.state.isIn(
-                  const ['savedLocally', 'queued', 'conflict'],
-                ),
-              ))
+        await (select(opLogs)..where(
+              (t) => t.state.isIn(const ['savedLocally', 'queued', 'conflict']),
+            ))
             .get();
     return rows.map((r) => (r.entity, r.entityId)).toSet();
   }
@@ -305,16 +495,11 @@ class KuralviDatabase extends _$KuralviDatabase {
   Future<void> markOpsQueued(List<String> opIds) async {
     if (opIds.isEmpty) return;
     await (update(opLogs)
-          ..where(
-            (t) => t.opId.isIn(opIds) & t.state.equals('savedLocally'),
-          ))
+          ..where((t) => t.opId.isIn(opIds) & t.state.equals('savedLocally')))
         .write(const OpLogsCompanion(state: Value('queued')));
   }
 
-  Future<void> markOpSynced({
-    required String opId,
-    int? serverSeq,
-  }) =>
+  Future<void> markOpSynced({required String opId, int? serverSeq}) =>
       (update(opLogs)..where((t) => t.opId.equals(opId))).write(
         OpLogsCompanion(
           state: const Value('synced'),
@@ -328,14 +513,13 @@ class KuralviDatabase extends _$KuralviDatabase {
     required int attempts,
     required String state,
     required String error,
-  }) =>
-      (update(opLogs)..where((t) => t.opId.equals(opId))).write(
-        OpLogsCompanion(
-          attempts: Value(attempts),
-          state: Value(state),
-          lastError: Value(error),
-        ),
-      );
+  }) => (update(opLogs)..where((t) => t.opId.equals(opId))).write(
+    OpLogsCompanion(
+      attempts: Value(attempts),
+      state: Value(state),
+      lastError: Value(error),
+    ),
+  );
 
   Future<void> markOpConflict(String opId, String error) =>
       (update(opLogs)..where((t) => t.opId.equals(opId))).write(
@@ -350,41 +534,42 @@ class KuralviDatabase extends _$KuralviDatabase {
     required String newOpId,
     required int newBaseVersion,
     required int createdAt,
-  }) =>
-      transaction(() async {
-        final old =
-            await (select(opLogs)..where((t) => t.opId.equals(oldOpId)))
-                .getSingleOrNull();
-        if (old == null) return;
-        await (update(opLogs)..where((t) => t.opId.equals(oldOpId))).write(
-          const OpLogsCompanion(state: Value('superseded')),
-        );
-        await into(opLogs).insert(
-          OpLogsCompanion.insert(
-            opId: newOpId,
-            deviceId: old.deviceId,
-            profileId: old.profileId,
-            entity: old.entity,
-            entityId: old.entityId,
-            baseVersion: newBaseVersion,
-            opType: old.opType,
-            payloadJson: old.payloadJson,
-            createdAt: createdAt,
-            state: 'queued',
-          ),
-        );
-      });
+  }) => transaction(() async {
+    final old = await (select(
+      opLogs,
+    )..where((t) => t.opId.equals(oldOpId))).getSingleOrNull();
+    if (old == null) return;
+    await (update(opLogs)..where((t) => t.opId.equals(oldOpId))).write(
+      const OpLogsCompanion(state: Value('superseded')),
+    );
+    await into(opLogs).insert(
+      OpLogsCompanion.insert(
+        opId: newOpId,
+        deviceId: old.deviceId,
+        profileId: old.profileId,
+        entity: old.entity,
+        entityId: old.entityId,
+        baseVersion: newBaseVersion,
+        opType: old.opType,
+        payloadJson: old.payloadJson,
+        createdAt: createdAt,
+        state: 'queued',
+      ),
+    );
+  });
 
   Future<void> markEntityOpsSuperseded(String entity, String entityId) =>
-      (update(opLogs)
-            ..where(
-              (t) =>
-                  t.entity.equals(entity) &
-                  t.entityId.equals(entityId) &
-                  t.state.isIn(
-                    const ['savedLocally', 'queued', 'conflict', 'rejected'],
-                  ),
-            ))
+      (update(opLogs)..where(
+            (t) =>
+                t.entity.equals(entity) &
+                t.entityId.equals(entityId) &
+                t.state.isIn(const [
+                  'savedLocally',
+                  'queued',
+                  'conflict',
+                  'rejected',
+                ]),
+          ))
           .write(const OpLogsCompanion(state: Value('superseded')));
 
   Future<SyncCursorData?> getSyncCursor() =>
@@ -412,16 +597,15 @@ class KuralviDatabase extends _$KuralviDatabase {
     required String name,
     required int valueMilli,
     required Map<String, Object?> tags,
-  }) =>
-      into(localMetrics).insert(
-        LocalMetricsCompanion.insert(
-          id: id,
-          ts: ts,
-          name: name,
-          valueMilli: valueMilli,
-          tagsJson: jsonEncode(tags),
-        ),
-      );
+  }) => into(localMetrics).insert(
+    LocalMetricsCompanion.insert(
+      id: id,
+      ts: ts,
+      name: name,
+      valueMilli: valueMilli,
+      tagsJson: jsonEncode(tags),
+    ),
+  );
 
   Future<List<LocalMetricData>> getLocalMetricsByName(String name) =>
       (select(localMetrics)
@@ -429,19 +613,15 @@ class KuralviDatabase extends _$KuralviDatabase {
             ..orderBy([(t) => OrderingTerm.asc(t.ts)]))
           .get();
 
-  Future<List<AnnouncementReceiptData>> getUndeliveredReceipts() =>
-      (select(announcementReceipts)
-            ..where((t) => t.deliveredAt.isNull() & t.deletedAt.isNull()))
-          .get();
+  Future<List<AnnouncementReceiptData>> getUndeliveredReceipts() => (select(
+    announcementReceipts,
+  )..where((t) => t.deliveredAt.isNull() & t.deletedAt.isNull())).get();
 
   Future<void> markAnnouncementReceiptDelivered(
     String receiptId,
     int deliveredAt,
-  ) =>
-      (update(announcementReceipts)..where((t) => t.id.equals(receiptId)))
-          .write(
-            AnnouncementReceiptsCompanion(deliveredAt: Value(deliveredAt)),
-          );
+  ) => (update(announcementReceipts)..where((t) => t.id.equals(receiptId)))
+      .write(AnnouncementReceiptsCompanion(deliveredAt: Value(deliveredAt)));
 
   Future<Map<String, Object?>?> getLocalEntitySnapshot(
     String entity,
@@ -460,10 +640,9 @@ class KuralviDatabase extends _$KuralviDatabase {
           'version': row.version,
         };
       case 'allocation_line':
-        final row =
-            await (select(allocationLines)
-                  ..where((t) => t.id.equals(entityId)))
-                .getSingleOrNull();
+        final row = await (select(
+          allocationLines,
+        )..where((t) => t.id.equals(entityId))).getSingleOrNull();
         if (row == null) return null;
         return <String, Object?>{
           'id': row.id,
@@ -499,18 +678,16 @@ class KuralviDatabase extends _$KuralviDatabase {
             ..putIfAbsent('intake_channel', () => row.intakeChannel);
         }
       case 'announcement':
-        final row =
-            await (select(announcements)
-                  ..where((t) => t.id.equals(op.entityId)))
-                .getSingleOrNull();
+        final row = await (select(
+          announcements,
+        )..where((t) => t.id.equals(op.entityId))).getSingleOrNull();
         if (row != null) {
           base.putIfAbsent('author_profile_id', () => row.authorProfileId);
         }
       case 'allocation_line':
-        final row =
-            await (select(allocationLines)
-                  ..where((t) => t.id.equals(op.entityId)))
-                .getSingleOrNull();
+        final row = await (select(
+          allocationLines,
+        )..where((t) => t.id.equals(op.entityId))).getSingleOrNull();
         if (row != null) {
           base
             ..putIfAbsent('reason_ta', () => row.reasonTa)
@@ -528,8 +705,9 @@ class KuralviDatabase extends _$KuralviDatabase {
     required bool deleted,
   }) async {
     final nowMs = DateTime.now().toUtc().millisecondsSinceEpoch;
-    final deletedAt =
-        deleted ? ((data['deleted_at'] as num?)?.toInt() ?? nowMs) : null;
+    final deletedAt = deleted
+        ? ((data['deleted_at'] as num?)?.toInt() ?? nowMs)
+        : null;
     final createdAt = (data['created_at'] as num?)?.toInt() ?? nowMs;
     final updatedAt = (data['updated_at'] as num?)?.toInt() ?? nowMs;
     final origin = (data['origin_device_id'] as String?) ?? 'server';
@@ -778,9 +956,9 @@ class KuralviDatabase extends _$KuralviDatabase {
 
   // Model registry DB gateway methods (`docs/06` §6)
 
-  Future<ModelRegistryData?> getModelRegistryEntry(String name) =>
-      (select(modelRegistries)..where((t) => t.name.equals(name)))
-          .getSingleOrNull();
+  Future<ModelRegistryData?> getModelRegistryEntry(String name) => (select(
+    modelRegistries,
+  )..where((t) => t.name.equals(name))).getSingleOrNull();
 
   Future<List<ModelRegistryData>> listModelRegistryEntries() =>
       select(modelRegistries).get();
@@ -793,18 +971,17 @@ class KuralviDatabase extends _$KuralviDatabase {
     required String path,
     required int sizeBytes,
     required String status,
-  }) =>
-      into(modelRegistries).insertOnConflictUpdate(
-        ModelRegistriesCompanion.insert(
-          name: name,
-          kind: kind,
-          version: version,
-          sha256: sha256,
-          path: path,
-          sizeBytes: sizeBytes,
-          status: status,
-        ),
-      );
+  }) => into(modelRegistries).insertOnConflictUpdate(
+    ModelRegistriesCompanion.insert(
+      name: name,
+      kind: kind,
+      version: version,
+      sha256: sha256,
+      path: path,
+      sizeBytes: sizeBytes,
+      status: status,
+    ),
+  );
 }
 
 /// Opens an encrypted SQLCipher Drift database (`docs/08`, `docs/16` §4).

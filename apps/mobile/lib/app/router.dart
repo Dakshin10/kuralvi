@@ -5,12 +5,42 @@ import 'package:go_router/go_router.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/shells.dart';
+import 'package:kuralvi_mobile/features/leader/l00_leader_setup_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l01_leader_home_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l02_voice_intake_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l03_understood_order_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l04_feasibility_costing_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l05_allocation_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l06_order_detail_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l07_delay_reassignment_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l10_group_list_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l11_member_detail_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l12_orders_list_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l13_assisted_entry_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l14_sync_center_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l15_announcements_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l16_more_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l17_rules_approvers_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l18_activity_feed_screen.dart';
+import 'package:kuralvi_mobile/features/member/m01_profile_picker_screen.dart';
+import 'package:kuralvi_mobile/features/member/m03_home_screen.dart';
+import 'package:kuralvi_mobile/features/member/m04_report_progress_screen.dart';
+import 'package:kuralvi_mobile/features/member/m06_earnings_placeholders.dart';
+import 'package:kuralvi_mobile/features/member/m10_messages_screen.dart';
+import 'package:kuralvi_mobile/features/member/m11_records_screen.dart';
+import 'package:kuralvi_mobile/features/member/m12_more_screen.dart';
 import 'package:kuralvi_mobile/features/shared/component_gallery_screen.dart';
+import 'package:kuralvi_mobile/features/shared/debug_simulation_screen.dart';
 import 'package:kuralvi_mobile/features/shared/m05_voice_capture_modal.dart';
 import 'package:kuralvi_mobile/features/shared/placeholder_screen.dart';
 import 'package:kuralvi_mobile/features/shared/s01_language_screen.dart';
+import 'package:kuralvi_mobile/features/shared/s02_join_create_screen.dart';
+import 'package:kuralvi_mobile/features/shared/s03_add_profile_screen.dart';
+import 'package:kuralvi_mobile/features/shared/s04_voice_consent_screen.dart';
 import 'package:kuralvi_mobile/features/shared/s05_model_download_screen.dart';
 import 'package:kuralvi_mobile/features/shared/s06_mic_test_screen.dart';
+import 'package:kuralvi_mobile/features/shared/s07_settings_screen.dart';
+import 'package:kuralvi_mobile/features/shared/s08_help_screen.dart';
 
 /// Normalizes incoming `kuralvi://` deep links (`docs/11` §7) to GoRouter paths.
 String normalizeKuralviDeepLink(Uri uri) {
@@ -58,10 +88,7 @@ String? roleGuardRedirect(String path, Role role) {
   return null;
 }
 
-GoRouter createKuralviRouter(
-  WidgetRef ref, {
-  String initialLocation = '/s01',
-}) {
+GoRouter createKuralviRouter(WidgetRef ref, {String initialLocation = '/s01'}) {
   return GoRouter(
     initialLocation: initialLocation,
     redirect: (BuildContext context, GoRouterState state) {
@@ -74,65 +101,65 @@ GoRouter createKuralviRouter(
     },
     routes: [
       // Shared / onboarding routes
-      GoRoute(
-        path: '/s01',
-        builder: (_, __) => const S01LanguageScreen(),
-      ),
-      GoRoute(
-        path: '/s02',
-        builder: (_, __) => const PlaceholderScreen(
-          screenId: 'S02',
-          title: 'Join or create group',
-        ),
-      ),
-      GoRoute(
-        path: '/s03',
-        builder: (_, __) => const PlaceholderScreen(
-          screenId: 'S03',
-          title: 'Add profile on this phone',
-        ),
-      ),
-      GoRoute(
-        path: '/s04',
-        builder: (_, __) => const PlaceholderScreen(
-          screenId: 'S04',
-          title: 'Voice consent',
-        ),
-      ),
-      GoRoute(
-        path: '/s05',
-        builder: (_, __) => const S05ModelDownloadScreen(),
-      ),
-      GoRoute(
-        path: '/s06',
-        builder: (_, __) => const S06MicTestScreen(),
-      ),
-      GoRoute(
-        path: '/settings',
-        builder: (_, __) => const PlaceholderScreen(
-          screenId: 'S07',
-          title: 'Settings & Sync status',
-        ),
-      ),
-      GoRoute(
-        path: '/help',
-        builder: (_, __) => const PlaceholderScreen(
-          screenId: 'S08',
-          title: 'Help',
-        ),
-      ),
-      GoRoute(
-        path: '/m01',
-        builder: (_, __) => const PlaceholderScreen(
-          screenId: 'M01',
-          title: 'Who is using the phone?',
-        ),
-      ),
-      if (kDebugMode)
+      GoRoute(path: '/s01', builder: (_, __) => const S01LanguageScreen()),
+      GoRoute(path: '/s02', builder: (_, __) => const S02JoinCreateScreen()),
+      GoRoute(path: '/s03', builder: (_, __) => const S03AddProfileScreen()),
+      GoRoute(path: '/s04', builder: (_, __) => const S04VoiceConsentScreen()),
+      GoRoute(path: '/s05', builder: (_, __) => const S05ModelDownloadScreen()),
+      GoRoute(path: '/s06', builder: (_, __) => const S06MicTestScreen()),
+      GoRoute(path: '/settings', builder: (_, __) => const S07SettingsScreen()),
+      GoRoute(path: '/help', builder: (_, __) => const S08HelpScreen()),
+      GoRoute(path: '/m01', builder: (_, __) => const M01ProfilePickerScreen()),
+      GoRoute(path: '/l00', builder: (_, __) => const L00LeaderSetupScreen()),
+      if (kDebugMode) ...[
         GoRoute(
           path: '/debug/gallery',
           builder: (_, __) => const ComponentGalleryScreen(),
         ),
+        GoRoute(
+          path: '/debug/sim',
+          builder: (_, __) => DebugSimulationScreen(
+            onTimeTravelDays: (days) async {
+              ref.read(demoTimeOffsetDaysProvider.notifier).state += days;
+              final profile = ref.read(activeProfileProvider);
+              final tick = await ref
+                  .read(orderMonitorProvider)
+                  .runOnAppOpen(groupId: profile.groupId);
+              ref.read(dataRevisionProvider.notifier).state += 1;
+              return 'Time travelled +$days d (${tick.alertsCreated} alerts)';
+            },
+            onMakeJayaBehind: () async {
+              final profile = ref.read(activeProfileProvider);
+              final db = ref.read(appDbProvider);
+              final orders = await db.getOrdersForGroup(profile.groupId);
+              final active = orders
+                  .where(
+                    (o) =>
+                        o.status == OrderStatus.allocated.name ||
+                        o.status == OrderStatus.inProgress.name,
+                  )
+                  .firstOrNull;
+              if (active != null) {
+                await ref
+                    .read(opWriterProvider)
+                    .createDelayAlert(
+                      profileId: profile.id,
+                      groupId: profile.groupId,
+                      orderId: active.id,
+                      memberId: 'mem_jaya',
+                      forecastFinish: '2026-12-27',
+                      daysLate: 7,
+                      severity: 'high',
+                    );
+                await ref
+                    .read(orderMonitorProvider)
+                    .runOnAppOpen(groupId: profile.groupId);
+              }
+              return 'Jaya marked behind; L07 proposal queued';
+            },
+          ),
+        ),
+      ],
 
       // Member fullscreen voice capture & modal routes (`docs/11` §2)
       GoRoute(
@@ -143,18 +170,9 @@ GoRouter createKuralviRouter(
       ),
       GoRoute(
         path: '/m/messages',
-        builder: (_, __) => const PlaceholderScreen(
-          screenId: 'M10',
-          title: 'Messages',
-        ),
+        builder: (_, __) => const M10MessagesScreen(),
       ),
-      GoRoute(
-        path: '/m/records',
-        builder: (_, __) => const PlaceholderScreen(
-          screenId: 'M11',
-          title: 'My Records (Roadmap)',
-        ),
-      ),
+      GoRoute(path: '/m/records', builder: (_, __) => const M11RecordsScreen()),
 
       // Member shell (`docs/11` §2)
       StatefulShellRoute.indexedStack(
@@ -165,12 +183,7 @@ GoRouter createKuralviRouter(
             routes: [
               GoRoute(
                 path: '/m/home',
-                builder: (_, __) => const PlaceholderScreen(
-                  screenId: 'M03',
-                  title: 'My Work Today',
-                  isTabRoot: true,
-                  isHomeTab: true,
-                ),
+                builder: (_, __) => const M03HomeScreen(),
               ),
             ],
           ),
@@ -178,21 +191,13 @@ GoRouter createKuralviRouter(
             routes: [
               GoRoute(
                 path: '/m/work',
-                builder: (_, __) => const PlaceholderScreen(
-                  screenId: 'M04',
-                  title: 'Report Progress',
-                  isTabRoot: true,
-                ),
+                builder: (_, __) => const M04ReportProgressScreen(),
                 routes: [
                   GoRoute(
                     path: ':orderId/report',
-                    builder: (_, state) {
-                      final oid = state.pathParameters['orderId'];
-                      return PlaceholderScreen(
-                        screenId: 'M04',
-                        title: 'Report Progress ($oid)',
-                      );
-                    },
+                    builder: (_, state) => M04ReportProgressScreen(
+                      orderId: state.pathParameters['orderId'],
+                    ),
                   ),
                 ],
               ),
@@ -202,43 +207,27 @@ GoRouter createKuralviRouter(
             routes: [
               GoRoute(
                 path: '/m/earnings',
-                builder: (_, __) => const PlaceholderScreen(
-                  screenId: 'M06',
-                  title: 'My Earnings',
-                  isTabRoot: true,
-                ),
+                builder: (_, __) => const M06EarningsPlaceholderScreen(),
                 routes: [
                   GoRoute(
                     path: ':lineId',
-                    builder: (_, state) {
-                      final lid = state.pathParameters['lineId'];
-                      return PlaceholderScreen(
-                        screenId: 'M07',
-                        title: 'Why this amount? ($lid)',
-                      );
-                    },
+                    builder: (_, state) => M07WhyPlaceholderScreen(
+                      lineId: state.pathParameters['lineId'],
+                    ),
                     routes: [
                       GoRoute(
                         path: 'dispute',
-                        builder: (_, state) {
-                          final lid = state.pathParameters['lineId'];
-                          return PlaceholderScreen(
-                            screenId: 'M08',
-                            title: 'Raise a problem ($lid)',
-                          );
-                        },
+                        builder: (_, state) => M08DisputePlaceholderScreen(
+                          lineId: state.pathParameters['lineId'],
+                        ),
                       ),
                     ],
                   ),
                   GoRoute(
                     path: ':ledgerId/agree',
-                    builder: (_, state) {
-                      final ledgerId = state.pathParameters['ledgerId'];
-                      return PlaceholderScreen(
-                        screenId: 'M09',
-                        title: 'Agree to payout ($ledgerId)',
-                      );
-                    },
+                    builder: (_, state) => M09AgreePlaceholderScreen(
+                      ledgerId: state.pathParameters['ledgerId'],
+                    ),
                   ),
                 ],
               ),
@@ -248,11 +237,7 @@ GoRouter createKuralviRouter(
             routes: [
               GoRoute(
                 path: '/m/more',
-                builder: (_, __) => const PlaceholderScreen(
-                  screenId: 'M12',
-                  title: 'More',
-                  isTabRoot: true,
-                ),
+                builder: (_, __) => const M12MoreScreen(),
               ),
             ],
           ),
@@ -262,47 +247,26 @@ GoRouter createKuralviRouter(
       // Leader fullscreen intake & sub-routes (`docs/11` §3)
       GoRoute(
         path: '/l/intake',
-        builder: (_, __) => const PlaceholderScreen(
-          screenId: 'L02',
-          title: 'Voice Order Intake',
-        ),
+        builder: (_, __) => const L02VoiceIntakeScreen(),
         routes: [
           GoRoute(
             path: 'confirm',
-            builder: (_, __) => const PlaceholderScreen(
-              screenId: 'L03',
-              title: 'Understood Order',
-            ),
+            builder: (_, __) => const L03UnderstoodOrderScreen(),
           ),
         ],
       ),
-      GoRoute(
-        path: '/l/sync',
-        builder: (_, __) => const PlaceholderScreen(
-          screenId: 'L14',
-          title: 'Sync Center',
-        ),
-      ),
+      GoRoute(path: '/l/sync', builder: (_, __) => const L14SyncCenterScreen()),
       GoRoute(
         path: '/l/announce',
-        builder: (_, __) => const PlaceholderScreen(
-          screenId: 'L15',
-          title: 'Announcements',
-        ),
+        builder: (_, __) => const L15AnnouncementsScreen(),
       ),
       GoRoute(
         path: '/l/rules',
-        builder: (_, __) => const PlaceholderScreen(
-          screenId: 'L17',
-          title: 'Group rules & approvers',
-        ),
+        builder: (_, __) => const L17RulesApproversScreen(),
       ),
       GoRoute(
         path: '/l/activity',
-        builder: (_, __) => const PlaceholderScreen(
-          screenId: 'L18',
-          title: 'Activity (Audit)',
-        ),
+        builder: (_, __) => const L18ActivityFeedScreen(),
       ),
 
       // Leader shell (`docs/11` §3)
@@ -314,12 +278,7 @@ GoRouter createKuralviRouter(
             routes: [
               GoRoute(
                 path: '/l/home',
-                builder: (_, __) => const PlaceholderScreen(
-                  screenId: 'L01',
-                  title: 'Leader Home',
-                  isTabRoot: true,
-                  isHomeTab: true,
-                ),
+                builder: (_, __) => const L01LeaderHomeScreen(),
               ),
             ],
           ),
@@ -327,48 +286,31 @@ GoRouter createKuralviRouter(
             routes: [
               GoRoute(
                 path: '/l/orders',
-                builder: (_, __) => const PlaceholderScreen(
-                  screenId: 'L12',
-                  title: 'Orders',
-                  isTabRoot: true,
-                ),
+                builder: (_, __) => const L12OrdersListScreen(),
                 routes: [
                   GoRoute(
                     path: ':id',
-                    builder: (_, state) => PlaceholderScreen(
-                      screenId: 'L06',
-                      title: 'Order Detail (${state.pathParameters['id']})',
+                    builder: (_, state) => L06OrderDetailScreen(
+                      orderId: state.pathParameters['id']!,
                     ),
                     routes: [
                       GoRoute(
                         path: 'costing',
-                        builder: (_, state) {
-                          final id = state.pathParameters['id'];
-                          return PlaceholderScreen(
-                            screenId: 'L04',
-                            title: 'Feasibility & Costing ($id)',
-                          );
-                        },
+                        builder: (_, state) => L04FeasibilityCostingScreen(
+                          orderId: state.pathParameters['id']!,
+                        ),
                       ),
                       GoRoute(
                         path: 'allocation',
-                        builder: (_, state) {
-                          final id = state.pathParameters['id'];
-                          return PlaceholderScreen(
-                            screenId: 'L05',
-                            title: 'Allocation ($id)',
-                          );
-                        },
+                        builder: (_, state) => L05AllocationScreen(
+                          orderId: state.pathParameters['id']!,
+                        ),
                       ),
                       GoRoute(
                         path: 'delay',
-                        builder: (_, state) {
-                          final id = state.pathParameters['id'];
-                          return PlaceholderScreen(
-                            screenId: 'L07',
-                            title: 'Delay & Reassignment ($id)',
-                          );
-                        },
+                        builder: (_, state) => L07DelayReassignmentScreen(
+                          orderId: state.pathParameters['id']!,
+                        ),
                       ),
                       GoRoute(
                         path: 'ledger',
@@ -382,13 +324,9 @@ GoRouter createKuralviRouter(
                       ),
                       GoRoute(
                         path: 'payout',
-                        builder: (_, state) {
-                          final id = state.pathParameters['id'];
-                          return PlaceholderScreen(
-                            screenId: 'L09',
-                            title: 'Payout Approval ($id)',
-                          );
-                        },
+                        builder: (_, state) => L09PayoutPlaceholderScreen(
+                          orderId: state.pathParameters['id'],
+                        ),
                       ),
                     ],
                   ),
@@ -400,28 +338,17 @@ GoRouter createKuralviRouter(
             routes: [
               GoRoute(
                 path: '/l/group',
-                builder: (_, __) => const PlaceholderScreen(
-                  screenId: 'L10',
-                  title: 'Group',
-                  isTabRoot: true,
-                ),
+                builder: (_, __) => const L10GroupListScreen(),
                 routes: [
                   GoRoute(
                     path: 'assist',
-                    builder: (_, __) => const PlaceholderScreen(
-                      screenId: 'L13',
-                      title: 'Assisted Entry',
-                    ),
+                    builder: (_, __) => const L13AssistedEntryScreen(),
                   ),
                   GoRoute(
                     path: ':memberId',
-                    builder: (_, state) {
-                      final mid = state.pathParameters['memberId'];
-                      return PlaceholderScreen(
-                        screenId: 'L11',
-                        title: 'Member Detail ($mid)',
-                      );
-                    },
+                    builder: (_, state) => L11MemberDetailScreen(
+                      memberId: state.pathParameters['memberId']!,
+                    ),
                   ),
                 ],
               ),
@@ -431,11 +358,7 @@ GoRouter createKuralviRouter(
             routes: [
               GoRoute(
                 path: '/l/more',
-                builder: (_, __) => const PlaceholderScreen(
-                  screenId: 'L16',
-                  title: 'More',
-                  isTabRoot: true,
-                ),
+                builder: (_, __) => const L16MoreScreen(),
               ),
             ],
           ),

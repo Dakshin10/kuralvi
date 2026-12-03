@@ -20,10 +20,7 @@ abstract interface class GemmaRuntime {
 
 /// Production `flutter_gemma` runtime adapter (`docs/06` §2.2, `ADR-07`).
 final class FlutterGemmaRuntime implements GemmaRuntime {
-  FlutterGemmaRuntime({
-    this.maxTokens = 512,
-    this.preferredBackend,
-  });
+  FlutterGemmaRuntime({this.maxTokens = 512, this.preferredBackend});
 
   final int maxTokens;
   final PreferredBackend? preferredBackend;
@@ -39,8 +36,8 @@ final class FlutterGemmaRuntime implements GemmaRuntime {
     }
     final fileType =
         (modelPath.endsWith('.bin') || modelPath.endsWith('.tflite'))
-            ? ModelFileType.binary
-            : ModelFileType.task;
+        ? ModelFileType.binary
+        : ModelFileType.task;
     await FlutterGemma.installModel(
       modelType: ModelType.gemmaIt,
       fileType: fileType,
@@ -58,9 +55,7 @@ final class FlutterGemmaRuntime implements GemmaRuntime {
     if (model == null) {
       throw StateError('Gemma inference model is not loaded.');
     }
-    final session = await model.createSession(
-      temperature: 0,
-    );
+    final session = await model.createSession(temperature: 0);
     try {
       await session.addQueryChunk(Message.text(text: prompt, isUser: true));
       return await session.getResponse();

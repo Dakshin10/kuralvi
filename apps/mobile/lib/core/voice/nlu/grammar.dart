@@ -83,9 +83,7 @@ final class RulesNluGrammar {
       return NluResult(
         intent: VoiceIntent.dispute,
         confidence: 0.92,
-        slots: <String, Object?>{
-          if (claimed != null) 'claimed_units': claimed,
-        },
+        slots: <String, Object?>{if (claimed != null) 'claimed_units': claimed},
       );
     }
 
@@ -319,10 +317,9 @@ final class RulesNluGrammar {
       deadlineDays != null,
       pricePerUnit != null || totalRupees != null,
     ].where((b) => b).length;
-    final confidence =
-        (missing.isEmpty && !hasAmbiguity)
-            ? 0.94
-            : (0.45 + filledWeight * 0.15).clamp(0.0, 0.79);
+    final confidence = (missing.isEmpty && !hasAmbiguity)
+        ? 0.94
+        : (0.45 + filledWeight * 0.15).clamp(0.0, 0.79);
 
     return NluResult(
       intent: VoiceIntent.createOrder,

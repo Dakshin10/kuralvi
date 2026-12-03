@@ -292,10 +292,7 @@ Set<int> extractGroundedNumbers(String transcript) {
 }
 
 final class NluGuardOutcome {
-  const NluGuardOutcome({
-    required this.result,
-    required this.droppedSlots,
-  });
+  const NluGuardOutcome({required this.result, required this.droppedSlots});
 
   final NluResult result;
   final List<String> droppedSlots;
@@ -366,8 +363,8 @@ abstract final class NluHallucinationGuard {
     for (final d in dropped) {
       final normalized =
           (d == 'price_per_unit_rupees' || d == 'total_price_rupees')
-              ? 'price'
-              : d;
+          ? 'price'
+          : d;
       if (!missing.contains(normalized) &&
           (intent == VoiceIntent.createOrder ||
               intent == VoiceIntent.reportProgress)) {
@@ -391,10 +388,9 @@ abstract final class NluHallucinationGuard {
     }
 
     final isComplete = missing.isEmpty && dropped.isEmpty;
-    final confidence =
-        isComplete
-            ? baseConfidence
-            : baseConfidence.clamp(0.0, 0.72);
+    final confidence = isComplete
+        ? baseConfidence
+        : baseConfidence.clamp(0.0, 0.72);
 
     return NluGuardOutcome(
       droppedSlots: List<String>.unmodifiable(dropped),

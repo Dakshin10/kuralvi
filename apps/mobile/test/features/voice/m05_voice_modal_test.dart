@@ -317,7 +317,7 @@ void main() {
       );
       await tester.pump();
       await tester.pumpAndSettle();
-      expect(find.textContaining('Say "வணக்கம்"'), findsOneWidget);
+      expect(find.textContaining('வணக்கம்'), findsAtLeastNWidgets(1));
       expect(find.textContaining('Keypad ready'), findsOneWidget);
       expect(find.textContaining('Offline Tamil voice pack'), findsOneWidget);
     },

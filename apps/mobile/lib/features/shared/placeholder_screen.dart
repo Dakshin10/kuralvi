@@ -35,10 +35,7 @@ class PlaceholderScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.all(KuralviSpacing.s16),
         children: [
-          Text(
-            title,
-            style: KuralviTypography.headline,
-          ),
+          Text(title, style: KuralviTypography.headline),
           const SizedBox(height: KuralviSpacing.s8),
           Text(
             'Screen $screenId · ${profile.name} (${profile.role.name})',

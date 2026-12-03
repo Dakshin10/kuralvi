@@ -46,11 +46,9 @@ abstract final class ConsentTexts {
 
 /// Purpose-specific DPDP consent management (`docs/04`, `docs/16` §3).
 final class ConsentService {
-  ConsentService({
-    required KuralviDatabase db,
-    required OpWriter opWriter,
-  })  : _db = db,
-        _opWriter = opWriter;
+  ConsentService({required KuralviDatabase db, required OpWriter opWriter})
+    : _db = db,
+      _opWriter = opWriter;
 
   final KuralviDatabase _db;
   final OpWriter _opWriter;

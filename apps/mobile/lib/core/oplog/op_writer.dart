@@ -17,11 +17,11 @@ final class OpWriter {
     SyncSignalCallback? onOpCommitted,
     DateTime Function()? nowProvider,
     void Function()? beforeCommitHook,
-  })  : _db = db,
-        _deviceId = deviceId,
-        _onOpCommitted = onOpCommitted,
-        _nowProvider = nowProvider ?? DateTime.now,
-        _beforeCommitHook = beforeCommitHook;
+  }) : _db = db,
+       _deviceId = deviceId,
+       _onOpCommitted = onOpCommitted,
+       _nowProvider = nowProvider ?? DateTime.now,
+       _beforeCommitHook = beforeCommitHook;
 
   final KuralviDatabase _db;
   final String _deviceId;
@@ -258,16 +258,17 @@ final class OpWriter {
         await exec.updateMember(
           memberId,
           MembersCompanion(
-            pinHash:
-                newPinHash != null ? Value(newPinHash) : const Value.absent(),
+            pinHash: newPinHash != null
+                ? Value(newPinHash)
+                : const Value.absent(),
             failedPinAttempts: failedPinAttempts != null
                 ? Value(failedPinAttempts)
                 : const Value.absent(),
             lockedUntilMs: clearLockout
                 ? const Value(null)
                 : (lockedUntilMs != null
-                    ? Value(lockedUntilMs)
-                    : const Value.absent()),
+                      ? Value(lockedUntilMs)
+                      : const Value.absent()),
             version: Value(baseVersion + 1),
             updatedAt: Value(nowMs),
           ),
@@ -434,6 +435,8 @@ final class OpWriter {
     required String groupId,
     required String orderId,
     required String newStatus,
+    String actorKind = 'human',
+    String? proposalId,
   }) async {
     final existing = await _db.getOrderById(orderId);
     if (existing == null) throw StateError('Order not found: $orderId');
@@ -441,7 +444,7 @@ final class OpWriter {
     await _commitWrite(
       groupId: groupId,
       profileId: profileId,
-      actorKind: 'human',
+      actorKind: actorKind,
       action: 'update_order_status',
       entity: 'order',
       entityId: orderId,
@@ -450,11 +453,75 @@ final class OpWriter {
       payload: payload,
       beforeJson: jsonEncode({'status': existing.status}),
       afterJson: jsonEncode(payload),
+      proposalId: proposalId,
       applyEntity: (exec, nowMs) async {
         await exec.updateOrder(
           orderId,
           OrdersCompanion(
             status: Value(newStatus),
+            version: Value(existing.version + 1),
+            updatedAt: Value(nowMs),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> updateOrderDetails({
+    required String profileId,
+    required String groupId,
+    required String orderId,
+    String? costingSnapshotJson,
+    String? newDeadline,
+    int? newRatePaisePerUnit,
+    int? newOrderValuePaise,
+    String actorKind = 'human',
+    String? proposalId,
+  }) async {
+    final existing = await _db.getOrderById(orderId);
+    if (existing == null) throw StateError('Order not found: $orderId');
+    final payload = <String, Object?>{
+      'order_id': orderId,
+      if (costingSnapshotJson != null)
+        'costing_snapshot_json': costingSnapshotJson,
+      if (newDeadline != null) 'deadline': newDeadline,
+      if (newRatePaisePerUnit != null)
+        'rate_paise_per_unit': newRatePaisePerUnit,
+      if (newOrderValuePaise != null) 'order_value_paise': newOrderValuePaise,
+    };
+    await _commitWrite(
+      groupId: groupId,
+      profileId: profileId,
+      actorKind: actorKind,
+      action: 'update_order_details',
+      entity: 'order',
+      entityId: orderId,
+      opType: 'update',
+      baseVersion: existing.version,
+      payload: payload,
+      beforeJson: jsonEncode(<String, Object?>{
+        'deadline': existing.deadline,
+        'rate_paise_per_unit': existing.ratePaisePerUnit,
+        'order_value_paise': existing.orderValuePaise,
+      }),
+      afterJson: jsonEncode(payload),
+      proposalId: proposalId,
+      applyEntity: (exec, nowMs) async {
+        await exec.updateOrder(
+          orderId,
+          OrdersCompanion(
+            costingSnapshotJson: costingSnapshotJson != null
+                ? Value(costingSnapshotJson)
+                : const Value.absent(),
+            deadline: newDeadline != null
+                ? Value(newDeadline)
+                : const Value.absent(),
+            ratePaisePerUnit: newRatePaisePerUnit != null
+                ? Value(newRatePaisePerUnit)
+                : const Value.absent(),
+            orderValuePaise: newOrderValuePaise != null
+                ? Value(newOrderValuePaise)
+                : const Value.absent(),
             version: Value(existing.version + 1),
             updatedAt: Value(nowMs),
           ),
@@ -757,5 +824,809 @@ final class OpWriter {
         return entityId;
       },
     );
+  }
+
+  Future<String> createPayoutRule({
+    required String profileId,
+    required String groupId,
+    required String orderId,
+    required String ruleJson,
+    required int ruleVersion,
+  }) async {
+    final existing = await _db.getPayoutRuleForOrder(orderId);
+    if (existing != null) {
+      final payload = <String, Object?>{
+        'order_id': orderId,
+        'rule_version': ruleVersion,
+        'rule_json': ruleJson,
+      };
+      await _commitWrite(
+        groupId: groupId,
+        profileId: profileId,
+        actorKind: 'human',
+        action: 'update_payout_rule',
+        entity: 'payout_rule',
+        entityId: existing.id,
+        opType: 'update',
+        baseVersion: existing.version,
+        payload: payload,
+        beforeJson: existing.ruleJson,
+        afterJson: jsonEncode(payload),
+        applyEntity: (exec, nowMs) async {
+          await exec.updatePayoutRule(
+            existing.id,
+            PayoutRulesCompanion(
+              ruleJson: Value(ruleJson),
+              ruleVersion: Value(ruleVersion),
+              agreedAt: Value(nowMs),
+              agreedByProfileId: Value(profileId),
+              version: Value(existing.version + 1),
+              updatedAt: Value(nowMs),
+            ),
+          );
+        },
+      );
+      return existing.id;
+    }
+
+    final entityId = UuidV7.generate(now: _nowProvider());
+    final payload = <String, Object?>{
+      'order_id': orderId,
+      'rule_version': ruleVersion,
+      'rule_json': ruleJson,
+    };
+    return _commitWrite(
+      groupId: groupId,
+      profileId: profileId,
+      actorKind: 'human',
+      action: 'create_payout_rule',
+      entity: 'payout_rule',
+      entityId: entityId,
+      opType: 'create',
+      baseVersion: 0,
+      payload: payload,
+      beforeJson: null,
+      afterJson: jsonEncode(payload),
+      applyEntity: (exec, nowMs) async {
+        await exec.insertPayoutRule(
+          PayoutRulesCompanion.insert(
+            id: entityId,
+            groupId: groupId,
+            orderId: orderId,
+            ruleJson: ruleJson,
+            ruleVersion: ruleVersion,
+            agreedAt: nowMs,
+            agreedByProfileId: profileId,
+            createdAt: nowMs,
+            updatedAt: nowMs,
+            originDeviceId: _deviceId,
+          ),
+        );
+        return entityId;
+      },
+    );
+  }
+
+  Future<String> createProposal({
+    required String profileId,
+    required String groupId,
+    required String orderId,
+    required String kind,
+    required String payloadJson,
+    required String reasonsJson,
+    required int expiresAtMs,
+    String? id,
+    String actorKind = 'agent',
+  }) async {
+    final entityId = id ?? UuidV7.generate(now: _nowProvider());
+    final payload = <String, Object?>{
+      'id': entityId,
+      'order_id': orderId,
+      'kind': kind,
+      'expires_at': expiresAtMs,
+      'payload_json': payloadJson,
+      'reasons_json': reasonsJson,
+    };
+    return _commitWrite(
+      groupId: groupId,
+      profileId: profileId,
+      actorKind: actorKind,
+      action: 'create_proposal',
+      entity: 'proposal',
+      entityId: entityId,
+      opType: 'create',
+      baseVersion: 0,
+      payload: payload,
+      beforeJson: null,
+      afterJson: jsonEncode(payload),
+      proposalId: entityId,
+      applyEntity: (exec, nowMs) async {
+        await exec.insertProposal(
+          ProposalsCompanion.insert(
+            id: entityId,
+            groupId: groupId,
+            orderId: orderId,
+            kind: kind,
+            payloadJson: payloadJson,
+            reasonsJson: reasonsJson,
+            status: 'pending',
+            createdBy: actorKind,
+            expiresAt: expiresAtMs,
+            createdAt: nowMs,
+            updatedAt: nowMs,
+            originDeviceId: _deviceId,
+          ),
+        );
+        return entityId;
+      },
+    );
+  }
+
+  Future<void> updateProposalState({
+    required String profileId,
+    required String groupId,
+    required String proposalId,
+    required String newStatus,
+    required String actorKind,
+    required String action,
+    String? decidedByProfileId,
+    int? decidedAtMs,
+  }) async {
+    final existing = await _db.getProposalById(proposalId);
+    if (existing == null) throw StateError('Proposal not found: $proposalId');
+    final payload = <String, Object?>{
+      'proposal_id': proposalId,
+      'status': newStatus,
+      if (decidedByProfileId != null) 'decided_by': decidedByProfileId,
+    };
+    await _commitWrite(
+      groupId: groupId,
+      profileId: profileId,
+      actorKind: actorKind,
+      action: action,
+      entity: 'proposal',
+      entityId: proposalId,
+      opType: 'update',
+      baseVersion: existing.version,
+      payload: payload,
+      beforeJson: jsonEncode(<String, Object?>{'status': existing.status}),
+      afterJson: jsonEncode(payload),
+      proposalId: proposalId,
+      applyEntity: (exec, nowMs) async {
+        await exec.updateProposal(
+          proposalId,
+          ProposalsCompanion(
+            status: Value(newStatus),
+            decidedByProfileId: decidedByProfileId != null
+                ? Value(decidedByProfileId)
+                : const Value.absent(),
+            decidedAt: decidedAtMs != null
+                ? Value(decidedAtMs)
+                : const Value.absent(),
+            version: Value(existing.version + 1),
+            updatedAt: Value(nowMs),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<String> createDelayAlert({
+    required String profileId,
+    required String groupId,
+    required String orderId,
+    required String? memberId,
+    required String forecastFinish,
+    required int daysLate,
+    required String severity,
+  }) async {
+    final entityId = UuidV7.generate(now: _nowProvider());
+    final payload = <String, Object?>{
+      'order_id': orderId,
+      'member_id': memberId,
+      'forecast_finish': forecastFinish,
+      'days_late': daysLate,
+      'severity': severity,
+    };
+    return _commitWrite(
+      groupId: groupId,
+      profileId: profileId,
+      actorKind: 'agent',
+      action: 'create_delay_alert',
+      entity: 'delay_alert',
+      entityId: entityId,
+      opType: 'create',
+      baseVersion: 0,
+      payload: payload,
+      beforeJson: null,
+      afterJson: jsonEncode(payload),
+      applyEntity: (exec, nowMs) async {
+        await exec.insertDelayAlert(
+          DelayAlertsCompanion.insert(
+            id: entityId,
+            groupId: groupId,
+            orderId: orderId,
+            memberId: Value(memberId),
+            forecastFinish: forecastFinish,
+            daysLate: daysLate,
+            severity: severity,
+            status: 'open',
+            createdAt: nowMs,
+            updatedAt: nowMs,
+            originDeviceId: _deviceId,
+          ),
+        );
+        return entityId;
+      },
+    );
+  }
+
+  Future<void> resolveDelayAlert({
+    required String profileId,
+    required String groupId,
+    required String alertId,
+    required String newStatus,
+    String actorKind = 'human',
+    String? proposalId,
+  }) async {
+    final existingList = await _db.getOpenDelayAlertsForGroup(groupId);
+    final matches = existingList.where((a) => a.id == alertId);
+    if (matches.isEmpty) return;
+    final existing = matches.first;
+    final payload = <String, Object?>{'alert_id': alertId, 'status': newStatus};
+    await _commitWrite(
+      groupId: groupId,
+      profileId: profileId,
+      actorKind: actorKind,
+      action: 'update_delay_alert',
+      entity: 'delay_alert',
+      entityId: alertId,
+      opType: 'update',
+      baseVersion: existing.version,
+      payload: payload,
+      beforeJson: jsonEncode(<String, Object?>{'status': existing.status}),
+      afterJson: jsonEncode(payload),
+      proposalId: proposalId,
+      applyEntity: (exec, nowMs) async {
+        await exec.updateDelayAlert(
+          alertId,
+          DelayAlertsCompanion(
+            status: Value(newStatus),
+            version: Value(existing.version + 1),
+            updatedAt: Value(nowMs),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> updateLedgerState({
+    required String profileId,
+    required String groupId,
+    required String ledgerId,
+    required String newStatus,
+    int? publishedAtMs,
+    int? disputeWindowEndsAtMs,
+    String actorKind = 'human',
+  }) async {
+    final existing = await _db.getLedgerById(ledgerId);
+    if (existing == null) throw StateError('Ledger not found: $ledgerId');
+    final payload = <String, Object?>{
+      'ledger_id': ledgerId,
+      'status': newStatus,
+    };
+    await _commitWrite(
+      groupId: groupId,
+      profileId: profileId,
+      actorKind: actorKind,
+      action: 'update_ledger_status',
+      entity: 'ledger',
+      entityId: ledgerId,
+      opType: 'update',
+      baseVersion: existing.version,
+      payload: payload,
+      beforeJson: jsonEncode(<String, Object?>{'status': existing.status}),
+      afterJson: jsonEncode(payload),
+      applyEntity: (exec, nowMs) async {
+        await exec.updateLedger(
+          ledgerId,
+          LedgersCompanion(
+            status: Value(newStatus),
+            publishedAt: publishedAtMs != null
+                ? Value(publishedAtMs)
+                : const Value.absent(),
+            disputeWindowEndsAt: disputeWindowEndsAtMs != null
+                ? Value(disputeWindowEndsAtMs)
+                : const Value.absent(),
+            version: Value(existing.version + 1),
+            updatedAt: Value(nowMs),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<String> createDispute({
+    required String profileId,
+    required String groupId,
+    required String ledgerLineId,
+    required String raisedByMemberId,
+    required String reasonCode,
+    int? claimedUnits,
+  }) async {
+    final entityId = UuidV7.generate(now: _nowProvider());
+    final payload = <String, Object?>{
+      'ledger_line_id': ledgerLineId,
+      'raised_by_member_id': raisedByMemberId,
+      'reason_code': reasonCode,
+      if (claimedUnits != null) 'claimed_units': claimedUnits,
+    };
+    return _commitWrite(
+      groupId: groupId,
+      profileId: profileId,
+      actorKind: 'human',
+      action: 'open_dispute',
+      entity: 'dispute',
+      entityId: entityId,
+      opType: 'create',
+      baseVersion: 0,
+      payload: payload,
+      beforeJson: null,
+      afterJson: jsonEncode(payload),
+      applyEntity: (exec, nowMs) async {
+        await exec.insertDispute(
+          DisputesCompanion.insert(
+            id: entityId,
+            groupId: groupId,
+            ledgerLineId: ledgerLineId,
+            raisedByMemberId: raisedByMemberId,
+            reasonCode: reasonCode,
+            claimedUnits: Value(claimedUnits),
+            status: 'open',
+            createdAt: nowMs,
+            updatedAt: nowMs,
+            originDeviceId: _deviceId,
+          ),
+        );
+        return entityId;
+      },
+    );
+  }
+
+  Future<void> resolveDisputeRecord({
+    required String profileId,
+    required String groupId,
+    required String disputeId,
+    required String newStatus,
+    required String note,
+  }) async {
+    final existing = await _db.getDisputeById(disputeId);
+    if (existing == null) throw StateError('Dispute not found: $disputeId');
+    final payload = <String, Object?>{
+      'dispute_id': disputeId,
+      'status': newStatus,
+      'note': note,
+    };
+    await _commitWrite(
+      groupId: groupId,
+      profileId: profileId,
+      actorKind: 'human',
+      action: 'resolve_dispute',
+      entity: 'dispute',
+      entityId: disputeId,
+      opType: 'update',
+      baseVersion: existing.version,
+      payload: payload,
+      beforeJson: jsonEncode(<String, Object?>{'status': existing.status}),
+      afterJson: jsonEncode(payload),
+      applyEntity: (exec, nowMs) async {
+        await exec.updateDispute(
+          disputeId,
+          DisputesCompanion(
+            status: Value(newStatus),
+            resolutionNote: Value(note),
+            resolvedBy: Value(profileId),
+            resolvedAt: Value(nowMs),
+            version: Value(existing.version + 1),
+            updatedAt: Value(nowMs),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<String> createApproval({
+    required String profileId,
+    required String groupId,
+    required String ledgerId,
+    required String roleAtApproval,
+    required String decision,
+    required bool pinVerified,
+  }) async {
+    final entityId = UuidV7.generate(now: _nowProvider());
+    final nowMs = _nowMs();
+    final payload = <String, Object?>{
+      'ledger_id': ledgerId,
+      'profile_id': profileId,
+      'role_at_approval': roleAtApproval,
+      'decision': decision,
+      'pin_verified': pinVerified,
+    };
+    return _commitWrite(
+      groupId: groupId,
+      profileId: profileId,
+      actorKind: 'human',
+      action: 'record_approval',
+      entity: 'approval',
+      entityId: entityId,
+      opType: 'create',
+      baseVersion: 0,
+      payload: payload,
+      beforeJson: null,
+      afterJson: jsonEncode(payload),
+      applyEntity: (exec, ts) async {
+        await exec.insertApproval(
+          ApprovalsCompanion.insert(
+            id: entityId,
+            groupId: groupId,
+            ledgerId: ledgerId,
+            profileId: profileId,
+            roleAtApproval: roleAtApproval,
+            decision: decision,
+            pinVerified: pinVerified,
+            decidedAt: nowMs,
+            createdAt: ts,
+            updatedAt: ts,
+            originDeviceId: _deviceId,
+          ),
+        );
+        return entityId;
+      },
+    );
+  }
+
+  /// Appends a commutative adjustment progress entry (`docs/09` §4, `docs/12`
+  /// M04 "Correct this") without mutating any existing `progress_entries` row.
+  Future<String> appendProgressAdjustment({
+    required String profileId,
+    required String groupId,
+    required String orderId,
+    required String memberId,
+    required String workDate,
+    required int unitsDelta,
+    required String targetEntryId,
+    required String reason,
+  }) async {
+    final note = 'adjust:$targetEntryId|$reason';
+    return appendProgressEntry(
+      profileId: profileId,
+      groupId: groupId,
+      orderId: orderId,
+      memberId: memberId,
+      workDate: workDate,
+      units: unitsDelta,
+      channel: 'adjustment',
+      reportedByProfileId: profileId,
+      transcript: note,
+    );
+  }
+
+  /// Records a member "heard" receipt for an announcement (`docs/12` M10).
+  Future<String> markAnnouncementHeard({
+    required String profileId,
+    required String groupId,
+    required String announcementId,
+    required String memberId,
+  }) async {
+    final existing = await _db.getAnnouncementReceipt(announcementId, memberId);
+    final nowMs = _nowMs();
+    if (existing != null) {
+      final payload = <String, Object?>{
+        'id': existing.id,
+        'announcement_id': announcementId,
+        'member_id': memberId,
+        'heard_at': nowMs,
+      };
+      await _commitWrite(
+        groupId: groupId,
+        profileId: profileId,
+        actorKind: 'human',
+        action: 'mark_announcement_heard',
+        entity: 'announcement_receipt',
+        entityId: existing.id,
+        opType: 'update',
+        baseVersion: existing.version,
+        payload: payload,
+        beforeJson: jsonEncode(<String, Object?>{'heard_at': existing.heardAt}),
+        afterJson: jsonEncode(payload),
+        applyEntity: (exec, ts) async {
+          await exec.updateAnnouncementReceipt(
+            existing.id,
+            AnnouncementReceiptsCompanion(
+              deliveredAt: existing.deliveredAt == null
+                  ? Value(ts)
+                  : const Value.absent(),
+              heardAt: Value(ts),
+              version: Value(existing.version + 1),
+              updatedAt: Value(ts),
+            ),
+          );
+        },
+      );
+      return existing.id;
+    }
+
+    final entityId = UuidV7.generate(now: _nowProvider());
+    final payload = <String, Object?>{
+      'id': entityId,
+      'announcement_id': announcementId,
+      'member_id': memberId,
+      'heard_at': nowMs,
+    };
+    return _commitWrite(
+      groupId: groupId,
+      profileId: profileId,
+      actorKind: 'human',
+      action: 'mark_announcement_heard',
+      entity: 'announcement_receipt',
+      entityId: entityId,
+      opType: 'create',
+      baseVersion: 0,
+      payload: payload,
+      beforeJson: null,
+      afterJson: jsonEncode(payload),
+      applyEntity: (exec, ts) async {
+        await exec.insertAnnouncementReceipt(
+          AnnouncementReceiptsCompanion.insert(
+            id: entityId,
+            groupId: groupId,
+            announcementId: announcementId,
+            memberId: memberId,
+            deliveredAt: Value(ts),
+            heardAt: Value(ts),
+            createdAt: ts,
+            updatedAt: ts,
+            originDeviceId: _deviceId,
+          ),
+        );
+        return entityId;
+      },
+    );
+  }
+
+  /// Updates group settings/rules (L17), bumping version & op-log auditing.
+  Future<void> updateGroupSettings({
+    required String actorProfileId,
+    required String groupId,
+    required String settingsJson,
+    String action = 'update_group_rules',
+  }) async {
+    final existing = await _db.getGroupById(groupId);
+    if (existing == null) throw StateError('Group not found: $groupId');
+    final payload = <String, Object?>{
+      'group_id': groupId,
+      'settings_json': settingsJson,
+    };
+    await _commitWrite(
+      groupId: groupId,
+      profileId: actorProfileId,
+      actorKind: 'human',
+      action: action,
+      entity: 'group',
+      entityId: groupId,
+      opType: 'update',
+      baseVersion: existing.version,
+      payload: payload,
+      beforeJson: existing.settingsJson,
+      afterJson: settingsJson,
+      applyEntity: (exec, nowMs) async {
+        await exec.updateGroup(
+          groupId,
+          GroupsCompanion(
+            settingsJson: Value(settingsJson),
+            version: Value(existing.version + 1),
+            updatedAt: Value(nowMs),
+          ),
+        );
+      },
+    );
+  }
+
+  /// Updates member capacity/skills/role on L11 or L17 second approver picker.
+  Future<void> updateMemberProfile({
+    required String actorProfileId,
+    required String groupId,
+    required String memberId,
+    int? dailyRateUnits,
+    String? skillsJson,
+    String? role,
+  }) async {
+    final existing = await _db.getMemberById(memberId);
+    if (existing == null) throw StateError('Member not found: $memberId');
+    final payload = <String, Object?>{
+      'member_id': memberId,
+      if (dailyRateUnits != null) 'daily_rate_units': dailyRateUnits,
+      if (skillsJson != null) 'skills_json': skillsJson,
+      if (role != null) 'role': role,
+    };
+    await _commitWrite(
+      groupId: groupId,
+      profileId: actorProfileId,
+      actorKind: 'human',
+      action: 'update_member_profile',
+      entity: 'member',
+      entityId: memberId,
+      opType: 'update',
+      baseVersion: existing.version,
+      payload: payload,
+      beforeJson: jsonEncode(<String, Object?>{
+        'daily_rate_units': existing.dailyRateUnits,
+        'skills_json': existing.skillsJson,
+        'role': existing.role,
+      }),
+      afterJson: jsonEncode(payload),
+      applyEntity: (exec, nowMs) async {
+        await exec.updateMember(
+          memberId,
+          MembersCompanion(
+            dailyRateUnits: dailyRateUnits != null
+                ? Value(dailyRateUnits)
+                : const Value.absent(),
+            skillsJson: skillsJson != null
+                ? Value(skillsJson)
+                : const Value.absent(),
+            role: role != null ? Value(role) : const Value.absent(),
+            version: Value(existing.version + 1),
+            updatedAt: Value(nowMs),
+          ),
+        );
+      },
+    );
+  }
+
+  /// Records non-medical availability block (`docs/16` §3, `docs/13` L11).
+  Future<String> createAvailability({
+    required String actorProfileId,
+    required String groupId,
+    required String memberId,
+    required String dateFrom,
+    required String dateTo,
+    required String reasonCode,
+  }) async {
+    final entityId = UuidV7.generate(now: _nowProvider());
+    final payload = <String, Object?>{
+      'member_id': memberId,
+      'date_from': dateFrom,
+      'date_to': dateTo,
+      'reason_code': reasonCode,
+    };
+    return _commitWrite(
+      groupId: groupId,
+      profileId: actorProfileId,
+      actorKind: 'human',
+      action: 'create_availability',
+      entity: 'availability',
+      entityId: entityId,
+      opType: 'create',
+      baseVersion: 0,
+      payload: payload,
+      beforeJson: null,
+      afterJson: jsonEncode(payload),
+      applyEntity: (exec, nowMs) async {
+        await exec.insertAvailability(
+          AvailabilitiesCompanion.insert(
+            id: entityId,
+            groupId: groupId,
+            memberId: memberId,
+            dateFrom: dateFrom,
+            dateTo: dateTo,
+            reasonCode: reasonCode,
+            createdAt: nowMs,
+            updatedAt: nowMs,
+            originDeviceId: _deviceId,
+          ),
+        );
+        return entityId;
+      },
+    );
+  }
+
+  /// Appends a BOM item line for order costing on L04.
+  Future<String> createBomLine({
+    required String actorProfileId,
+    required String groupId,
+    required String orderId,
+    required String item,
+    required int qtyPerUnitMilli,
+    required int unitPricePaise,
+  }) async {
+    final entityId = UuidV7.generate(now: _nowProvider());
+    final payload = <String, Object?>{
+      'order_id': orderId,
+      'item': item,
+      'qty_per_unit_milli': qtyPerUnitMilli,
+      'unit_price_paise': unitPricePaise,
+    };
+    return _commitWrite(
+      groupId: groupId,
+      profileId: actorProfileId,
+      actorKind: 'human',
+      action: 'create_bom_line',
+      entity: 'bom_line',
+      entityId: entityId,
+      opType: 'create',
+      baseVersion: 0,
+      payload: payload,
+      beforeJson: null,
+      afterJson: jsonEncode(payload),
+      applyEntity: (exec, nowMs) async {
+        await exec.insertBomLine(
+          BomLinesCompanion.insert(
+            id: entityId,
+            groupId: groupId,
+            orderId: orderId,
+            item: item,
+            qtyPerUnitMilli: qtyPerUnitMilli,
+            unitPricePaise: unitPricePaise,
+            createdAt: nowMs,
+            updatedAt: nowMs,
+            originDeviceId: _deviceId,
+          ),
+        );
+        return entityId;
+      },
+    );
+  }
+
+  /// Sends an announcement and queues delivery receipts for group members.
+  Future<String> createAnnouncementWithReceipts({
+    required String profileId,
+    required String groupId,
+    required String textTa,
+    required String textEn,
+  }) async {
+    final annId = await createAnnouncement(
+      profileId: profileId,
+      groupId: groupId,
+      textTa: textTa,
+      textEn: textEn,
+    );
+    final members = await _db.getMembersForGroup(groupId);
+    for (final m in members) {
+      if (m.id == profileId || m.role == 'operator') continue;
+      final receiptId = UuidV7.generate(now: _nowProvider());
+      final payload = <String, Object?>{
+        'announcement_id': annId,
+        'member_id': m.id,
+      };
+      await _commitWrite(
+        groupId: groupId,
+        profileId: profileId,
+        actorKind: 'system',
+        action: 'queue_announcement_receipt',
+        entity: 'announcement_receipt',
+        entityId: receiptId,
+        opType: 'create',
+        baseVersion: 0,
+        payload: payload,
+        beforeJson: null,
+        afterJson: jsonEncode(payload),
+        applyEntity: (exec, ts) async {
+          await exec.insertAnnouncementReceipt(
+            AnnouncementReceiptsCompanion.insert(
+              id: receiptId,
+              groupId: groupId,
+              announcementId: annId,
+              memberId: m.id,
+              createdAt: ts,
+              updatedAt: ts,
+              originDeviceId: _deviceId,
+            ),
+          );
+          return receiptId;
+        },
+      );
+    }
+    return annId;
   }
 }

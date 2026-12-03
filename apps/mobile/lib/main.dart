@@ -3,9 +3,5 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kuralvi_mobile/app/bootstrap.dart';
 
 void main() {
-  runApp(
-    const ProviderScope(
-      child: KuralviMobileApp(),
-    ),
-  );
+  runApp(const ProviderScope(child: KuralviMobileApp()));
 }

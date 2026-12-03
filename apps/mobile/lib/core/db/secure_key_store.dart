@@ -10,10 +10,11 @@ abstract interface class KeyStore {
 /// Android Keystore-backed secure key storage (`docs/08`, `docs/16`).
 final class FlutterSecureKeyStore implements KeyStore {
   FlutterSecureKeyStore([FlutterSecureStorage? storage])
-      : _storage = storage ??
-            const FlutterSecureStorage(
-              aOptions: AndroidOptions(encryptedSharedPreferences: true),
-            );
+    : _storage =
+          storage ??
+          const FlutterSecureStorage(
+            aOptions: AndroidOptions(encryptedSharedPreferences: true),
+          );
 
   final FlutterSecureStorage _storage;
 
@@ -41,10 +42,7 @@ final class InMemoryKeyStore implements KeyStore {
 abstract final class DatabaseKeyProvider {
   static const String dbKeyName = 'kuralvi_sqlcipher_key_v1';
 
-  static Future<String> getOrCreateKey(
-    KeyStore store, {
-    Random? random,
-  }) async {
+  static Future<String> getOrCreateKey(KeyStore store, {Random? random}) async {
     final existing = await store.read(dbKeyName);
     if (existing != null && existing.length == 64) {
       return existing;
