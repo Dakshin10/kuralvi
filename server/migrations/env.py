@@ -6,6 +6,7 @@ from sqlalchemy import pool
 from sqlalchemy.engine import Connection
 from sqlalchemy.ext.asyncio import async_engine_from_config
 
+from app import models as _models  # noqa: F401
 from app.config import get_settings
 from app.db import Base
 
@@ -48,6 +49,10 @@ async def run_async_migrations() -> None:
 
 
 def run_migrations_online() -> None:
+    connectable = config.attributes.get("connection")
+    if connectable is not None:
+        do_run_migrations(connectable)
+        return
     asyncio.run(run_async_migrations())
 
 

@@ -6,17 +6,19 @@ import structlog
 from fastapi import FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
-from slowapi import Limiter, _rate_limit_exceeded_handler
-from slowapi.errors import RateLimitExceeded
-from slowapi.util import get_remote_address
 
+from app.auth.router import router as auth_router
 from app.config import get_settings
 from app.db import check_db_ready, engine
-from app.observability import configure_logging, get_logger
+from app.errors import register_exception_handlers
+from app.groups.router import router as groups_router
+from app.jobs.daily_monitor import router as daily_monitor_router
+from app.observability import configure_logging, configure_metrics, get_logger
+from app.rate_limit import limiter
+from app.sync.router import router as sync_router
 
 configure_logging()
 logger = get_logger(__name__)
-limiter = Limiter(key_func=get_remote_address)
 
 
 @asynccontextmanager
@@ -40,7 +42,7 @@ def create_app() -> FastAPI:
     )
 
     app.state.limiter = limiter
-    app.add_exception_handler(RateLimitExceeded, _rate_limit_exceeded_handler)
+    register_exception_handlers(app)
 
     app.add_middleware(
         CORSMiddleware,
@@ -56,11 +58,14 @@ def create_app() -> FastAPI:
         call_next: Callable[[Request], Awaitable[Response]],
     ) -> Response:
         req_id = request.headers.get("X-Request-Id") or f"req_{uuid.uuid4().hex[:12]}"
+        request.state.request_id = req_id
         structlog.contextvars.clear_contextvars()
         structlog.contextvars.bind_contextvars(request_id=req_id, route=request.url.path)
         response = await call_next(request)
         response.headers["X-Request-Id"] = req_id
         return response
+
+    configure_metrics(app)
 
     @app.get("/healthz", tags=["ops"])
     async def healthz() -> dict[str, str]:
@@ -77,6 +82,11 @@ def create_app() -> FastAPI:
                 {"status": "not_ready", "db": "error"},
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
+
+    app.include_router(auth_router)
+    app.include_router(groups_router)
+    app.include_router(sync_router)
+    app.include_router(daily_monitor_router)
 
     return app
 
