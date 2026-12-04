@@ -29,3 +29,9 @@ Lyzr (if LYZR_ENABLED=true and online + consented)
 ## 6. Allowed and Forbidden Uses
 - **Allowed:** read-only status Q&A, summarising deterministic ledger/progress metrics, proposing a non-binding `suggest_plan` (`Proposal` that requires explicit human tap on the leader's phone).
 - **Forbidden:** **never** compute or modify money, **never** perform writes, **never** approve or release payouts, **never** bypass `ApprovalGate` or quorum checks.
+
+## 7. Phase 9 Request / Response Contract (`server/app/ai/lyzr_client.py`)
+- **Endpoint:** `POST {LYZR_BASE_URL}/v3/inference/chat/` with header `x-api-key: <LYZR_API_KEY>`.
+- **Request JSON:** `{user_id, agent_id, session_id, message, system_prompt_variables: {group_id, snapshot_json, response_schema}}`.
+- **Handled Response Envelopes:** `LyzrClient._extract_response_text` accepts `response` (string or dict), `message`, `output`, `text`, or `data.response` / `data.message` before JSON validation against `shared/schemas/coordinator_response.json` (`validate_and_sanitize_coordinator_payload`).
+- **Live Validation Status:** Implemented and tested via `respx` HTTP mocks (`server/tests/test_ai_module.py`). Run `cd server && uv run python ../bench/lyzr_smoke.py` after supplying `LYZR_API_KEY` and `LYZR_AGENT_ID_COORDINATOR` in `server/.env` to record live console latency/envelope fields.

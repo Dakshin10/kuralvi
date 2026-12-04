@@ -112,3 +112,8 @@ Nodes: `route` → `call_tools` (get_order_status, get_member_progress, get_mont
 | T-GROQ-5 | Budget exhausted → 429-style `RATE_LIMITED` from our API, app shows "offline mode" chip |
 | T-GROQ-6 | Consent false → endpoint returns 403 without calling Groq |
 Use `respx`/mocks in CI (no real key); a manual `bench/groq_smoke.py` runs against the real API.
+
+## 8. Phase 9 Implementation Notes
+- Confirmed server env defaults (`server/app/config.py`): `GROQ_MODEL_PRIMARY=openai/gpt-oss-120b`, `GROQ_MODEL_FALLBACK=llama-3.1-8b-instant`, `GROQ_STT_MODEL=whisper-large-v3-turbo`.
+- Budget & circuit-breaker limits: per-group daily limit (`AI_DAILY_REQUEST_BUDGET_PER_GROUP=200`, `AI_DAILY_BUDGET_PAISE=500`), global 80% soft stop on `GLOBAL_DAILY_MODEL_LIMIT=1000`, per-model circuit breaker opening for 120s after 5 failures in 60s while honouring `Retry-After`.
+- Live smoke verification: run `cd server && uv run python ../bench/groq_smoke.py` once `GROQ_API_KEY` is populated in `server/.env` (unrun in CI / no live keys in repo).
