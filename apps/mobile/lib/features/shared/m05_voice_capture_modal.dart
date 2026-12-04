@@ -23,6 +23,7 @@ class M05VoiceCaptureModal extends StatelessWidget {
     required this.onTypeInsteadPressed,
     this.onStartPressed,
     this.errorText,
+    this.showOfflineVoiceChip = false,
     super.key,
   });
 
@@ -38,6 +39,7 @@ class M05VoiceCaptureModal extends StatelessWidget {
   final VoidCallback onTypeInsteadPressed;
   final VoidCallback? onStartPressed;
   final String? errorText;
+  final bool showOfflineVoiceChip;
 
   @override
   Widget build(BuildContext context) {
@@ -58,13 +60,27 @@ class M05VoiceCaptureModal extends StatelessWidget {
           padding: const EdgeInsets.all(KuralviSpacing.s24),
           child: Column(
             children: [
-              Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'M05 · ${l10n.micListening}',
-                  style: KuralviTypography.caption.copyWith(
-                    color: KuralviColors.surface,
-                  ),
+              SizedBox(
+                width: double.infinity,
+                child: Wrap(
+                  spacing: KuralviSpacing.s8,
+                  runSpacing: KuralviSpacing.s4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  alignment: WrapAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'M05 · ${l10n.micListening}',
+                      style: KuralviTypography.caption.copyWith(
+                        color: KuralviColors.surface,
+                      ),
+                    ),
+                    if (showOfflineVoiceChip)
+                      Chip(
+                        key: const Key('offline_voice_still_works_chip'),
+                        avatar: const Icon(Icons.wifi_off_rounded, size: 16),
+                        label: Text(l10n.offlineVoiceChip),
+                      ),
+                  ],
                 ),
               ),
               const Spacer(),
@@ -218,7 +234,7 @@ class _M05VoiceCaptureScreenState extends ConsumerState<M05VoiceCaptureScreen> {
   late final NluRouter _nlu = NluRouter(
     grammar: const RulesNluGrammar(),
     slmHook: widget.slmHook,
-    cloudHook: widget.cloudHook,
+    cloudHook: widget.cloudHook ?? ref.read(cloudNluHookProvider),
   );
   final TextEditingController _typeController = TextEditingController();
 
@@ -268,16 +284,30 @@ class _M05VoiceCaptureScreenState extends ConsumerState<M05VoiceCaptureScreen> {
       if (!mounted) return;
       setState(() => _isListening = false);
 
-      final router = widget.sttRouter;
+      final cloudStt = ref.read(cloudSttEngineProvider);
+      final router =
+          widget.sttRouter ??
+          (cloudStt != null
+              ? SttRouter(
+                  primaryLocal: PlatformSttEngine(),
+                  platformFallback: PlatformSttEngine(),
+                  cloudFallback: cloudStt,
+                )
+              : null);
       if (capture.pcm16Mono16k.isEmpty || router == null) {
         setState(() => _showKeypad = true);
         return;
       }
 
+      final budgetExhausted = ref.read(cloudAiBudgetExhaustedProvider);
+      final settingsConsented = ref.read(appSettingsProvider).cloudAiConsented;
+      final online = widget.isOnline && !budgetExhausted;
+      final consented = widget.cloudAiConsented || settingsConsented;
+
       final sttOutcome = await router.transcribeWithRetry(
         pcm16Mono16k: capture.pcm16Mono16k,
-        cloudAiConsented: widget.cloudAiConsented,
-        isOnline: widget.isOnline,
+        cloudAiConsented: consented,
+        isOnline: online,
       );
       if (!mounted) return;
       if (sttOutcome.shouldOpenKeypad || !sttOutcome.result.isValid) {
@@ -294,8 +324,8 @@ class _M05VoiceCaptureScreenState extends ConsumerState<M05VoiceCaptureScreen> {
         transcript: sttOutcome.result.transcript,
         sttConfidence: sttOutcome.result.confidence,
         sttEngine: sttOutcome.engineUsed,
-        cloudAiConsented: widget.cloudAiConsented,
-        isOnline: widget.isOnline,
+        cloudAiConsented: consented,
+        isOnline: online,
         elapsedMs: sw.elapsedMilliseconds,
         expectedIntentHint: widget.intentHint,
       );
@@ -433,6 +463,14 @@ class _M05VoiceCaptureScreenState extends ConsumerState<M05VoiceCaptureScreen> {
       );
     }
 
+    final budgetExhausted = ref.watch(cloudAiBudgetExhaustedProvider);
+    final online =
+        (widget.isOnline || ref.watch(onlineConnectivityProvider)) &&
+        !budgetExhausted;
+    final consented =
+        widget.cloudAiConsented ||
+        ref.watch(appSettingsProvider).cloudAiConsented;
+
     return Scaffold(
       body: M05VoiceCaptureModal(
         intentHint: widget.intentHint,
@@ -440,6 +478,7 @@ class _M05VoiceCaptureScreenState extends ConsumerState<M05VoiceCaptureScreen> {
         audioLevel: _level,
         partialTranscript: _transcript,
         errorText: _errorText,
+        showOfflineVoiceChip: !online || !consented || budgetExhausted,
         onStartPressed: _startCapture,
         onStopPressed: _stopCapture,
         onTypeInsteadPressed: () => setState(() => _showKeypad = true),

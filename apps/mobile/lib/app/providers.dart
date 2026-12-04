@@ -16,6 +16,9 @@ import 'package:kuralvi_mobile/core/notifications/notification_scheduler.dart';
 import 'package:kuralvi_mobile/core/oplog/op_writer.dart';
 import 'package:kuralvi_mobile/core/repositories/role_scoped_repository.dart';
 import 'package:kuralvi_mobile/core/sync/conflict_handler.dart';
+import 'package:kuralvi_mobile/core/voice/cloud_ai_adapters.dart';
+import 'package:kuralvi_mobile/core/voice/nlu/nlu_router.dart';
+import 'package:kuralvi_mobile/core/voice/stt/stt_engine.dart';
 import 'package:kuralvi_mobile/core/voice/tts/tts_engine.dart';
 import 'package:kuralvi_ui/kuralvi_ui.dart';
 
@@ -168,6 +171,34 @@ final draftIntakeProvider = StateProvider<OrderIntakeDraft>(
 );
 
 final cloudAiAvailableProvider = StateProvider<bool>((ref) => false);
+
+final cloudAiBudgetExhaustedProvider = StateProvider<bool>((ref) => false);
+
+final aiGatewayProvider = Provider<AiGateway?>((ref) => null);
+
+final cloudNluHookProvider = Provider<CloudNluHook?>((ref) {
+  final gateway = ref.watch(aiGatewayProvider);
+  if (gateway == null) return null;
+  final lang = ref.watch(localeProvider).languageCode == 'ta' ? 'ta' : 'en';
+  return AiGatewayNluHook(
+    gateway: gateway,
+    langHint: lang,
+    onBudgetOrCloudUnavailable: () {
+      ref.read(cloudAiBudgetExhaustedProvider.notifier).state = true;
+    },
+  );
+});
+
+final cloudSttEngineProvider = Provider<CloudSttEngine?>((ref) {
+  final gateway = ref.watch(aiGatewayProvider);
+  if (gateway == null) return null;
+  return buildCloudSttEngine(
+    gateway: gateway,
+    onBudgetOrCloudUnavailable: () {
+      ref.read(cloudAiBudgetExhaustedProvider.notifier).state = true;
+    },
+  );
+});
 
 final demoTimeOffsetDaysProvider = StateProvider<int>((ref) => 0);
 

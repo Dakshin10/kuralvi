@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:kuralvi_api/kuralvi_api.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart' as dom;
 import 'package:kuralvi_l10n/kuralvi_l10n.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
@@ -12,15 +13,25 @@ import 'package:kuralvi_mobile/core/repositories/role_scoped_repository.dart';
 import 'package:kuralvi_ui/kuralvi_ui.dart';
 
 /// M07 — Why This Amount? (`docs/12` M07, `FR-08`).
-class M07WhyAmountScreen extends ConsumerWidget {
+class M07WhyAmountScreen extends ConsumerStatefulWidget {
   const M07WhyAmountScreen({required this.lineId, super.key});
 
   final String? lineId;
 
-  Future<List<LedgerLineData>> _load(WidgetRef ref) async {
-    if (lineId == null) return const <LedgerLineData>[];
+  @override
+  ConsumerState<M07WhyAmountScreen> createState() => _M07WhyAmountScreenState();
+}
+
+class _M07WhyAmountScreenState extends ConsumerState<M07WhyAmountScreen> {
+  String? _simpleText;
+  bool _isAiExplanation = false;
+  bool _usedOfflineFallback = false;
+  bool _loadingExplain = false;
+
+  Future<List<LedgerLineData>> _load() async {
+    if (widget.lineId == null) return const <LedgerLineData>[];
     final db = ref.read(appDbProvider);
-    final line = await db.getLedgerLineById(lineId!);
+    final line = await db.getLedgerLineById(widget.lineId!);
     if (line == null) return const <LedgerLineData>[];
 
     final profile = ref.read(activeProfileProvider);
@@ -40,13 +51,71 @@ class M07WhyAmountScreen extends ConsumerWidget {
     };
   }
 
+  Future<void> _explainInSimpleWords(
+    LedgerLineData? mainLine, {
+    required bool isTa,
+  }) async {
+    if (mainLine == null || _loadingExplain) return;
+    final raw = isTa ? mainLine.explanationTa : mainLine.explanationEn;
+    final gateway = ref.read(aiGatewayProvider);
+    final isOnline = ref.read(onlineConnectivityProvider);
+    final consented = ref.read(appSettingsProvider).cloudAiConsented;
+    final budgetExhausted = ref.read(cloudAiBudgetExhaustedProvider);
+
+    if (gateway == null || !isOnline || !consented || budgetExhausted) {
+      setState(() {
+        _simpleText = raw;
+        _isAiExplanation = false;
+        _usedOfflineFallback = true;
+      });
+      unawaited(speakUiSummary(ref, raw));
+      return;
+    }
+
+    setState(() => _loadingExplain = true);
+    try {
+      final res = await gateway.explain(
+        text: raw,
+        language: isTa ? 'ta' : 'en',
+      );
+      if (!mounted) return;
+      setState(() {
+        _simpleText = res.text;
+        _isAiExplanation = res.aiExplanation && !res.fallback;
+        _usedOfflineFallback = res.fallback;
+      });
+      unawaited(speakUiSummary(ref, res.text));
+    } on ApiError catch (err) {
+      if (err.statusCode == 429 || err.statusCode == 503) {
+        ref.read(cloudAiBudgetExhaustedProvider.notifier).state = true;
+      }
+      if (!mounted) return;
+      setState(() {
+        _simpleText = raw;
+        _isAiExplanation = false;
+        _usedOfflineFallback = true;
+      });
+      unawaited(speakUiSummary(ref, raw));
+    } on Object {
+      if (!mounted) return;
+      setState(() {
+        _simpleText = raw;
+        _isAiExplanation = false;
+        _usedOfflineFallback = true;
+      });
+      unawaited(speakUiSummary(ref, raw));
+    } finally {
+      if (mounted) setState(() => _loadingExplain = false);
+    }
+  }
+
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final l10n = KuralviLocalizations.of(context);
     final isTa = ref.watch(localeProvider).languageCode == 'ta';
 
     return FutureBuilder<List<LedgerLineData>>(
-      future: _load(ref),
+      future: _load(),
       builder: (context, snapshot) {
         final lines = snapshot.data ?? const <LedgerLineData>[];
         final netPaise = lines.fold<int>(0, (s, l) => s + l.amountPaise);
@@ -107,25 +176,65 @@ class M07WhyAmountScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: KuralviSpacing.s12),
                   OutlinedButton.icon(
-                    onPressed: () => unawaited(
-                      speakUiSummary(
-                        ref,
-                        mainLine == null
-                            ? ''
-                            : (isTa
-                                  ? mainLine.explanationTa
-                                  : mainLine.explanationEn),
+                    key: const Key('m07_hear_simple_btn'),
+                    onPressed: _loadingExplain
+                        ? null
+                        : () => unawaited(
+                            _explainInSimpleWords(mainLine, isTa: isTa),
+                          ),
+                    icon: const Icon(Icons.record_voice_over_outlined),
+                    label: Text(
+                      _loadingExplain ? 'Loading...' : 'Hear in simple words',
+                    ),
+                  ),
+                  if (_simpleText case final text?) ...[
+                    const SizedBox(height: KuralviSpacing.s8),
+                    Card(
+                      key: const Key('m07_explanation_result_card'),
+                      child: Padding(
+                        padding: const EdgeInsets.all(KuralviSpacing.s12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Wrap(
+                              spacing: KuralviSpacing.s8,
+                              runSpacing: KuralviSpacing.s4,
+                              children: [
+                                if (_isAiExplanation)
+                                  const Chip(
+                                    key: Key('m07_ai_explanation_badge'),
+                                    avatar: Icon(
+                                      Icons.auto_awesome_rounded,
+                                      size: 16,
+                                    ),
+                                    label: Text('AI explanation'),
+                                  ),
+                                if (_usedOfflineFallback)
+                                  Chip(
+                                    key: const Key(
+                                      'offline_voice_still_works_chip',
+                                    ),
+                                    avatar: const Icon(
+                                      Icons.wifi_off_rounded,
+                                      size: 16,
+                                    ),
+                                    label: Text(l10n.offlineVoiceChip),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: KuralviSpacing.s8),
+                            Text(text, style: KuralviTypography.body),
+                          ],
+                        ),
                       ),
                     ),
-                    icon: const Icon(Icons.record_voice_over_outlined),
-                    label: const Text('Hear in simple words (AI in Phase 9)'),
-                  ),
+                  ],
                   const SizedBox(height: KuralviSpacing.s8),
-                  if (lineId != null)
+                  if (widget.lineId != null)
                     FilledButton.tonalIcon(
                       key: const Key('m07_wrong_btn'),
                       onPressed: () =>
-                          context.go('/m/earnings/$lineId/dispute'),
+                          context.go('/m/earnings/${widget.lineId}/dispute'),
                       icon: const Icon(Icons.report_problem_outlined),
                       label: const Text('This is wrong'),
                     ),

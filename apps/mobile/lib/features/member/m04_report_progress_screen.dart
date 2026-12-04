@@ -44,7 +44,6 @@ class M04ReportProgressScreen extends ConsumerStatefulWidget {
 
 class _M04ReportProgressScreenState
     extends ConsumerState<M04ReportProgressScreen> {
-  final NluRouter _nlu = NluRouter(grammar: const RulesNluGrammar());
   final _voiceInputController = TextEditingController();
 
   bool _voiceTab = true;
@@ -150,13 +149,21 @@ class _M04ReportProgressScreenState
   Future<void> _parseTranscript(String raw) async {
     final text = raw.trim().isEmpty ? 'இன்று 30 பைகள் முடித்தேன்' : raw.trim();
     _voiceInputController.text = text;
-    final routed = await _nlu.route(
+    final online =
+        ref.read(onlineConnectivityProvider) &&
+        !ref.read(cloudAiBudgetExhaustedProvider);
+    final nlu = NluRouter(
+      grammar: const RulesNluGrammar(),
+      cloudHook: ref.read(cloudNluHookProvider),
+    );
+    final routed = await nlu.route(
       transcript: text,
       sttConfidence: 0.94,
       sttEngine: 'rules',
       cloudAiConsented: ref.read(appSettingsProvider).cloudAiConsented,
-      isOnline: false,
+      isOnline: online,
       elapsedMs: 90,
+      expectedIntentHint: 'report_progress',
     );
     if (!mounted) return;
     final extractedUnits = (routed.result.slots['units'] as num?)?.toInt();
@@ -347,6 +354,19 @@ class _M04ReportProgressScreenState
                   ),
                 ),
                 const SizedBox(height: KuralviSpacing.s12),
+              ],
+              if (!ref.watch(onlineConnectivityProvider) ||
+                  ref.watch(cloudAiBudgetExhaustedProvider) ||
+                  !ref.watch(appSettingsProvider).cloudAiConsented) ...[
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Chip(
+                    key: const Key('offline_voice_still_works_chip'),
+                    avatar: const Icon(Icons.wifi_off_rounded, size: 16),
+                    label: Text(l10n.offlineVoiceChip),
+                  ),
+                ),
+                const SizedBox(height: KuralviSpacing.s8),
               ],
               if (_savedBannerText != null) ...[
                 Card(

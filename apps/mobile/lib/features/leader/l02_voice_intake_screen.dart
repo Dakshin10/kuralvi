@@ -65,17 +65,51 @@ class _L02VoiceIntakeScreenState extends ConsumerState<L02VoiceIntakeScreen> {
     super.dispose();
   }
 
-  void _parseTranscript({bool lowConfidence = false, bool fromCloud = false}) {
+  Future<void> _parseTranscript({
+    bool lowConfidence = false,
+    bool fromCloud = false,
+  }) async {
     final text = _transcriptCtrl.text.trim();
     if (text.isEmpty) {
       setState(() => _errorBanner = 'Speak or enter an order phrase first.');
       return;
     }
 
-    final res = _grammar.parse(text);
+    var res = _grammar.parse(text);
+    var usedCloud = fromCloud;
+    final cloudHook = ref.read(cloudNluHookProvider);
+    final online =
+        ref.read(onlineConnectivityProvider) &&
+        !ref.read(cloudAiBudgetExhaustedProvider);
+    final consented = ref.read(appSettingsProvider).cloudAiConsented;
+    if ((!res.isComplete || res.confidence < 0.8) &&
+        cloudHook != null &&
+        online &&
+        consented) {
+      final cloudRes = await cloudHook.extract(
+        transcript: text,
+        expectedIntentHint: 'create_order',
+      );
+      if (cloudRes != null && cloudRes.slots.isNotEmpty) {
+        res = NluResult(
+          intent: cloudRes.intent == VoiceIntent.unknown
+              ? res.intent
+              : cloudRes.intent,
+          confidence: cloudRes.confidence,
+          slots: <String, Object?>{...res.slots, ...cloudRes.slots},
+          missingSlots: cloudRes.missingSlots,
+          hasAmbiguity: res.hasAmbiguity,
+          clarificationSlot: res.clarificationSlot,
+          clarificationQuestionTa: res.clarificationQuestionTa,
+          clarificationQuestionEn: res.clarificationQuestionEn,
+        );
+        usedCloud = true;
+      }
+    }
+    if (!mounted) return;
     final slots = res.slots;
     final parsed = parseCodeMixedSlots(text);
-    final source = fromCloud ? 'cloud' : 'voice';
+    final source = usedCloud ? 'cloud' : 'voice';
 
     var draft = ref.read(draftIntakeProvider);
     final sources = Map<String, String>.from(draft.fieldSources);
@@ -390,7 +424,12 @@ class _L02VoiceIntakeScreenState extends ConsumerState<L02VoiceIntakeScreen> {
   Widget build(BuildContext context) {
     final l10n = KuralviLocalizations.of(context);
     final draft = ref.watch(draftIntakeProvider);
-    final cloudOnline = ref.watch(cloudAiAvailableProvider);
+    final cloudOnline =
+        (ref.watch(cloudAiAvailableProvider) ||
+            ref.watch(aiGatewayProvider) != null) &&
+        ref.watch(onlineConnectivityProvider) &&
+        !ref.watch(cloudAiBudgetExhaustedProvider) &&
+        ref.watch(appSettingsProvider).cloudAiConsented;
 
     return KuralviPageScaffold(
       title: 'L02 · ${l10n.l02Title}',
@@ -420,7 +459,7 @@ class _L02VoiceIntakeScreenState extends ConsumerState<L02VoiceIntakeScreen> {
                         : MicButtonState.listening;
                   });
                   if (_micState == MicButtonState.idle) {
-                    _parseTranscript();
+                    unawaited(_parseTranscript());
                   } else if (_transcriptCtrl.text.trim().isEmpty) {
                     _transcriptCtrl.text =
                         '500 பை ஆர்டர், 20 நாள், பைக்கு 100 ரூபாய்';
@@ -454,13 +493,14 @@ class _L02VoiceIntakeScreenState extends ConsumerState<L02VoiceIntakeScreen> {
               children: [
                 FilledButton.icon(
                   key: const Key('l02_parse_btn'),
-                  onPressed: _parseTranscript,
+                  onPressed: () => unawaited(_parseTranscript()),
                   icon: const Icon(Icons.auto_fix_high_rounded),
                   label: const Text('Extract Fields'),
                 ),
                 OutlinedButton(
                   key: const Key('l02_simulate_low_conf_btn'),
-                  onPressed: () => _parseTranscript(lowConfidence: true),
+                  onPressed: () =>
+                      unawaited(_parseTranscript(lowConfidence: true)),
                   child: const Text('Simulate Low Confidence'),
                 ),
               ],

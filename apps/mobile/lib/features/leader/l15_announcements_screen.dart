@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:kuralvi_api/kuralvi_api.dart';
 import 'package:kuralvi_l10n/kuralvi_l10n.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/shells.dart';
@@ -23,6 +24,7 @@ class _L15AnnouncementsScreenState
     extends ConsumerState<L15AnnouncementsScreen> {
   final _textCtrl = TextEditingController();
   bool _sending = false;
+  bool _drafting = false;
   String? _statusMsg;
 
   @override
@@ -49,6 +51,46 @@ class _L15AnnouncementsScreenState
       receipts: receipts,
       memberNames: {for (final m in members) m.id: m.displayName},
     );
+  }
+
+  Future<void> _draftWithAi() async {
+    final gateway = ref.read(aiGatewayProvider);
+    final isOnline = ref.read(onlineConnectivityProvider);
+    final consented = ref.read(appSettingsProvider).cloudAiConsented;
+    final budgetExhausted = ref.read(cloudAiBudgetExhaustedProvider);
+    if (gateway == null || !isOnline || !consented || budgetExhausted) {
+      setState(
+        () => _statusMsg = KuralviLocalizations.of(context).offlineVoiceChip,
+      );
+      return;
+    }
+
+    final topic = _textCtrl.text.trim().isEmpty
+        ? 'Monthly SHG bag inspection meeting'
+        : _textCtrl.text.trim();
+    setState(() => _drafting = true);
+    try {
+      final res = await gateway.draftAnnouncement(topic: topic);
+      if (!mounted) return;
+      final isTa = ref.read(localeProvider).languageCode == 'ta';
+      _textCtrl.text = isTa ? res.textTa : res.textEn;
+      setState(
+        () => _statusMsg = 'AI draft ready — review and edit before sending.',
+      );
+    } on ApiError catch (err) {
+      if (err.statusCode == 429 || err.statusCode == 503) {
+        ref.read(cloudAiBudgetExhaustedProvider.notifier).state = true;
+      }
+      if (!mounted) return;
+      setState(() => _statusMsg = err.message);
+    } on Object {
+      if (!mounted) return;
+      setState(
+        () => _statusMsg = KuralviLocalizations.of(context).offlineVoiceChip,
+      );
+    } finally {
+      if (mounted) setState(() => _drafting = false);
+    }
   }
 
   Future<void> _sendAnnouncement() async {
@@ -112,6 +154,17 @@ class _L15AnnouncementsScreenState
                                   'நாளை காலை 9 மணிக்கு பை தணிக்கை கூட்டம்.';
                               setState(() {});
                             },
+                          ),
+                          ActionChip(
+                            key: const Key('l15_ai_draft_btn'),
+                            avatar: const Icon(
+                              Icons.auto_awesome_rounded,
+                              size: 18,
+                            ),
+                            label: Text(_drafting ? 'Drafting...' : 'AI Draft'),
+                            onPressed: _drafting
+                                ? null
+                                : () => unawaited(_draftWithAi()),
                           ),
                         ],
                       ),
