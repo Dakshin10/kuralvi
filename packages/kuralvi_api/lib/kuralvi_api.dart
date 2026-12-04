@@ -10,7 +10,11 @@ export 'package:dio/dio.dart'
         RequestOptions,
         ResponseBody;
 
+export 'src/ai_api_client.dart';
+export 'src/ai_dto.dart';
 export 'src/api_error.dart';
+export 'src/dashboard_api_client.dart';
+export 'src/dashboard_dto.dart';
 export 'src/interceptors.dart';
 export 'src/ledger_api_client.dart';
 export 'src/ledger_dto.dart';

@@ -7,8 +7,10 @@ from fastapi import FastAPI, Request, Response, status
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.ai.router import router as ai_router
 from app.auth.router import router as auth_router
 from app.config import get_settings
+from app.dashboard.router import router as dashboard_router
 from app.db import check_db_ready, engine
 from app.errors import register_exception_handlers
 from app.groups.router import router as groups_router
@@ -84,7 +86,9 @@ def create_app() -> FastAPI:
                 status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
 
+    app.include_router(ai_router)
     app.include_router(auth_router)
+    app.include_router(dashboard_router)
     app.include_router(groups_router)
     app.include_router(ledger_router)
     app.include_router(sync_router)

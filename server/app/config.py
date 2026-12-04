@@ -24,6 +24,7 @@ class Settings(BaseSettings):
     groq_stt_model: str = "whisper-large-v3-turbo"
     ai_daily_request_budget_per_group: int = 200
     ai_daily_budget_paise: int = 500
+    global_daily_model_limit: int = 1000
 
     # Lyzr (optional web coordinator, off by default)
     lyzr_enabled: bool = False

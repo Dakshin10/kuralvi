@@ -4,7 +4,7 @@ from typing import Any
 
 import structlog
 from fastapi import FastAPI
-from prometheus_client import Counter, Histogram
+from prometheus_client import Counter, Gauge, Histogram
 from prometheus_fastapi_instrumentator import Instrumentator
 
 _PII_KEYS = frozenset(
@@ -93,6 +93,33 @@ PAYOUT_RELEASE_TOTAL = Counter(
 PAYOUT_TXN_FAIL_TOTAL = Counter(
     "payout_txn_fail_total",
     "Total failed simulated payout transactions",
+)
+
+AI_CALLS_TOTAL = Counter(
+    "ai_calls_total",
+    "Total cloud AI calls by provider, kind, and result",
+    ["provider", "kind", "result"],
+)
+
+AI_LATENCY_MS = Histogram(
+    "ai_latency_ms",
+    "Cloud AI call latency in milliseconds",
+)
+
+AI_COST_PAISE_TOTAL = Counter(
+    "ai_cost_paise_total",
+    "Estimated cloud AI cost in integer paise",
+)
+
+AI_FALLBACK_TOTAL = Counter(
+    "ai_fallback_total",
+    "Total cloud AI fallback events",
+)
+
+AI_BREAKER_OPEN = Gauge(
+    "ai_breaker_open",
+    "Whether a cloud AI circuit breaker target is currently open (1=open, 0=closed)",
+    ["target"],
 )
 
 
