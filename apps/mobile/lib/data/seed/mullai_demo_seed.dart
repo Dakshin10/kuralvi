@@ -84,7 +84,7 @@ abstract final class MullaiDemoSeed {
         role: MemberRole.leader,
         skills: ['stitching'],
         phone: '+91 98422 10001',
-        upiId: 'kavitha.r@mockupi',
+        upiId: 'kavitha.r@okaxis',
         avatarColorIndex: 0,
       ),
       Member(
@@ -94,7 +94,7 @@ abstract final class MullaiDemoSeed {
         role: MemberRole.member,
         skills: ['stitching'],
         phone: '+91 98422 10002',
-        upiId: 'meena.k@mockupi',
+        upiId: 'meena.k@okaxis',
         avatarColorIndex: 1,
       ),
       Member(
@@ -104,7 +104,7 @@ abstract final class MullaiDemoSeed {
         role: MemberRole.member,
         skills: ['stitching'],
         phone: '+91 98422 10003',
-        upiId: 'lakshmi.s@mockupi',
+        upiId: 'lakshmi.s@okaxis',
         avatarColorIndex: 2,
       ),
       Member(
@@ -114,7 +114,7 @@ abstract final class MullaiDemoSeed {
         role: MemberRole.member,
         skills: ['cutting'],
         phone: '+91 98422 10004',
-        upiId: 'revathi.v@mockupi',
+        upiId: 'revathi.v@okaxis',
         avatarColorIndex: 3,
       ),
       Member(
@@ -124,7 +124,7 @@ abstract final class MullaiDemoSeed {
         role: MemberRole.member,
         skills: ['stitching'],
         phone: '+91 98422 10005',
-        upiId: 'kalyani.a@mockupi',
+        upiId: 'kalyani.a@okaxis',
         avatarColorIndex: 4,
       ),
       Member(
@@ -134,7 +134,7 @@ abstract final class MullaiDemoSeed {
         role: MemberRole.member,
         skills: ['packing'],
         phone: '+91 98422 10006',
-        upiId: 'selvi.p@mockupi',
+        upiId: 'selvi.p@okaxis',
         avatarColorIndex: 5,
       ),
       Member(
@@ -144,7 +144,7 @@ abstract final class MullaiDemoSeed {
         role: MemberRole.member,
         skills: ['weaving'],
         phone: '+91 98422 10007',
-        upiId: 'jaya.m@mockupi',
+        upiId: 'jaya.m@okaxis',
         avatarColorIndex: 6,
       ),
       Member(
@@ -154,7 +154,7 @@ abstract final class MullaiDemoSeed {
         role: MemberRole.member,
         skills: ['weaving'],
         phone: '+91 98422 10008',
-        upiId: 'priya.d@mockupi',
+        upiId: 'priya.d@okaxis',
         avatarColorIndex: 7,
       ),
       Member(
@@ -164,7 +164,7 @@ abstract final class MullaiDemoSeed {
         role: MemberRole.member,
         skills: ['weaving'],
         phone: '+91 98422 10009',
-        upiId: 'anitha.k@mockupi',
+        upiId: 'anitha.k@okaxis',
         avatarColorIndex: 0,
       ),
       Member(
@@ -174,7 +174,7 @@ abstract final class MullaiDemoSeed {
         role: MemberRole.member,
         skills: ['cutting'],
         phone: '+91 98422 10010',
-        upiId: 'malar.s@mockupi',
+        upiId: 'malar.s@okaxis',
         avatarColorIndex: 1,
       ),
       Member(
@@ -184,7 +184,7 @@ abstract final class MullaiDemoSeed {
         role: MemberRole.member,
         skills: ['packing'],
         phone: '+91 98422 10011',
-        upiId: 'sumathi.p@mockupi',
+        upiId: 'sumathi.p@okaxis',
         avatarColorIndex: 2,
       ),
       Member(
@@ -194,7 +194,7 @@ abstract final class MullaiDemoSeed {
         role: MemberRole.member,
         skills: ['stitching'],
         phone: '+91 98422 10012',
-        upiId: 'vasanthi.r@mockupi',
+        upiId: 'vasanthi.r@okaxis',
         avatarColorIndex: 3,
       ),
       Member(
@@ -204,7 +204,7 @@ abstract final class MullaiDemoSeed {
         role: MemberRole.member,
         skills: ['weaving'],
         phone: '+91 98422 10013',
-        upiId: 'devi.n@mockupi',
+        upiId: 'devi.n@okaxis',
         avatarColorIndex: 4,
       ),
       Member(
@@ -214,7 +214,7 @@ abstract final class MullaiDemoSeed {
         role: MemberRole.member,
         skills: ['packing'],
         phone: '+91 98422 10014',
-        upiId: 'pushpa.g@mockupi',
+        upiId: 'pushpa.g@okaxis',
         avatarColorIndex: 5,
       ),
       Member(
@@ -224,7 +224,7 @@ abstract final class MullaiDemoSeed {
         role: MemberRole.member,
         skills: ['cutting'],
         phone: '+91 98422 10015',
-        upiId: 'chitra.l@mockupi',
+        upiId: 'chitra.l@okaxis',
         avatarColorIndex: 6,
       ),
     ];
@@ -462,7 +462,7 @@ abstract final class MullaiDemoSeed {
       ActivityItem(
         id: 'act_pay_meena',
         title: 'Payment ₹4,200 to Meena',
-        subtitle: 'ORD-0108 · UPI (mock)',
+        subtitle: 'ORD-0108 · UPI',
         occurredAt: now.subtract(const Duration(days: 2)),
         kind: ActivityKind.payment,
         orderId: 'ORD-0108',

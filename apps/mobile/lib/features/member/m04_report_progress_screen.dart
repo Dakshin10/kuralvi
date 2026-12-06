@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_l10n/kuralvi_l10n.dart';
-import 'package:kuralvi_mobile/app/demo_config.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/shells.dart';
 import 'package:kuralvi_mobile/core/db/kuralvi_database.dart';
@@ -245,9 +244,7 @@ class _M04ReportProgressScreenState
             units: r.units,
             transcript: r.transcript,
             reportedAt: r.reportedAt,
-            syncState: online
-                ? SyncVisualState.synced
-                : SyncVisualState.queued,
+            syncState: online ? SyncVisualState.synced : SyncVisualState.queued,
           ),
         );
       }
@@ -300,12 +297,14 @@ class _M04ReportProgressScreenState
       await levelSub.cancel();
       await recorder.dispose();
       if (!mounted) return;
-      final outcome = await ref.read(sttRouterProvider).transcribeWithRetry(
-        pcm16Mono16k: capture.pcm16Mono16k,
-        cloudAiConsented: ref.read(appSettingsProvider).cloudAiConsented,
-        isOnline: online,
-        locale: isTa ? 'ta-IN' : 'en-IN',
-      );
+      final outcome = await ref
+          .read(sttRouterProvider)
+          .transcribeWithRetry(
+            pcm16Mono16k: capture.pcm16Mono16k,
+            cloudAiConsented: ref.read(appSettingsProvider).cloudAiConsented,
+            isOnline: online,
+            locale: isTa ? 'ta-IN' : 'en-IN',
+          );
       if (!mounted) return;
       final transcript = outcome.result.transcript.trim().isNotEmpty
           ? outcome.result.transcript.trim()
@@ -319,10 +318,7 @@ class _M04ReportProgressScreenState
     }
   }
 
-  Future<void> _parseTranscript(
-    String raw,
-    _AssignmentOption selected,
-  ) async {
+  Future<void> _parseTranscript(String raw, _AssignmentOption selected) async {
     final text = raw.trim().isEmpty ? 'இன்னைக்கு 20 பை முடிச்சேன்' : raw.trim();
     final isTa = ref.read(localeProvider).languageCode == 'ta';
 
@@ -381,7 +377,7 @@ class _M04ReportProgressScreenState
       final newTotal = selected.completed + extractedUnits;
       final readBack = isTa
           ? '${verbaliseTamilNumber(extractedUnits)} ${selected.unit}. '
-              'மொத்தம் ${verbaliseTamilNumber(newTotal)}. சேமிக்கலாமா?'
+                'மொத்தம் ${verbaliseTamilNumber(newTotal)}. சேமிக்கலாமா?'
           : '$extractedUnits ${selected.unit}. Total $newTotal. Shall I save?';
       unawaited(speakUiSummary(ref, readBack));
     }
@@ -400,9 +396,9 @@ class _M04ReportProgressScreenState
     if (units > selected.remaining) {
       return isTa
           ? 'மீதம் ${selected.remaining} மட்டுமே உள்ளது. '
-              '${selected.remaining} அல்லது அதற்குள் உள்ளிடவும்.'
+                '${selected.remaining} அல்லது அதற்குள் உள்ளிடவும்.'
           : 'You only have ${selected.remaining} ${selected.unit} left. '
-              'Please enter ${selected.remaining} or less.';
+                'Please enter ${selected.remaining} or less.';
     }
     return null;
   }
@@ -575,7 +571,6 @@ class _M04ReportProgressScreenState
   @override
   Widget build(BuildContext context) {
     final isTa = ref.watch(localeProvider).languageCode == 'ta';
-    final isDemo = ref.watch(demoModeProvider);
     final now = ref.watch(nowProvider)();
     ref.watch(dataRevisionProvider);
 
@@ -708,22 +703,6 @@ class _M04ReportProgressScreenState
                             ),
                           ],
                         ),
-                        if (isDemo) ...[
-                          const SizedBox(height: KuralviSpacing.s8),
-                          TextField(
-                            key: const Key('m04_voice_transcript_field'),
-                            controller: _voiceInputController,
-                            decoration: InputDecoration(
-                              hintText: isTa
-                                  ? 'குரல் வாக்கியம் உள்ளிடவும்'
-                                  : 'Enter sample Tamil/English speech',
-                              isDense: true,
-                              border: const OutlineInputBorder(),
-                            ),
-                            onSubmitted: (val) =>
-                                _parseTranscript(val, selected),
-                          ),
-                        ],
                       ],
                     ),
                   ),

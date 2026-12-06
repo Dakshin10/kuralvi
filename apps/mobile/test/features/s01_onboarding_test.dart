@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_mobile/app/bootstrap.dart';
-import 'package:kuralvi_mobile/app/demo_config.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/core/db/kuralvi_database.dart';
 import 'package:kuralvi_mobile/core/voice/tts/tts_engine.dart';
@@ -80,10 +79,6 @@ void main() {
         );
         expect(find.text('தமிழ்'), findsOneWidget);
         expect(find.text('English'), findsOneWidget);
-        expect(
-          find.text('More languages coming soon (Hindi, Telugu)'),
-          findsOneWidget,
-        );
         expect(find.text('Demo Sim'), findsNothing);
         expect(find.text('Component Gallery (Debug)'), findsNothing);
 
@@ -113,19 +108,11 @@ void main() {
         // Selecting Tamil updates caption & Continue button live to Tamil
         await tester.tap(find.byKey(const Key('s01_lang_ta')));
         await tester.pumpAndSettle();
-        expect(
-          find.text('மேலும் மொழிகள் விரைவில் (இந்தி, தெலுங்கு)'),
-          findsOneWidget,
-        );
         expect(find.text('தொடர்க'), findsOneWidget);
 
         // Switching to English updates back to English live
         await tester.tap(find.byKey(const Key('s01_lang_en')));
         await tester.pumpAndSettle();
-        expect(
-          find.text('More languages coming soon (Hindi, Telugu)'),
-          findsOneWidget,
-        );
         expect(find.text('Continue'), findsOneWidget);
 
         // Continue advances to Step 2
@@ -243,7 +230,6 @@ void main() {
             key: const ValueKey('s01_member_scope'),
             overrides: [
               appDbProvider.overrideWithValue(db),
-              demoModeProvider.overrideWith((ref) => false),
               ttsEngineProvider.overrideWithValue(
                 DeviceTtsEngine(driver: ttsDriver),
               ),
@@ -260,10 +246,12 @@ void main() {
         await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
 
-        final step1Scroll = find.descendant(
-          of: find.byType(ListView),
-          matching: find.byType(Scrollable),
-        ).first;
+        final step1Scroll = find
+            .descendant(
+              of: find.byType(ListView),
+              matching: find.byType(Scrollable),
+            )
+            .first;
         await tester.scrollUntilVisible(
           find.byKey(const Key('s01_lang_ta')),
           150,

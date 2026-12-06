@@ -101,7 +101,7 @@ String _formatRupeesIndian(int amount) {
 
 String _maskUpiId(String upiId) {
   final trimmed = upiId.trim();
-  if (trimmed.isEmpty) return 'shg••@mockupi';
+  if (trimmed.isEmpty) return 'shg••@okaxis';
   final atIdx = trimmed.indexOf('@');
   if (atIdx < 0) return '$trimmed••';
   final local = trimmed.substring(0, atIdx);
@@ -282,7 +282,7 @@ class _L19PaymentsScreenState extends ConsumerState<L19PaymentsScreen> {
                     entity: 'payment',
                     entityId: p.id,
                     baseVersion: 1,
-                    opType: 'upi_payout_demo',
+                    opType: 'upi_payout',
                     payloadJson: jsonEncode(<String, Object?>{
                       'orderId': p.orderId,
                       'memberId': p.memberId,
@@ -366,7 +366,7 @@ class _L19PaymentsScreenState extends ConsumerState<L19PaymentsScreen> {
                     ),
                   ),
                   child: Text(
-                    'UPI (demo)',
+                    'UPI',
                     style: KuralviTypography.caption.copyWith(
                       color: KuralviColors.onPrimary,
                       fontWeight: FontWeight.w600,
@@ -609,10 +609,7 @@ class _L19PaymentsScreenState extends ConsumerState<L19PaymentsScreen> {
               ),
               const SizedBox(height: KuralviSpacing.s16),
 
-              const Text(
-                'Member payments',
-                style: KuralviTypography.subtitle,
-              ),
+              const Text('Member payments', style: KuralviTypography.subtitle),
               const SizedBox(height: KuralviSpacing.s8),
               for (final row in rows)
                 _buildMemberPaymentCard(
@@ -635,8 +632,7 @@ class _L19PaymentsScreenState extends ConsumerState<L19PaymentsScreen> {
           child: PrimaryButton(
             key: const Key('l19_pay_all_due_btn'),
             icon: Icons.account_balance_wallet_outlined,
-            label:
-                'Pay all due (${_formatRupeesIndian(dueButtonAmount)})',
+            label: 'Pay all due (${_formatRupeesIndian(dueButtonAmount)})',
             onPressed: duePayments.isEmpty
                 ? null
                 : () => unawaited(
@@ -645,7 +641,7 @@ class _L19PaymentsScreenState extends ConsumerState<L19PaymentsScreen> {
                       paymentsToPay: duePayments,
                       recipientLabel:
                           '${duePayments.length} members · ${selectedOrder.id}',
-                      maskedUpi: 'batch••@mockupi',
+                      maskedUpi: 'batch••@okaxis',
                       note: '${selectedOrder.product} – all due',
                       firstName: '${duePayments.length} members',
                       payAll: true,
@@ -759,23 +755,24 @@ class _L19PaymentsScreenState extends ConsumerState<L19PaymentsScreen> {
     required Set<String> queuedIds,
   }) {
     final orderById = {for (final o in data.orders) o.id: o};
-    final filtered = data.allPayments
-        .where((p) {
-          return switch (_allFilter) {
-            _AllPaymentsFilter.all => true,
-            _AllPaymentsFilter.due => p.status == PaymentStatus.due,
-            _AllPaymentsFilter.paid => p.status == PaymentStatus.paid,
-          };
-        })
-        .toList(growable: false)
-      ..sort((a, b) {
-        if (a.status != b.status) {
-          return a.status == PaymentStatus.due ? -1 : 1;
-        }
-        final ad = a.paidAt ?? DateTime(2000);
-        final bd = b.paidAt ?? DateTime(2000);
-        return bd.compareTo(ad);
-      });
+    final filtered =
+        data.allPayments
+            .where((p) {
+              return switch (_allFilter) {
+                _AllPaymentsFilter.all => true,
+                _AllPaymentsFilter.due => p.status == PaymentStatus.due,
+                _AllPaymentsFilter.paid => p.status == PaymentStatus.paid,
+              };
+            })
+            .toList(growable: false)
+          ..sort((a, b) {
+            if (a.status != b.status) {
+              return a.status == PaymentStatus.due ? -1 : 1;
+            }
+            final ad = a.paidAt ?? DateTime(2000);
+            final bd = b.paidAt ?? DateTime(2000);
+            return bd.compareTo(ad);
+          });
 
     return ListView(
       padding: kuralviScreenPadding(context),
@@ -1169,7 +1166,7 @@ class _UpiPaySheetState extends State<_UpiPaySheet> {
                   ),
                   const StatusPill(
                     variant: StatusPillVariant.pending,
-                    label: 'UPI (demo)',
+                    label: 'UPI',
                   ),
                 ],
               ),
@@ -1179,10 +1176,7 @@ class _UpiPaySheetState extends State<_UpiPaySheet> {
                 style: KuralviTypography.body,
               ),
               const SizedBox(height: KuralviSpacing.s4),
-              Text(
-                widget.note,
-                style: KuralviTypography.caption,
-              ),
+              Text(widget.note, style: KuralviTypography.caption),
               const SizedBox(height: KuralviSpacing.s16),
               Text(
                 _formatRupeesIndian(widget.amount),
@@ -1207,10 +1201,7 @@ class _UpiPaySheetState extends State<_UpiPaySheet> {
               children: [
                 CircularProgressIndicator(color: KuralviColors.primary),
                 SizedBox(height: KuralviSpacing.s16),
-                Text(
-                  'Processing UPI (demo)…',
-                  style: KuralviTypography.subtitle,
-                ),
+                Text('Processing UPI…', style: KuralviTypography.subtitle),
               ],
             ),
           ),
@@ -1233,7 +1224,7 @@ class _UpiPaySheetState extends State<_UpiPaySheet> {
                 ),
               ),
               const SizedBox(height: KuralviSpacing.s4),
-              Text('Ref $_utr · UPI (demo)', style: KuralviTypography.caption),
+              Text('Ref $_utr · UPI', style: KuralviTypography.caption),
               const SizedBox(height: KuralviSpacing.s8),
               Text(
                 'Message sent to ${widget.firstName}',

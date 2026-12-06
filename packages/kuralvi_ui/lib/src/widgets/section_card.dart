@@ -10,6 +10,7 @@ class SectionCard extends StatelessWidget {
     this.title,
     this.actionLabel,
     this.onActionTap,
+    this.onTap,
     this.padding = const EdgeInsets.all(KuralviSpacing.s16),
     super.key,
   });
@@ -18,6 +19,9 @@ class SectionCard extends StatelessWidget {
   final String? title;
   final String? actionLabel;
   final VoidCallback? onActionTap;
+
+  /// Makes the whole card tappable when set.
+  final VoidCallback? onTap;
   final EdgeInsetsGeometry padding;
 
   @override
@@ -35,44 +39,47 @@ class SectionCard extends StatelessWidget {
           side: const BorderSide(color: KuralviColors.border),
         ),
         clipBehavior: Clip.antiAlias,
-        child: Padding(
-          padding: padding,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-          if (title != null || actionLabel != null) ...[
-            SizedBox(
-              width: double.infinity,
-              child: Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                spacing: KuralviSpacing.s8,
-                runSpacing: KuralviSpacing.s4,
-                children: [
-                  if (title != null)
-                    Text(title!, style: KuralviTypography.subtitle),
-                  if (actionLabel != null && onActionTap != null)
-                    TextButton(
-                      onPressed: onActionTap,
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(
-                          KuralviSpacing.minTouchTarget,
-                          KuralviSpacing.minTouchTarget,
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: KuralviSpacing.s8,
-                        ),
-                      ),
-                      child: Text(actionLabel!),
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: padding,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (title != null || actionLabel != null) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: KuralviSpacing.s8,
+                      runSpacing: KuralviSpacing.s4,
+                      children: [
+                        if (title != null)
+                          Text(title!, style: KuralviTypography.subtitle),
+                        if (actionLabel != null && onActionTap != null)
+                          TextButton(
+                            onPressed: onActionTap,
+                            style: TextButton.styleFrom(
+                              minimumSize: const Size(
+                                KuralviSpacing.minTouchTarget,
+                                KuralviSpacing.minTouchTarget,
+                              ),
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: KuralviSpacing.s8,
+                              ),
+                            ),
+                            child: Text(actionLabel!),
+                          ),
+                      ],
                     ),
+                  ),
+                  const SizedBox(height: KuralviSpacing.s8),
                 ],
-              ),
+                child,
+              ],
             ),
-            const SizedBox(height: KuralviSpacing.s8),
-          ],
-          child,
-            ],
           ),
         ),
       ),

@@ -96,7 +96,7 @@ final class _EarningsViewData {
 }
 
 /// M06 — Member My Earnings screen showing current order breakdown,
-/// lifetime/30-day totals, calculation formula, and UPI (demo) payment history.
+/// lifetime/30-day totals, calculation formula, and UPI payment history.
 class M06MyEarningsScreen extends ConsumerStatefulWidget {
   const M06MyEarningsScreen({super.key});
 
@@ -214,7 +214,7 @@ class _M06MyEarningsScreenState extends ConsumerState<M06MyEarningsScreen> {
           isPaid: p.status == PaymentStatus.paid,
           date: p.paidAt ?? order?.deadline ?? now,
           method: p.method,
-          referenceNumber: 'UPI-DEMO-${p.id.toUpperCase()}',
+          referenceNumber: 'UPI-${p.id.toUpperCase()}',
         ),
       );
     }
@@ -256,8 +256,8 @@ class _M06MyEarningsScreenState extends ConsumerState<M06MyEarningsScreen> {
         earningLineId = earningLine?.id;
         units = earningLine?.units ?? 0;
         rateInr = (earningLine?.ratePaise ?? 7000) ~/ 100;
-        earnedInr = linesRes.value.fold<int>(0, (s, l) => s + l.amountPaise) ~/
-            100;
+        earnedInr =
+            linesRes.value.fold<int>(0, (s, l) => s + l.amountPaise) ~/ 100;
       }
     }
     final ord = dbOrders.firstOrNull;
@@ -285,8 +285,8 @@ class _M06MyEarningsScreenState extends ConsumerState<M06MyEarningsScreen> {
     };
     final firstTxnRef = txns.firstOrNull?.providerRef;
     final methodLabel = firstTxnRef != null && firstTxnRef.isNotEmpty
-        ? 'Simulated UPI ($firstTxnRef)'
-        : 'UPI (demo)';
+        ? 'UPI ($firstTxnRef)'
+        : 'UPI';
 
     return _EarningsViewData(
       currentOrder: current,
@@ -312,8 +312,8 @@ class _M06MyEarningsScreenState extends ConsumerState<M06MyEarningsScreen> {
             isPaid: ledger?.status == 'paid',
             date: now,
             method: methodLabel,
-            referenceNumber: firstTxnRef ??
-                'UPI-DEMO-${(ledger?.id ?? '001').toUpperCase()}',
+            referenceNumber:
+                firstTxnRef ?? 'UPI-${(ledger?.id ?? '001').toUpperCase()}',
           ),
       ],
       dbEarningLineId: earningLineId,
@@ -323,12 +323,12 @@ class _M06MyEarningsScreenState extends ConsumerState<M06MyEarningsScreen> {
   void _showReceiptSheet(_PaymentHistoryEntry entry, DateTime now, bool isTa) {
     final statusWord = entry.isPaid
         ? (isTa ? 'செலுத்தப்பட்டது' : 'Paid')
-        : (isTa ? 'வரவிருக்கிறது' : 'Coming');
+        : (isTa ? 'நிலுவை' : 'Pending');
     final speech = isTa
         ? '${entry.orderTitle}. ₹${_formatInr(entry.amount)} $statusWord. '
-            'எண் ${entry.referenceNumber}.'
+              'எண் ${entry.referenceNumber}.'
         : '${entry.orderTitle}. ₹${_formatInr(entry.amount)} $statusWord. '
-            'Reference ${entry.referenceNumber}.';
+              'Reference ${entry.referenceNumber}.';
 
     unawaited(
       showModalBottomSheet<void>(
@@ -438,9 +438,7 @@ class _M06MyEarningsScreenState extends ConsumerState<M06MyEarningsScreen> {
         }
 
         final isNewMemberEmpty =
-            data.totalEarnings == 0 &&
-            data.history.isEmpty &&
-            current == null;
+            data.totalEarnings == 0 && data.history.isEmpty && current == null;
 
         return KuralviPageScaffold(
           title: isTa ? 'என் வருமானம்' : 'My Earnings',
@@ -449,18 +447,14 @@ class _M06MyEarningsScreenState extends ConsumerState<M06MyEarningsScreen> {
           body: ListView(
             padding: kuralviScreenPadding(context),
             children: [
-              _CurrentOrderEarningsCard(
-                current: current,
-                isTa: isTa,
-              ),
+              _CurrentOrderEarningsCard(current: current, isTa: isTa),
               if (data.dbEarningLineId != null) ...[
                 const SizedBox(height: KuralviSpacing.s8),
                 SecondaryButton(
                   key: const Key('m06_why_btn'),
                   label: isTa ? 'விவரமாகப் பார்க்க' : 'Why this amount?',
-                  onPressed: () => context.push(
-                    '/m/earnings/${data.dbEarningLineId}',
-                  ),
+                  onPressed: () =>
+                      context.push('/m/earnings/${data.dbEarningLineId}'),
                 ),
               ],
               const SizedBox(height: KuralviSpacing.cardGap),
@@ -569,9 +563,9 @@ class _M06MyEarningsScreenState extends ConsumerState<M06MyEarningsScreen> {
                   title: isTa ? 'பணம் பெற்ற வரலாறு' : 'Payment history',
                   hint: isTa
                       ? 'இன்னும் வருமானம் இல்லை. '
-                          'வேலை முடித்ததும் இங்கே காட்டும்.'
+                            'வேலை முடித்ததும் இங்கே காட்டும்.'
                       : 'No earnings yet. When you finish work, '
-                          'your money shows here.',
+                            'your money shows here.',
                 )
               else
                 SectionCard(
@@ -580,10 +574,7 @@ class _M06MyEarningsScreenState extends ConsumerState<M06MyEarningsScreen> {
                     children: [
                       for (var i = 0; i < data.history.length; i++) ...[
                         if (i > 0)
-                          const Divider(
-                            height: 1,
-                            color: KuralviColors.border,
-                          ),
+                          const Divider(height: 1, color: KuralviColors.border),
                         _PaymentHistoryTile(
                           entry: data.history[i],
                           now: now,
@@ -609,9 +600,7 @@ class _M06MyEarningsScreenState extends ConsumerState<M06MyEarningsScreen> {
     final total = _formatInr(data.totalEarnings);
     final current = data.currentOrder;
     if (current == null || current.paid <= 0) {
-      return isTa
-          ? 'மொத்த வருமானம் ₹$total.'
-          : 'You earned ₹$total in total.';
+      return isTa ? 'மொத்த வருமானம் ₹$total.' : 'You earned ₹$total in total.';
     }
     final paid = _formatInr(current.paid);
     final productLower = current.shortProduct.toLowerCase();
@@ -620,17 +609,14 @@ class _M06MyEarningsScreenState extends ConsumerState<M06MyEarningsScreen> {
         : '';
     return isTa
         ? 'மொத்த வருமானம் ₹$total. '
-            '${current.shortProduct} ₹$paid செலுத்தப்பட்டது.$refSuffix'
+              '${current.shortProduct} ₹$paid செலுத்தப்பட்டது.$refSuffix'
         : 'You earned ₹$total in total. '
-            '₹$paid from $productLower is paid.$refSuffix';
+              '₹$paid from $productLower is paid.$refSuffix';
   }
 }
 
 class _CurrentOrderEarningsCard extends StatelessWidget {
-  const _CurrentOrderEarningsCard({
-    required this.current,
-    required this.isTa,
-  });
+  const _CurrentOrderEarningsCard({required this.current, required this.isTa});
 
   final _CurrentOrderEarnings? current;
   final bool isTa;
@@ -668,9 +654,7 @@ class _CurrentOrderEarningsCard extends StatelessWidget {
           ),
           _MoneyRow(
             label: isTa ? 'செலுத்தப்பட்டது' : 'Paid',
-            value: (c?.paid ?? 0) > 0
-                ? '₹${_formatInr(c!.paid)} ✓'
-                : '₹0',
+            value: (c?.paid ?? 0) > 0 ? '₹${_formatInr(c!.paid)} ✓' : '₹0',
             valueColor: (c?.paid ?? 0) > 0
                 ? KuralviColors.success
                 : KuralviColors.textPrimary,
@@ -882,7 +866,7 @@ class _PaymentHistoryTile extends StatelessWidget {
                 StatusPill(
                   label: entry.isPaid
                       ? (isTa ? 'செலுத்தப்பட்டது' : 'Paid')
-                      : (isTa ? 'வரவிருக்கிறது' : 'Coming'),
+                      : (isTa ? 'நிலுவை' : 'Pending'),
                   variant: entry.isPaid
                       ? StatusPillVariant.paid
                       : StatusPillVariant.pending,
@@ -913,9 +897,7 @@ class _ReceiptDetailRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
         children: [
-          Expanded(
-            child: Text(label, style: KuralviTypography.caption),
-          ),
+          Expanded(child: Text(label, style: KuralviTypography.caption)),
           Flexible(
             child: Text(
               value,

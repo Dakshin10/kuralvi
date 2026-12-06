@@ -520,4 +520,32 @@ void main() {
       expect(back.createdVia, OrderSource.voice);
     });
   });
+
+  group('Cross-screen consistency after a member report', () {
+    test(
+      'Meena reports 20 bags: order 225/500, Meena 80/120, due Rs 1400',
+      () async {
+        final repo = createMemoryRepo();
+        await repo.addProgress('ORD-0108', 'mem_meena', 20, '20 bags');
+
+        final order = (await repo.getOrder('ORD-0108'))!;
+        final done = order.allocations.fold<int>(0, (a, e) => a + e.completed);
+        expect(done, 225);
+        final meena = order.allocations.singleWhere(
+          (a) => a.memberId == 'mem_meena',
+        );
+        expect(meena.completed, 80);
+        expect(meena.assigned, 120);
+
+        final payments = await repo.getPayments(
+          orderId: 'ORD-0108',
+          memberId: 'mem_meena',
+        );
+        final due = payments
+            .where((p) => p.status == PaymentStatus.due)
+            .fold<int>(0, (a, p) => a + p.amount);
+        expect(due, 1400);
+      },
+    );
+  });
 }

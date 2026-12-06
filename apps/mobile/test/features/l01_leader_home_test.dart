@@ -47,7 +47,8 @@ ProviderContainer _leaderContainer({
   Locale locale = const Locale('en'),
   bool online = true,
 }) {
-  final mockRepo = repo ??
+  final mockRepo =
+      repo ??
       MockKuralviRepository(
         store: InMemorySnapshotStore(),
         nowProvider: () => now,
@@ -176,88 +177,85 @@ void main() {
       },
     );
 
-    testWidgets(
-      'navigates cleanly from tiles, alerts, voice hero, and shows '
-      'OfflineBanner only when offline',
-      (tester) async {
-        await tester.binding.setSurfaceSize(const Size(360, 800));
-        addTearDown(() => tester.binding.setSurfaceSize(null));
+    testWidgets('navigates cleanly from tiles, alerts, voice hero, and shows '
+        'OfflineBanner only when offline', (tester) async {
+      await tester.binding.setSurfaceSize(const Size(360, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-        final ttsDriver = _RecordingTtsDriver();
-        final container = _leaderContainer(
-          now: fixedNow,
-          ttsDriver: ttsDriver,
-          online: false,
-        );
-        addTearDown(container.dispose);
+      final ttsDriver = _RecordingTtsDriver();
+      final container = _leaderContainer(
+        now: fixedNow,
+        ttsDriver: ttsDriver,
+        online: false,
+      );
+      addTearDown(container.dispose);
 
-        await tester.pumpWidget(
-          UncontrolledProviderScope(
-            key: const ValueKey('l01_nav_scope'),
-            container: container,
-            child: const KuralviMobileApp(
-              key: ValueKey('l01_nav_app'),
-              initialLocation: '/l/home',
-            ),
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          key: const ValueKey('l01_nav_scope'),
+          container: container,
+          child: const KuralviMobileApp(
+            key: ValueKey('l01_nav_app'),
+            initialLocation: '/l/home',
           ),
-        );
-        await tester.pumpAndSettle();
+        ),
+      );
+      await tester.pumpAndSettle();
 
-        expect(find.byType(OfflineBanner), findsOneWidget);
+      expect(find.byType(OfflineBanner), findsOneWidget);
 
-        // Bell opens Announcements
-        await tester.tap(find.byIcon(Icons.notifications_none_rounded));
-        await tester.pumpAndSettle();
-        expect(find.byType(L15AnnouncementsScreen), findsOneWidget);
-        tester.state<NavigatorState>(find.byType(Navigator).last).pop();
-        await tester.pumpAndSettle();
+      // Bell opens Announcements
+      await tester.tap(find.byIcon(Icons.notifications_none_rounded));
+      await tester.pumpAndSettle();
+      expect(find.byType(L15AnnouncementsScreen), findsOneWidget);
+      tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+      await tester.pumpAndSettle();
 
-        // Pending payouts tile navigates to Payments tab
-        await tester.ensureVisible(
-          find.byKey(const Key('l01_stat_pending_payouts')),
-        );
-        await tester.tap(find.byKey(const Key('l01_stat_pending_payouts')));
-        await tester.pumpAndSettle();
-        expect(find.byType(L19PaymentsScreen), findsOneWidget);
+      // Pending payouts tile navigates to Payments tab
+      await tester.ensureVisible(
+        find.byKey(const Key('l01_stat_pending_payouts')),
+      );
+      await tester.tap(find.byKey(const Key('l01_stat_pending_payouts')));
+      await tester.pumpAndSettle();
+      expect(find.byType(L19PaymentsScreen), findsOneWidget);
 
-        // Return Home tab and test View suggestion -> Order Detail
-        await tester.tap(find.text('Home'));
-        await tester.pumpAndSettle();
-        await tester.scrollUntilVisible(
-          find.text('View suggestion'),
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(find.text('View suggestion'));
-        await tester.pumpAndSettle();
-        expect(find.byType(L06OrderDetailScreen), findsOneWidget);
-        expect(find.textContaining('Jute Bags'), findsAtLeastNWidgets(1));
-        tester.state<NavigatorState>(find.byType(Navigator).last).pop();
-        await tester.pumpAndSettle();
+      // Return Home tab and test View suggestion -> Order Detail
+      await tester.tap(find.text('Home'));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('View suggestion'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('View suggestion'));
+      await tester.pumpAndSettle();
+      expect(find.byType(L06OrderDetailScreen), findsOneWidget);
+      expect(find.textContaining('Jute Bags'), findsAtLeastNWidgets(1));
+      tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+      await tester.pumpAndSettle();
 
-        // Voice hero -> Voice Intake
-        await tester.scrollUntilVisible(
-          find.byKey(const Key('l01_voice_hero_card')),
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(find.byKey(const Key('l01_voice_hero_card')));
-        await tester.pumpAndSettle();
-        expect(find.byType(L02VoiceIntakeScreen), findsOneWidget);
-        tester.state<NavigatorState>(find.byType(Navigator).last).pop();
-        await tester.pumpAndSettle();
+      // Voice hero -> Voice Intake
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('l01_voice_hero_card')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.byKey(const Key('l01_voice_hero_card')));
+      await tester.pumpAndSettle();
+      expect(find.byType(L02VoiceIntakeScreen), findsOneWidget);
+      tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+      await tester.pumpAndSettle();
 
-        // See all -> Orders
-        await tester.scrollUntilVisible(
-          find.byKey(const Key('l01_order_ORD-0108')),
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.tap(find.text('See all').first);
-        await tester.pumpAndSettle();
-        expect(find.byType(L12OrdersListScreen), findsOneWidget);
-      },
-    );
+      // See all -> Orders
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('l01_order_ORD-0108')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.tap(find.text('See all').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(L12OrdersListScreen), findsOneWidget);
+    });
 
     testWidgets('shows All orders on track ✓ when zero alerts exist', (
       tester,

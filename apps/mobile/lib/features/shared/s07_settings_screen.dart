@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kuralvi_l10n/kuralvi_l10n.dart';
-import 'package:kuralvi_mobile/app/demo_config.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/shells.dart';
 import 'package:kuralvi_mobile/core/consent/consent_service.dart';
@@ -112,7 +111,6 @@ class _S07SettingsScreenState extends ConsumerState<S07SettingsScreen> {
     final settings = ref.watch(appSettingsProvider);
     final syncState = ref.watch(syncStateProvider);
     final lastSyncMs = ref.watch(lastSyncedAtMsProvider);
-    final demoMode = ref.watch(demoModeProvider);
     ref.watch(dataRevisionProvider);
 
     final lastSyncedLabel = lastSyncMs == null
@@ -222,9 +220,9 @@ class _S07SettingsScreenState extends ConsumerState<S07SettingsScreen> {
                               settings.copyWith(textScaleFactor: scale);
                         },
                         items: const [
-                          SegmentedTabItem(value: 1.0, label: '100%'),
+                          SegmentedTabItem(value: 1, label: '100%'),
                           SegmentedTabItem(value: 1.3, label: '130%'),
-                          SegmentedTabItem(value: 2.0, label: '200%'),
+                          SegmentedTabItem(value: 2, label: '200%'),
                         ],
                       ),
                     ],
@@ -255,84 +253,28 @@ class _S07SettingsScreenState extends ConsumerState<S07SettingsScreen> {
               ],
             ),
           ),
-          if (demoMode) ...[
-            const SizedBox(height: KuralviSpacing.s16),
-            Card(
-              child: Padding(
-                padding: const EdgeInsets.all(KuralviSpacing.s16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Wrap(
-                      spacing: KuralviSpacing.s8,
-                      runSpacing: KuralviSpacing.s4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        Text(
-                          l10n.s07DisclosuresTitle,
-                          style: KuralviTypography.title,
-                        ),
-                        const SandboxBadge(),
-                      ],
-                    ),
-                    const SizedBox(height: KuralviSpacing.s8),
-                    const _DisclosureRow(
-                      'OTP SMS',
-                      'Simulated (fixed demo code 123456)',
-                    ),
-                    const _DisclosureRow(
-                      'UPI Payouts',
-                      'Simulated adapter — no real money moved',
-                    ),
-                    const _DisclosureRow(
-                      'WhatsApp / SMS',
-                      'Sandbox / simulated (in-app notifications are real)',
-                    ),
-                    const _DisclosureRow(
-                      'Groq LLM & Whisper + Lyzr',
-                      'Real free-tier APIs only when online & consented',
-                    ),
-                    const _DisclosureRow(
-                      'LokOS Records',
-                      'Mock / roadmap placeholder',
-                    ),
-                    const _DisclosureRow('ONDC / GeM / eSARAS', 'Roadmap only'),
-                    const SizedBox(height: KuralviSpacing.s8),
-                    Text(
-                      l10n.s07GrievanceContact,
-                      style: KuralviTypography.caption,
-                    ),
-                  ],
-                ),
+          const SizedBox(height: KuralviSpacing.s16),
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(KuralviSpacing.s16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('About', style: KuralviTypography.title),
+                  const SizedBox(height: KuralviSpacing.s8),
+                  const Text(
+                    'UPI payments are simulated in this version. '
+                    'No real money moves.',
+                    style: KuralviTypography.caption,
+                  ),
+                  const SizedBox(height: KuralviSpacing.s8),
+                  Text(
+                    l10n.s07GrievanceContact,
+                    style: KuralviTypography.caption,
+                  ),
+                ],
               ),
             ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-class _DisclosureRow extends StatelessWidget {
-  const _DisclosureRow(this.name, this.status);
-  final String name;
-  final String status;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: KuralviSpacing.s4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Icon(
-            Icons.info_outline_rounded,
-            size: 16,
-            color: KuralviColors.primary500,
-          ),
-          const SizedBox(width: KuralviSpacing.s8),
-          Expanded(
-            child: Text('$name: $status', style: KuralviTypography.caption),
           ),
         ],
       ),

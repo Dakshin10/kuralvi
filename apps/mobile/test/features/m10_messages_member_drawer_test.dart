@@ -7,7 +7,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_mobile/app/bootstrap.dart';
-import 'package:kuralvi_mobile/app/demo_config.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/core/db/kuralvi_database.dart';
 import 'package:kuralvi_mobile/core/voice/recorder/voice_recorder.dart';
@@ -49,12 +48,11 @@ final class _FakeSttEngine implements SttEngine {
   Future<SttResult> transcribe(
     Uint8List pcm16Mono16k, {
     String locale = 'ta-IN',
-  }) async =>
-      const SttResult(
-        transcript: 'Thank you, noted.',
-        confidence: 0.95,
-        engineName: 'fake_local_stt',
-      );
+  }) async => const SttResult(
+    transcript: 'Thank you, noted.',
+    confidence: 0.95,
+    engineName: 'fake_local_stt',
+  );
 
   @override
   Future<void> unload() async {}
@@ -64,7 +62,6 @@ ProviderContainer _makeContainer({
   required DateTime fixedNow,
   required KuralviDatabase db,
   required MockKuralviRepository repo,
-  bool demoMode = false,
   bool online = true,
 }) {
   return ProviderContainer(
@@ -80,7 +77,6 @@ ProviderContainer _makeContainer({
       nowProvider.overrideWithValue(() => fixedNow),
       kuralviRepositoryProvider.overrideWithValue(repo),
       appDbProvider.overrideWithValue(db),
-      demoModeProvider.overrideWith((ref) => demoMode),
       onlineConnectivityProvider.overrideWith((ref) => online),
       localSttEngineProvider.overrideWithValue(_FakeSttEngine()),
       voiceRecorderFactoryProvider.overrideWithValue(
@@ -97,111 +93,96 @@ ProviderContainer _makeContainer({
 void main() {
   final fixedNow = DateTime.utc(2026, 12, 6, 9);
 
-  testWidgets(
-    'Member nav shows Home, My Work, mic, Earnings, Messages '
-    'and drawer hides demo items in normal mode',
-    (tester) async {
-      final db = KuralviDatabase(NativeDatabase.memory());
-      addTearDown(db.close);
-      final repo = MockKuralviRepository(nowProvider: () => fixedNow);
-      final container = _makeContainer(
-        fixedNow: fixedNow,
-        db: db,
-        repo: repo,
-      );
-      addTearDown(container.dispose);
+  testWidgets('Member nav shows Home, My Work, mic, Earnings, Messages '
+      'and drawer has no debug items', (tester) async {
+    final db = KuralviDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final repo = MockKuralviRepository(nowProvider: () => fixedNow);
+    final container = _makeContainer(fixedNow: fixedNow, db: db, repo: repo);
+    addTearDown(container.dispose);
 
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: const MediaQuery(
-            data: MediaQueryData(size: Size(390, 844)),
-            child: KuralviMobileApp(initialLocation: '/m/home'),
-          ),
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MediaQuery(
+          data: MediaQueryData(size: Size(390, 844)),
+          child: KuralviMobileApp(initialLocation: '/m/home'),
         ),
-      );
-      await tester.pumpAndSettle();
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      // Member nav = Home · My Work · [mic] · Earnings · Messages
-      expect(find.text('Home'), findsOneWidget);
-      expect(find.text('My Work'), findsAtLeastNWidgets(1));
-      expect(find.text('Earnings'), findsOneWidget);
-      expect(find.text('Messages'), findsAtLeastNWidgets(1));
-      expect(find.byType(VoiceOrb), findsOneWidget);
+    // Member nav = Home · My Work · [mic] · Earnings · Messages
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('My Work'), findsAtLeastNWidgets(1));
+    expect(find.text('Earnings'), findsOneWidget);
+    expect(find.text('Messages'), findsAtLeastNWidgets(1));
+    expect(find.byType(VoiceOrb), findsOneWidget);
 
-      // Open drawer in normal mode -> demo items hidden
-      await tester.tap(find.byIcon(Icons.menu_rounded));
-      await tester.pumpAndSettle();
+    // Open drawer in normal mode -> demo items hidden
+    await tester.tap(find.byIcon(Icons.menu_rounded));
+    await tester.pumpAndSettle();
 
-      expect(
-        find.descendant(
-          of: find.byType(KuralviDrawer),
-          matching: find.text('Meena K'),
+    expect(
+      find.descendant(
+        of: find.byType(KuralviDrawer),
+        matching: find.text('Meena K'),
+      ),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: find.byType(KuralviDrawer),
+        matching: find.text('Member · Mullai SHG'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('drawer_lang_toggle')), findsOneWidget);
+    expect(find.text('தமிழ்'), findsOneWidget);
+    expect(find.text('EN'), findsOneWidget);
+    expect(find.byKey(const Key('drawer_sync_card')), findsOneWidget);
+    expect(find.text('My records (savings & loans)'), findsOneWidget);
+    expect(find.text('Settings'), findsOneWidget);
+    expect(find.text('Help (short video tips)'), findsOneWidget);
+    expect(find.text('About Kuralvi'), findsOneWidget);
+    expect(find.text('Switch profile'), findsNothing);
+    expect(find.text('Mocks & integrations disclosure'), findsNothing);
+  });
+
+  testWidgets('Member drawer ends with Log out / switch user', (tester) async {
+    final db = KuralviDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final repo = MockKuralviRepository(nowProvider: () => fixedNow);
+    final container = _makeContainer(fixedNow: fixedNow, db: db, repo: repo);
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MediaQuery(
+          data: MediaQueryData(size: Size(390, 844)),
+          child: KuralviMobileApp(initialLocation: '/m/home'),
         ),
-        findsOneWidget,
-      );
-      expect(
-        find.descendant(
-          of: find.byType(KuralviDrawer),
-          matching: find.text('Member · Mullai SHG'),
-        ),
-        findsOneWidget,
-      );
-      expect(find.byKey(const Key('drawer_lang_toggle')), findsOneWidget);
-      expect(find.text('தமிழ்'), findsOneWidget);
-      expect(find.text('EN'), findsOneWidget);
-      expect(find.byKey(const Key('drawer_sync_card')), findsOneWidget);
-      expect(find.text('My records (savings & loans)'), findsOneWidget);
-      expect(find.text('Settings'), findsOneWidget);
-      expect(find.text('Help (short video tips)'), findsOneWidget);
-      expect(find.text('About Kuralvi'), findsOneWidget);
-      expect(find.text('Switch profile'), findsNothing);
-      expect(find.text('Mocks & integrations disclosure'), findsNothing);
-    },
-  );
+      ),
+    );
+    await tester.pumpAndSettle();
 
-  testWidgets(
-    'Member drawer shows Switch profile & disclosure when kDemoMode is true',
-    (tester) async {
-      final db = KuralviDatabase(NativeDatabase.memory());
-      addTearDown(db.close);
-      final repo = MockKuralviRepository(nowProvider: () => fixedNow);
-      final container = _makeContainer(
-        fixedNow: fixedNow,
-        db: db,
-        repo: repo,
-        demoMode: true,
-      );
-      addTearDown(container.dispose);
+    await tester.tap(find.byIcon(Icons.menu_rounded));
+    await tester.pumpAndSettle();
 
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: const MediaQuery(
-            data: MediaQueryData(size: Size(390, 844)),
-            child: KuralviMobileApp(initialLocation: '/m/home'),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
+    await tester.drag(
+      find.descendant(
+        of: find.byType(KuralviDrawer),
+        matching: find.byType(ListView),
+      ),
+      const Offset(0, -300),
+    );
+    await tester.pumpAndSettle();
 
-      await tester.tap(find.byIcon(Icons.menu_rounded));
-      await tester.pumpAndSettle();
-
-      await tester.drag(
-        find.descendant(
-          of: find.byType(KuralviDrawer),
-          matching: find.byType(ListView),
-        ),
-        const Offset(0, -300),
-      );
-      await tester.pumpAndSettle();
-
-      expect(find.text('Switch profile'), findsOneWidget);
-      expect(find.text('Mocks & integrations disclosure'), findsOneWidget);
-      expect(find.text('Demo simulation'), findsNothing);
-    },
-  );
+    expect(find.text('Log out / switch user'), findsOneWidget);
+    expect(find.text('Switch profile'), findsNothing);
+    expect(find.text('Demo simulation'), findsNothing);
+  });
 
   testWidgets(
     'Messages tab lists seed messages, marks read & updates Home badge, '

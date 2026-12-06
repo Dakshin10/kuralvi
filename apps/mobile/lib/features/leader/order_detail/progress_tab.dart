@@ -135,9 +135,9 @@ class _ProgressTabState extends ConsumerState<ProgressTab> {
             toMemberId: toId,
             units: units,
           );
-    // The repository rejects invalid moves with ArgumentError; show its text.
+      // The repository rejects invalid moves with ArgumentError; show its text.
     } on ArgumentError catch (e) {
-      // ignore: avoid_catching_errors, document_ignores
+      // ignore: avoid_catching_errors (repository signals invalid moves this way)
       if (mounted) _snack('${e.message}');
       return;
     }

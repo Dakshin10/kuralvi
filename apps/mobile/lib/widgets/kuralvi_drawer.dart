@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_l10n/kuralvi_l10n.dart';
-import 'package:kuralvi_mobile/app/demo_config.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/shells.dart';
 import 'package:kuralvi_mobile/core/db/kuralvi_database.dart';
@@ -46,7 +45,6 @@ class KuralviDrawer extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final profile = ref.watch(activeProfileProvider);
-    final demoMode = ref.watch(demoModeProvider);
     final locale = ref.watch(localeProvider);
     final lastSyncedAtMs = ref.watch(lastSyncedAtMsProvider);
     ref
@@ -70,13 +68,8 @@ class KuralviDrawer extends ConsumerWidget {
         child: Column(
           children: [
             // Green gradient drawer header
-            GestureDetector(
+            KeyedSubtree(
               key: const Key('drawer_header'),
-              onLongPress: () {
-                if (!demoMode) return;
-                Navigator.of(context).pop();
-                showKuralviDemoSheet(context, ref);
-              },
               child: Container(
                 width: double.infinity,
                 padding: EdgeInsets.fromLTRB(
@@ -365,58 +358,20 @@ class KuralviDrawer extends ConsumerWidget {
                     ),
                   ),
 
-                  if (demoMode) ...[
-                    const SizedBox(height: KuralviSpacing.s12),
-                    const _SectionHeader('DEMO'),
-                    SectionCard(
-                      padding: EdgeInsets.zero,
-                      child: Column(
-                        children: [
-                          if (isLeader || isOperator) ...[
-                            _DrawerTile(
-                              icon: Icons.science_outlined,
-                              tint: KuralviColors.tintPeach,
-                              title: 'Demo simulation',
-                              onTap: () => navigateTo('/debug/sim'),
-                            ),
-                            const Divider(
-                              height: 1,
-                              color: KuralviColors.border,
-                            ),
-                            _DrawerTile(
-                              icon: Icons.widgets_outlined,
-                              tint: KuralviColors.tintLilac,
-                              title: 'Component gallery',
-                              onTap: () => navigateTo('/gallery'),
-                            ),
-                            const Divider(
-                              height: 1,
-                              color: KuralviColors.border,
-                            ),
-                          ],
-                          _DrawerTile(
-                            icon: Icons.switch_account_outlined,
-                            tint: KuralviColors.tintSky,
-                            title: 'Switch profile',
-                            onTap: () {
-                              Navigator.of(context).pop();
-                              unawaited(showProfileSwitcherSheet(context, ref));
-                            },
-                          ),
-                          const Divider(height: 1, color: KuralviColors.border),
-                          _DrawerTile(
-                            icon: Icons.privacy_tip_outlined,
-                            tint: KuralviColors.tintSand,
-                            title: 'Mocks & integrations disclosure',
-                            onTap: () {
-                              Navigator.of(context).pop();
-                              unawaited(showDisclosuresDialog(context));
-                            },
-                          ),
-                        ],
-                      ),
+                  const SizedBox(height: KuralviSpacing.s12),
+                  SectionCard(
+                    padding: EdgeInsets.zero,
+                    child: _DrawerTile(
+                      key: const Key('drawer_logout'),
+                      icon: Icons.logout_rounded,
+                      tint: KuralviColors.tintSky,
+                      title: 'Log out / switch user',
+                      onTap: () {
+                        Navigator.of(context).pop();
+                        unawaited(logOutToRoleScreen(context, ref));
+                      },
                     ),
-                  ],
+                  ),
                 ],
               ),
             ),
@@ -472,6 +427,7 @@ class _DrawerTile extends StatelessWidget {
     required this.tint,
     required this.title,
     required this.onTap,
+    super.key,
   });
 
   final IconData icon;

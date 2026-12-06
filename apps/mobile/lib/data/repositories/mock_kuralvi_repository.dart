@@ -717,13 +717,15 @@ final class MockKuralviRepository implements KuralviRepository {
   Future<void> markMessageRead(String messageId) async {
     final snap = await _ensureLoaded();
     var changed = false;
-    final updated = snap.messages.map((m) {
-      if (m.id == messageId && !m.isRead) {
-        changed = true;
-        return m.copyWith(isRead: true);
-      }
-      return m;
-    }).toList(growable: false);
+    final updated = snap.messages
+        .map((m) {
+          if (m.id == messageId && !m.isRead) {
+            changed = true;
+            return m.copyWith(isRead: true);
+          }
+          return m;
+        })
+        .toList(growable: false);
     if (!changed) return;
     await _persist(
       KuralviDemoSnapshot(

@@ -98,7 +98,7 @@ class DetailsTab extends StatelessWidget {
         const SizedBox(height: KuralviSpacing.s12),
         const Text('Original request', style: KuralviTypography.subtitle),
         const SizedBox(height: KuralviSpacing.s8),
-        // TODO(audio): add a play button once orders keep their recording.
+        // Note (audio): add a play button once orders keep their recording.
         TranscriptBubble(
           text: transcript,
           placeholder: 'No recording saved for this order.',

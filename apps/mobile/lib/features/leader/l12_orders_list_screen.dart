@@ -269,8 +269,7 @@ class _L12OrdersListScreenState extends ConsumerState<L12OrdersListScreen> {
               if (visible.isEmpty)
                 _buildEmptyState()
               else
-                for (final item in visible)
-                  _OrderCard(meta: item, now: now),
+                for (final item in visible) _OrderCard(meta: item, now: now),
               const SizedBox(height: KuralviSpacing.s8),
               GestureDetector(
                 onLongPress: () => unawaited(_openManualOrderSheet()),
@@ -325,18 +324,17 @@ class _OrderCard extends StatelessWidget {
         : math.max(0, now.difference(o.completedAt!).inDays);
     final (icon, iconBg) = _productIcon(o.product);
 
-    final (StatusPillVariant pillVariant, String pillLabel) =
-        switch (o.status) {
-          KuralviOrderStatus.completed => (
-            StatusPillVariant.done,
-            'Completed',
-          ),
-          KuralviOrderStatus.draft => (StatusPillVariant.pending, 'Draft'),
-          KuralviOrderStatus.active =>
-            hasAlerts
-                ? (StatusPillVariant.behind, 'Behind')
-                : (StatusPillVariant.done, 'On track'),
-        };
+    final (
+      StatusPillVariant pillVariant,
+      String pillLabel,
+    ) = switch (o.status) {
+      KuralviOrderStatus.completed => (StatusPillVariant.done, 'Completed'),
+      KuralviOrderStatus.draft => (StatusPillVariant.pending, 'Draft'),
+      KuralviOrderStatus.active =>
+        hasAlerts
+            ? (StatusPillVariant.behind, 'Behind')
+            : (StatusPillVariant.done, 'On track'),
+    };
 
     final targetTab = hasAlerts ? 'progress' : 'allocation';
 
@@ -455,11 +453,8 @@ class _OrderCard extends StatelessWidget {
                     if (isCompleted)
                       Text(
                         'Completed $completedDaysAgo days ago · '
-                        '${meta.allPaid ? 'all paid ✓' : 'due'}'
-                            .replaceFirst(
-                              'due',
-                              _dueText(meta.dueNow),
-                            ),
+                                '${meta.allPaid ? 'all paid ✓' : 'due'}'
+                            .replaceFirst('due', _dueText(meta.dueNow)),
                         style: KuralviTypography.caption,
                       )
                     else

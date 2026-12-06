@@ -348,10 +348,7 @@ class _M05VoiceCaptureScreenState extends ConsumerState<M05VoiceCaptureScreen> {
           .toList(growable: false);
 
       return Scaffold(
-        appBar: KuralviHeader(
-          title: l10n.micTapToSpeak,
-          showBack: true,
-        ),
+        appBar: KuralviHeader(title: l10n.micTapToSpeak, showBack: true),
         body: Column(
           children: [
             if (!isDeviceOnline)
@@ -408,10 +405,7 @@ class _M05VoiceCaptureScreenState extends ConsumerState<M05VoiceCaptureScreen> {
 
     if (_showKeypad) {
       return Scaffold(
-        appBar: KuralviHeader(
-          title: l10n.m04TabType,
-          showBack: true,
-        ),
+        appBar: KuralviHeader(title: l10n.m04TabType, showBack: true),
         body: Column(
           children: [
             if (!isDeviceOnline)

@@ -213,7 +213,7 @@ class _L17RulesApproversScreenState
                   onChanged: (v) => setState(() => _disputeWindowSeconds = v),
                   items: const [
                     SegmentedTabItem(value: 172800, label: '48 hours'),
-                    SegmentedTabItem(value: 120, label: '2 min (Demo)'),
+                    SegmentedTabItem(value: 120, label: '2 min'),
                   ],
                 ),
                 if (candidates.isNotEmpty) ...[

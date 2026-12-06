@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -20,7 +21,8 @@ class KuralviMobileApp extends ConsumerStatefulWidget {
   ConsumerState<KuralviMobileApp> createState() => _KuralviMobileAppState();
 }
 
-class _KuralviMobileAppState extends ConsumerState<KuralviMobileApp> {
+class _KuralviMobileAppState extends ConsumerState<KuralviMobileApp>
+    with WidgetsBindingObserver {
   late final GoRouter _router;
   Timer? _recentSyncTimer;
   Timer? _topToastTimer;
@@ -30,6 +32,7 @@ class _KuralviMobileAppState extends ConsumerState<KuralviMobileApp> {
   void initState() {
     super.initState();
     _router = createKuralviRouter(ref, initialLocation: widget.initialLocation);
+    WidgetsBinding.instance.addObserver(this);
     final repo = ref.read(kuralviRepositoryProvider);
     final prefsStore = ref.read(launchPreferencesStoreProvider);
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -77,8 +80,56 @@ class _KuralviMobileAppState extends ConsumerState<KuralviMobileApp> {
     });
   }
 
+  static const _tabHomes = <String, String>{
+    '/l/orders': '/l/home',
+    '/l/group': '/l/home',
+    '/l/payments': '/l/home',
+    '/m/work': '/m/home',
+    '/m/earnings': '/m/home',
+    '/m/messages': '/m/home',
+  };
+  static const _homes = <String>{'/l/home', '/m/home'};
+
+  /// System back: pushed screens pop normally; a tab root returns to Home;
+  /// Home asks before exiting.
+  @override
+  Future<bool> didPopRoute() async {
+    if (_router.canPop()) return false;
+    final path = _router.routeInformationProvider.value.uri.path;
+    final home = _tabHomes[path];
+    if (home != null) {
+      _router.go(home);
+      return true;
+    }
+    if (_homes.contains(path)) {
+      final context = _router.routerDelegate.navigatorKey.currentContext;
+      if (context == null) return false;
+      final l10n = KuralviLocalizations.of(context);
+      final exit = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text(l10n.exitPrompt),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: Text(l10n.cancel),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: Text(l10n.confirm),
+            ),
+          ],
+        ),
+      );
+      if (exit ?? false) unawaited(SystemNavigator.pop());
+      return true;
+    }
+    return false;
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _recentSyncTimer?.cancel();
     _topToastTimer?.cancel();
     _router.dispose();
@@ -111,6 +162,7 @@ class _KuralviMobileAppState extends ConsumerState<KuralviMobileApp> {
     final settings = ref.watch(appSettingsProvider);
 
     return MaterialApp.router(
+      debugShowCheckedModeBanner: false,
       title: 'Kuralvi (குரல்வி)',
       theme: KuralviTheme.light(isLeaderOrWeb: role == Role.leader),
       locale: locale,

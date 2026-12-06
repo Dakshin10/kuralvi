@@ -19,11 +19,8 @@ ProviderContainer _makeContainer({
   return ProviderContainer(
     overrides: [
       activeProfileProvider.overrideWith(
-        (ref) => ActiveProfile(
-          id: profileId,
-          name: profileName,
-          role: Role.member,
-        ),
+        (ref) =>
+            ActiveProfile(id: profileId, name: profileName, role: Role.member),
       ),
       localeProvider.overrideWith((ref) => const Locale('en')),
       nowProvider.overrideWithValue(() => fixedNow),
@@ -36,116 +33,106 @@ ProviderContainer _makeContainer({
 void main() {
   final fixedNow = DateTime.utc(2026, 12, 6, 9);
 
-  testWidgets(
-    'Meena sees active ORD-0108 card, finished ORD-0107, '
-    'and Update progress navigates to M04',
-    (tester) async {
-      final db = KuralviDatabase(NativeDatabase.memory());
-      addTearDown(db.close);
-      final container = _makeContainer(fixedNow: fixedNow, db: db);
-      addTearDown(container.dispose);
+  testWidgets('Meena sees active ORD-0108 card, finished ORD-0107, '
+      'and Update progress navigates to M04', (tester) async {
+    final db = KuralviDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final container = _makeContainer(fixedNow: fixedNow, db: db);
+    addTearDown(container.dispose);
 
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: const MediaQuery(
-            data: MediaQueryData(size: Size(390, 844)),
-            child: KuralviMobileApp(initialLocation: '/m/work'),
-          ),
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MediaQuery(
+          data: MediaQueryData(size: Size(390, 844)),
+          child: KuralviMobileApp(initialLocation: '/m/work'),
         ),
-      );
-      await tester.pumpAndSettle();
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      expect(find.text('ORD-0108 – Jute Bags'), findsOneWidget);
-      expect(find.text('Your assignment'), findsOneWidget);
-      expect(find.text('120 bags'), findsOneWidget);
-      expect(find.text('60 / 120 completed'), findsOneWidget);
-      expect(find.text('50%'), findsOneWidget);
-      expect(find.textContaining('10 days left'), findsOneWidget);
-      expect(
-        find.text('₹70 per bag · you will earn ₹8,400'),
-        findsOneWidget,
-      );
+    expect(find.text('ORD-0108 – Jute Bags'), findsOneWidget);
+    expect(find.text('Your assignment'), findsOneWidget);
+    expect(find.text('120 bags'), findsOneWidget);
+    expect(find.text('60 / 120 completed'), findsOneWidget);
+    expect(find.text('50%'), findsOneWidget);
+    expect(find.textContaining('10 days left'), findsOneWidget);
+    expect(find.text('₹70 per bag · you will earn ₹8,400'), findsOneWidget);
 
-      // Finished work section
-      expect(find.textContaining('Finished work'), findsOneWidget);
-      expect(find.text('ORD-0107 Cotton Masks'), findsOneWidget);
-      expect(find.text('100/100'), findsOneWidget);
-      expect(find.text('₹3,000 paid ✓'), findsOneWidget);
+    // Finished work section
+    expect(find.textContaining('Finished work'), findsOneWidget);
+    expect(find.text('ORD-0107 Cotton Masks'), findsOneWidget);
+    expect(find.text('100/100'), findsOneWidget);
+    expect(find.text('₹3,000 paid ✓'), findsOneWidget);
 
-      // Collapse finished work
-      await tester.tap(find.byKey(const Key('m05_finished_toggle')));
-      await tester.pumpAndSettle();
-      expect(find.text('ORD-0107 Cotton Masks'), findsNothing);
+    // Collapse finished work
+    await tester.tap(find.byKey(const Key('m05_finished_toggle')));
+    await tester.pumpAndSettle();
+    expect(find.text('ORD-0107 Cotton Masks'), findsNothing);
 
-      // Update progress navigates to M04ReportProgressScreen with ORD-0108
-      await tester.tap(find.byKey(const Key('m05_update_btn_ORD-0108')));
-      await tester.pumpAndSettle();
-      expect(find.byType(M04ReportProgressScreen), findsOneWidget);
-    },
-  );
+    // Update progress navigates to M04ReportProgressScreen with ORD-0108
+    await tester.tap(find.byKey(const Key('m05_update_btn_ORD-0108')));
+    await tester.pumpAndSettle();
+    expect(find.byType(M04ReportProgressScreen), findsOneWidget);
+  });
 
-  testWidgets(
-    'Selvi sees gentle amber behind caption on ORD-0108',
-    (tester) async {
-      final db = KuralviDatabase(NativeDatabase.memory());
-      addTearDown(db.close);
-      final container = _makeContainer(
-        fixedNow: fixedNow,
-        db: db,
-        profileId: 'mem_selvi',
-        profileName: 'Selvi P',
-      );
-      addTearDown(container.dispose);
+  testWidgets('Selvi sees gentle amber behind caption on ORD-0108', (
+    tester,
+  ) async {
+    final db = KuralviDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final container = _makeContainer(
+      fixedNow: fixedNow,
+      db: db,
+      profileId: 'mem_selvi',
+      profileName: 'Selvi P',
+    );
+    addTearDown(container.dispose);
 
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: const MediaQuery(
-            data: MediaQueryData(size: Size(390, 844)),
-            child: KuralviMobileApp(initialLocation: '/m/work'),
-          ),
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MediaQuery(
+          data: MediaQueryData(size: Size(390, 844)),
+          child: KuralviMobileApp(initialLocation: '/m/work'),
         ),
-      );
-      await tester.pumpAndSettle();
+      ),
+    );
+    await tester.pumpAndSettle();
 
-      expect(
-        find.text(
-          'You are a little behind. 6 bags a day will finish on time.',
+    expect(
+      find.text('You are a little behind. 6 bags a day will finish on time.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('EmptyState appears when member has no active work', (
+    tester,
+  ) async {
+    final db = KuralviDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final container = _makeContainer(
+      fixedNow: fixedNow,
+      db: db,
+      profileId: 'mem_chitra',
+      profileName: 'Chitra L',
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MediaQuery(
+          data: MediaQueryData(size: Size(390, 844)),
+          child: KuralviMobileApp(initialLocation: '/m/work'),
         ),
-        findsOneWidget,
-      );
-    },
-  );
+      ),
+    );
+    await tester.pumpAndSettle();
 
-  testWidgets(
-    'EmptyState appears when member has no active work',
-    (tester) async {
-      final db = KuralviDatabase(NativeDatabase.memory());
-      addTearDown(db.close);
-      final container = _makeContainer(
-        fixedNow: fixedNow,
-        db: db,
-        profileId: 'mem_chitra',
-        profileName: 'Chitra L',
-      );
-      addTearDown(container.dispose);
-
-      await tester.pumpWidget(
-        UncontrolledProviderScope(
-          container: container,
-          child: const MediaQuery(
-            data: MediaQueryData(size: Size(390, 844)),
-            child: KuralviMobileApp(initialLocation: '/m/work'),
-          ),
-        ),
-      );
-      await tester.pumpAndSettle();
-
-      expect(
-        find.text('No work yet. Your leader will send it here.'),
-        findsOneWidget,
-      );
-    },
-  );
+    expect(
+      find.text('No work yet. Your leader will send it here.'),
+      findsOneWidget,
+    );
+  });
 }

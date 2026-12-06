@@ -90,7 +90,7 @@ void main() {
 
         expect(find.byType(L19PaymentsScreen), findsOneWidget);
         expect(find.text('Payments'), findsWidgets);
-        expect(find.text('UPI (demo)'), findsOneWidget);
+        expect(find.text('UPI'), findsOneWidget);
         expect(find.text('ORD-0108 – Jute Bags'), findsOneWidget);
 
         // Summary card
@@ -145,12 +145,12 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byKey(const Key('l19_upi_sheet')), findsOneWidget);
-        expect(find.textContaining('laksh••@mockupi'), findsOneWidget);
+        expect(find.textContaining('laksh••@okaxis'), findsOneWidget);
         expect(find.text('₹2,800'), findsWidgets);
 
         await tester.tap(find.byKey(const Key('l19_upi_pay_btn')));
         await tester.pump(const Duration(milliseconds: 200));
-        expect(find.text('Processing UPI (demo)…'), findsOneWidget);
+        expect(find.text('Processing UPI…'), findsOneWidget);
 
         await tester.pump(const Duration(milliseconds: 1400));
         await tester.pumpAndSettle();

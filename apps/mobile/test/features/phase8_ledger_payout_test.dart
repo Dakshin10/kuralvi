@@ -652,13 +652,13 @@ void main() {
         await tester.pumpAndSettle();
         await _enterPin1234(tester);
 
-        await tester.ensureVisible(find.text('Release Payout (SIMULATED UPI)'));
-        await tester.tap(find.text('Release Payout (SIMULATED UPI)'));
+        await tester.ensureVisible(find.text('Release Payout (UPI)'));
+        await tester.tap(find.text('Release Payout (UPI)'));
         await tester.pumpAndSettle();
         await _enterPin1234(tester);
 
         expect(gateway.releaseCalls, equals(1));
-        expect(find.textContaining('SIMULATED UPI'), findsAtLeastNWidgets(1));
+        expect(find.textContaining('UPI payout'), findsAtLeastNWidgets(1));
 
         // 5. Meena opens M06 and hears simulated UPI receipt via speakNumbers
         ttsDriver.spoken.clear();
@@ -672,10 +672,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 350));
         await tester.pumpAndSettle();
 
-        expect(
-          find.textContaining('Simulated UPI (SIM_UPI_001)'),
-          findsOneWidget,
-        );
+        expect(find.textContaining('UPI (SIM_UPI_001)'), findsOneWidget);
         expect(ttsDriver.spoken.any((s) => s.contains('SIM_UPI_001')), isTrue);
       },
     );

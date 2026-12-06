@@ -1,9 +1,7 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
-import 'package:kuralvi_mobile/app/demo_config.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/shells.dart';
 import 'package:kuralvi_mobile/features/leader/l00_leader_setup_screen.dart';
@@ -22,7 +20,6 @@ import 'package:kuralvi_mobile/features/leader/l12_orders_list_screen.dart';
 import 'package:kuralvi_mobile/features/leader/l13_assisted_entry_screen.dart';
 import 'package:kuralvi_mobile/features/leader/l14_sync_center_screen.dart';
 import 'package:kuralvi_mobile/features/leader/l15_announcements_screen.dart';
-import 'package:kuralvi_mobile/features/leader/l16_more_screen.dart';
 import 'package:kuralvi_mobile/features/leader/l17_rules_approvers_screen.dart';
 import 'package:kuralvi_mobile/features/leader/l18_activity_feed_screen.dart';
 import 'package:kuralvi_mobile/features/leader/l19_payments_screen.dart';
@@ -36,9 +33,6 @@ import 'package:kuralvi_mobile/features/member/m08_dispute_screen.dart';
 import 'package:kuralvi_mobile/features/member/m09_agree_payout_screen.dart';
 import 'package:kuralvi_mobile/features/member/m10_messages_screen.dart';
 import 'package:kuralvi_mobile/features/member/m11_records_screen.dart';
-import 'package:kuralvi_mobile/features/member/m12_more_screen.dart';
-import 'package:kuralvi_mobile/features/shared/component_gallery_screen.dart';
-import 'package:kuralvi_mobile/features/shared/debug_simulation_screen.dart';
 import 'package:kuralvi_mobile/features/shared/m05_voice_capture_modal.dart';
 import 'package:kuralvi_mobile/features/shared/offline_info_screen.dart';
 import 'package:kuralvi_mobile/features/shared/s01_language_screen.dart';
@@ -74,6 +68,10 @@ String normalizeKuralviDeepLink(Uri uri) {
 
 /// Role guard redirect. Returns null when allowed.
 String? roleGuardRedirect(String path, Role role) {
+  if (path.startsWith('/m/') &&
+      (role == Role.leader || role == Role.operator)) {
+    return '/l/home';
+  }
   if (path.startsWith('/l/')) {
     if (role == Role.member) {
       return '/m/home';
@@ -88,7 +86,6 @@ String? roleGuardRedirect(String path, Role role) {
         '/l/group',
         '/l/group/assist',
         '/l/sync',
-        '/l/more',
       };
       return allowedOperator.contains(path) ? null : '/l/home';
     }
@@ -109,7 +106,12 @@ GoRouter createKuralviRouter(WidgetRef ref, {String initialLocation = '/s01'}) {
     },
     routes: [
       // Shared / onboarding routes
-      GoRoute(path: '/s01', builder: (_, __) => const S01LanguageScreen()),
+      GoRoute(
+        path: '/s01',
+        builder: (_, state) => S01LanguageScreen(
+          startAtRole: state.uri.queryParameters['step'] == 'role',
+        ),
+      ),
       GoRoute(path: '/s02', builder: (_, __) => const S02JoinCreateScreen()),
       GoRoute(path: '/s03', builder: (_, __) => const S03AddProfileScreen()),
       GoRoute(path: '/s04', builder: (_, __) => const S04VoiceConsentScreen()),
@@ -117,73 +119,9 @@ GoRouter createKuralviRouter(WidgetRef ref, {String initialLocation = '/s01'}) {
       GoRoute(path: '/s06', builder: (_, __) => const S06MicTestScreen()),
       GoRoute(path: '/settings', builder: (_, __) => const S07SettingsScreen()),
       GoRoute(path: '/help', builder: (_, __) => const S08HelpScreen()),
-      GoRoute(
-        path: '/offline',
-        builder: (_, __) => const OfflineInfoScreen(),
-      ),
+      GoRoute(path: '/offline', builder: (_, __) => const OfflineInfoScreen()),
       GoRoute(path: '/m01', builder: (_, __) => const M01ProfilePickerScreen()),
       GoRoute(path: '/l00', builder: (_, __) => const L00LeaderSetupScreen()),
-      GoRoute(
-        path: '/gallery',
-        builder: (_, __) => const ComponentGalleryScreen(),
-      ),
-      if (kDemoMode || kDebugMode) ...[
-        GoRoute(
-          path: '/debug/gallery',
-          builder: (_, __) => const ComponentGalleryScreen(),
-        ),
-        GoRoute(
-          path: '/debug/sim',
-          builder: (_, __) => DebugSimulationScreen(
-            onTimeTravelDays: (days) async {
-              ref.read(demoTimeOffsetDaysProvider.notifier).state += days;
-              final profile = ref.read(activeProfileProvider);
-              final tick = await ref
-                  .read(orderMonitorProvider)
-                  .runOnAppOpen(groupId: profile.groupId);
-              ref.read(dataRevisionProvider.notifier).state += 1;
-              return 'Time travelled +$days d (${tick.alertsCreated} alerts)';
-            },
-            onMakeJayaBehind: () async {
-              final profile = ref.read(activeProfileProvider);
-              final db = ref.read(appDbProvider);
-              final orders = await db.getOrdersForGroup(profile.groupId);
-              final active = orders
-                  .where(
-                    (o) =>
-                        o.status == OrderStatus.allocated.name ||
-                        o.status == OrderStatus.inProgress.name,
-                  )
-                  .firstOrNull;
-              if (active != null) {
-                await ref
-                    .read(opWriterProvider)
-                    .createDelayAlert(
-                      profileId: profile.id,
-                      groupId: profile.groupId,
-                      orderId: active.id,
-                      memberId: 'mem_jaya',
-                      forecastFinish: '2026-12-27',
-                      daysLate: 7,
-                      severity: 'high',
-                    );
-                await ref
-                    .read(orderMonitorProvider)
-                    .runOnAppOpen(groupId: profile.groupId);
-              }
-              return 'Jaya marked behind; reassignment proposal queued';
-            },
-            onResetDemo: () async {
-              ref.read(demoTimeOffsetDaysProvider.notifier).state = 0;
-              await ref.read(launchPreferencesStoreProvider).clear();
-              await ref.read(kuralviRepositoryProvider).resetDemoData();
-              ref.read(dataRevisionProvider.notifier).state += 1;
-              return 'Reset demo data to Mullai SHG';
-            },
-          ),
-        ),
-      ],
-
       // Member fullscreen voice capture & standalone routes
       GoRoute(
         path: '/m/speak',
@@ -192,7 +130,6 @@ GoRouter createKuralviRouter(WidgetRef ref, {String initialLocation = '/s01'}) {
         ),
       ),
       GoRoute(path: '/m/records', builder: (_, __) => const M11RecordsScreen()),
-      GoRoute(path: '/m/more', builder: (_, __) => const M12MoreScreen()),
 
       // Member shell: Home, My Work, [mic], Earnings, Messages
       StatefulShellRoute.indexedStack(
@@ -213,6 +150,10 @@ GoRouter createKuralviRouter(WidgetRef ref, {String initialLocation = '/s01'}) {
                 path: '/m/work',
                 builder: (_, __) => const M05MyWorkScreen(),
                 routes: [
+                  GoRoute(
+                    path: 'report',
+                    builder: (_, __) => const M04ReportProgressScreen(),
+                  ),
                   GoRoute(
                     path: ':orderId/report',
                     builder: (_, state) => M04ReportProgressScreen(
@@ -288,7 +229,6 @@ GoRouter createKuralviRouter(WidgetRef ref, {String initialLocation = '/s01'}) {
         path: '/l/activity',
         builder: (_, __) => const L18ActivityFeedScreen(),
       ),
-      GoRoute(path: '/l/more', builder: (_, __) => const L16MoreScreen()),
 
       // Leader shell: Home, Orders, [mic], Members, Payments
       StatefulShellRoute.indexedStack(

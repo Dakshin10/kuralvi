@@ -150,85 +150,12 @@ Future<bool> showPinRepromptSheet(
   return result ?? false;
 }
 
-/// Opens profile switcher modal sheet.
-Future<void> showProfileSwitcherSheet(
-  BuildContext context,
-  WidgetRef ref,
-) async {
-  final l10n = KuralviLocalizations.of(context);
-  final active = ref.read(activeProfileProvider);
-  final dbMembers = await ref
-      .read(appDbProvider)
-      .getMembersForGroup(active.groupId);
+/// Clears the saved role and returns to the role screen.
+Future<void> logOutToRoleScreen(BuildContext context, WidgetRef ref) async {
+  await ref.read(launchPreferencesStoreProvider).clear();
+  ref.read(dataRevisionProvider.notifier).state += 1;
   if (!context.mounted) return;
-
-  final profiles = dbMembers.isNotEmpty
-      ? [
-          for (final m in dbMembers)
-            ActiveProfile(
-              id: m.id,
-              name: m.displayName,
-              groupId: m.groupId,
-              groupName: active.groupName,
-              role: Role.values.firstWhere(
-                (r) => r.name == m.role,
-                orElse: () => Role.member,
-              ),
-              voiceNameAudioRef: m.voiceNameAudioRef,
-            ),
-        ]
-      : const [
-          ActiveProfile(id: 'mem_meena', name: 'Meena', role: Role.member),
-          ActiveProfile(id: 'mem_revathi', name: 'Revathi', role: Role.member),
-          ActiveProfile(id: 'mem_jaya', name: 'Jaya', role: Role.member),
-          ActiveProfile(id: 'mem_kavitha', name: 'Kavitha', role: Role.leader),
-          ActiveProfile(id: 'mem_selvi', name: 'Selvi', role: Role.approver),
-          ActiveProfile(id: 'op_cafe', name: 'JanAI Café', role: Role.operator),
-        ];
-
-  await showModalBottomSheet<void>(
-    context: context,
-    shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(
-        top: Radius.circular(KuralviSpacing.radiusSheet),
-      ),
-    ),
-    builder: (ctx) {
-      return SafeArea(
-        child: ListView(
-          shrinkWrap: true,
-          padding: const EdgeInsets.all(KuralviSpacing.s20),
-          children: [
-            Text(l10n.switchProfile, style: KuralviTypography.title),
-            const SizedBox(height: KuralviSpacing.s12),
-            for (final p in profiles)
-              ListTile(
-                minTileHeight: KuralviSpacing.minTouchMember,
-                leading: MemberAvatar(name: p.name),
-                title: Text(p.name, style: KuralviTypography.body),
-                subtitle: Text(p.role.name, style: KuralviTypography.caption),
-                onTap: () async {
-                  Navigator.of(ctx).pop();
-                  final ok = await showPinRepromptSheet(
-                    context,
-                    ref,
-                    verifyForMemberId: p.id,
-                  );
-                  if (!ok || !context.mounted) return;
-                  ref.read(activeProfileProvider.notifier).state = p;
-                  ref.read(dataRevisionProvider.notifier).state += 1;
-                  final target =
-                      (p.role == Role.leader || p.role == Role.operator)
-                      ? '/l/home'
-                      : '/m/home';
-                  context.go(target);
-                },
-              ),
-          ],
-        ),
-      );
-    },
-  );
+  context.go('/s01?step=role');
 }
 
 /// Shared scaffold enforcing [KuralviHeader], offline banner, TalkBack labels,
@@ -244,7 +171,6 @@ class KuralviPageScaffold extends ConsumerWidget {
     this.showBell = false,
     this.hasUnreadNotifications = false,
     this.onBellPressed,
-    this.onTitleLongPress,
     this.extraActions = const <Widget>[],
     super.key,
   });
@@ -258,7 +184,6 @@ class KuralviPageScaffold extends ConsumerWidget {
   final bool showBell;
   final bool hasUnreadNotifications;
   final VoidCallback? onBellPressed;
-  final VoidCallback? onTitleLongPress;
   final List<Widget> extraActions;
 
   @override
@@ -316,7 +241,6 @@ class KuralviPageScaffold extends ConsumerWidget {
           showBell: showBell,
           hasUnreadNotifications: hasUnreadNotifications,
           onBellPressed: onBellPressed,
-          onTitleLongPress: onTitleLongPress,
           onMenuPressed: () => KuralviShellScope.openDrawer(context),
           onBackPressed: () => Navigator.of(context).maybePop(),
           readAloudSemanticLabel: l10n.readAloud,
@@ -345,8 +269,7 @@ class KuralviPageScaffold extends ConsumerWidget {
         ),
         body: Column(
           children: [
-            if (!isOnline)
-              OfflineBanner(onTap: () => context.push('/offline')),
+            if (!isOnline) OfflineBanner(onTap: () => context.push('/offline')),
             Expanded(child: body),
           ],
         ),
@@ -373,7 +296,7 @@ class _MemberShellState extends ConsumerState<MemberShell> {
     final isTa = ref.watch(localeProvider).languageCode == 'ta';
     final currentIndex = widget.navigationShell.currentIndex;
     final uriPath = GoRouterState.of(context).uri.path;
-    final hideCenterFab = currentIndex == 1 || uriPath.startsWith('/m/work');
+    final hideCenterFab = RegExp(r'^/m/work/.+').hasMatch(uriPath);
 
     return _ShellFrame(
       scaffoldKey: _scaffoldKey,
@@ -383,7 +306,7 @@ class _MemberShellState extends ConsumerState<MemberShell> {
         index,
         initialLocation: index == currentIndex,
       ),
-      onMicPressed: () => context.push('/m/speak?intent=report'),
+      onMicPressed: () => context.push('/m/work/report'),
       micTooltip: l10n.micTapToSpeak,
       destinations: [
         _NavTab(icon: Icons.home_rounded, label: l10n.navHome),
@@ -521,7 +444,6 @@ class _ShellFrame extends StatelessWidget {
       floatingActionButton: showCenterFab
           ? VoiceOrb(
               size: KuralviSpacing.micFabSize,
-              state: VoiceOrbState.idle,
               showLabel: false,
               semanticLabel: micTooltip,
               onPressed: onMicPressed,

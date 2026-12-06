@@ -6,7 +6,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_l10n/kuralvi_l10n.dart';
 import 'package:kuralvi_mobile/app/bootstrap.dart';
-import 'package:kuralvi_mobile/app/demo_config.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/core/auth/argon2id.dart';
 import 'package:kuralvi_mobile/core/auth/offline_join_bundle.dart';
@@ -20,6 +19,8 @@ import 'package:kuralvi_mobile/features/member/m03_home_screen.dart';
 import 'package:kuralvi_mobile/features/shared/s04_voice_consent_screen.dart';
 import 'package:kuralvi_mobile/features/shared/s06_mic_test_screen.dart';
 import 'package:kuralvi_ui/kuralvi_ui.dart';
+
+import '../helpers/fake_voice.dart';
 
 final class _RecordingTtsDriver implements TtsDriver {
   final List<String> spoken = <String>[];
@@ -197,7 +198,6 @@ void main() {
           '/m/earnings/led_1/agree',
           '/m/messages',
           '/m/records',
-          '/m/more',
         ];
 
         for (final route in routes) {
@@ -289,7 +289,6 @@ void main() {
             ttsEngineProvider.overrideWith(
               (ref) => DeviceTtsEngine(driver: tts),
             ),
-            demoModeProvider.overrideWith((ref) => true),
           ],
         );
         addTearDown(container.dispose);
@@ -392,6 +391,10 @@ void main() {
             ttsEngineProvider.overrideWith(
               (ref) => DeviceTtsEngine(driver: tts),
             ),
+            localSttEngineProvider.overrideWithValue(
+              FakeSttEngine('இன்று 15 பைகள் முடித்தேன்'),
+            ),
+            voiceRecorderFactoryProvider.overrideWithValue(fakeVoiceRecorder),
             // M04 also lists repository work; keep that store off Drift here.
             kuralviRepositoryProvider.overrideWithValue(
               MockKuralviRepository(
@@ -399,7 +402,6 @@ void main() {
                 nowProvider: () => DateTime.utc(2026, 12, 8, 9),
               ),
             ),
-            demoModeProvider.overrideWith((ref) => true),
           ],
         );
         addTearDown(container.dispose);
@@ -422,12 +424,10 @@ void main() {
         await tester.tap(find.byKey(const Key('m03_report_btn_ord_bags')));
         await tester.pumpAndSettle();
 
-        await tester.enterText(
-          find.byKey(const Key('m04_voice_transcript_field')),
-          'இன்று 15 பைகள் முடித்தேன்',
+        await tapMicAndSettle(
+          tester,
+          find.byKey(const Key('m04_voice_mic_btn')),
         );
-        await tester.tap(find.byKey(const Key('m04_voice_mic_btn')));
-        await tester.pumpAndSettle();
 
         // ConfirmCard holds parsed slot; scroll into view & tap Confirm
         await tester.ensureVisible(find.text('சரி'));
@@ -459,12 +459,14 @@ void main() {
         await tester.pumpAndSettle();
 
         await tester.scrollUntilVisible(
-          find.textContaining('UPI Payouts'),
+          find.textContaining('UPI payments are simulated'),
           200,
           scrollable: find.byType(Scrollable).first,
         );
-        expect(find.textContaining('UPI Payouts'), findsOneWidget);
-        expect(find.textContaining('OTP SMS'), findsOneWidget);
+        expect(
+          find.textContaining('UPI payments are simulated'),
+          findsOneWidget,
+        );
         expect(container.read(syncStateProvider), SyncVisualState.savedLocally);
 
         await tester.scrollUntilVisible(
@@ -497,7 +499,6 @@ void main() {
             ttsEngineProvider.overrideWith(
               (ref) => DeviceTtsEngine(driver: tts),
             ),
-            demoModeProvider.overrideWith((ref) => true),
           ],
         );
         addTearDown(container.dispose);

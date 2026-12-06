@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_mobile/app/bootstrap.dart';
-import 'package:kuralvi_mobile/app/demo_config.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/core/voice/recorder/voice_recorder.dart';
 import 'package:kuralvi_mobile/core/voice/stt/stt_engine.dart';
@@ -290,54 +289,41 @@ void main() {
       },
     );
 
-    testWidgets(
-      'kDemoMode reveals Use sample button, navigates to L03, and renders '
-      'cleanly at 200% text scale',
-      (tester) async {
-        await tester.binding.setSurfaceSize(const Size(360, 800));
-        addTearDown(() => tester.binding.setSurfaceSize(null));
+    testWidgets('renders cleanly at 200% text scale with no sample shortcut', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(360, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-        await tester.pumpWidget(
-          ProviderScope(
-            key: const ValueKey('l02_demo_scope'),
-            overrides: [
-              activeProfileProvider.overrideWith(
-                (ref) => const ActiveProfile(
-                  id: 'mem_kavitha',
-                  name: 'Kavitha R',
-                  role: Role.leader,
-                ),
-              ),
-              localeProvider.overrideWith((ref) => const Locale('en')),
-              demoModeProvider.overrideWith((ref) => true),
-            ],
-            child: const MediaQuery(
-              data: MediaQueryData(
-                size: Size(360, 800),
-                textScaler: TextScaler.linear(2),
-              ),
-              child: KuralviMobileApp(
-                key: ValueKey('l02_demo_app'),
-                initialLocation: '/l/intake',
+      await tester.pumpWidget(
+        ProviderScope(
+          key: const ValueKey('l02_demo_scope'),
+          overrides: [
+            activeProfileProvider.overrideWith(
+              (ref) => const ActiveProfile(
+                id: 'mem_kavitha',
+                name: 'Kavitha R',
+                role: Role.leader,
               ),
             ),
+            localeProvider.overrideWith((ref) => const Locale('en')),
+          ],
+          child: const MediaQuery(
+            data: MediaQueryData(
+              size: Size(360, 800),
+              textScaler: TextScaler.linear(2),
+            ),
+            child: KuralviMobileApp(
+              key: ValueKey('l02_demo_app'),
+              initialLocation: '/l/intake',
+            ),
           ),
-        );
-        await tester.pumpAndSettle();
-        expect(tester.takeException(), isNull);
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
 
-        await tester.scrollUntilVisible(
-          find.byKey(const Key('l02_use_sample_btn')),
-          150,
-          scrollable: find.byType(Scrollable).first,
-        );
-        await tester.ensureVisible(find.byKey(const Key('l02_use_sample_btn')));
-        await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('l02_use_sample_btn')));
-        await tester.pumpAndSettle();
-
-        expect(find.byType(L03UnderstoodOrderScreen), findsOneWidget);
-      },
-    );
+      expect(find.byKey(const Key('l02_use_sample_btn')), findsNothing);
+    });
   });
 }

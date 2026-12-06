@@ -352,7 +352,7 @@ class _L09PayoutApprovalScreenState
                         const SizedBox(height: KuralviSpacing.s12),
                       ],
                       QuorumChecklist(
-                        primaryLabel: 'Release Payout (SIMULATED UPI)',
+                        primaryLabel: 'Release Payout (UPI)',
                         items: [
                           QuorumItem(
                             label: 'Ledger checked (phone = server)',
@@ -436,7 +436,7 @@ class _L09PayoutApprovalScreenState
                               SizedBox(width: KuralviSpacing.s8),
                               Expanded(
                                 child: Text(
-                                  'SIMULATED UPI — no real money moved.',
+                                  'UPI payout.',
                                   style: KuralviTypography.body,
                                 ),
                               ),

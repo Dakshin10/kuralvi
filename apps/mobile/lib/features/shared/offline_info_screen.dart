@@ -43,9 +43,7 @@ class OfflineInfoScreen extends ConsumerWidget {
       body: Container(
         width: double.infinity,
         height: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: KuralviColors.headerGradient,
-        ),
+        decoration: const BoxDecoration(gradient: KuralviColors.headerGradient),
         child: SafeArea(
           child: SingleChildScrollView(
             padding: const EdgeInsets.all(KuralviSpacing.s24),

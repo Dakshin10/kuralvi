@@ -4,7 +4,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_mobile/app/bootstrap.dart';
-import 'package:kuralvi_mobile/app/demo_config.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/core/db/kuralvi_database.dart';
 import 'package:kuralvi_mobile/data/repositories/mock_kuralvi_repository.dart';
@@ -17,7 +16,6 @@ Widget _buildDrawerApp({
   required DateTime fixedNow,
   KuralviDatabase? db,
   ProviderContainer? container,
-  bool demoMode = false,
   int? lastSyncedAtMs,
   double textScale = 1,
 }) {
@@ -47,7 +45,6 @@ Widget _buildDrawerApp({
       nowProvider.overrideWithValue(() => fixedNow),
       kuralviRepositoryProvider.overrideWithValue(repo),
       appDbProvider.overrideWithValue(database),
-      demoModeProvider.overrideWith((ref) => demoMode),
       if (lastSyncedAtMs != null)
         lastSyncedAtMsProvider.overrideWith((ref) => lastSyncedAtMs),
     ],
@@ -61,7 +58,7 @@ void main() {
   group('KuralviDrawer', () {
     testWidgets(
       'renders gradient header, language toggle, sync card, grouped sections, '
-      'and hides DEMO when kDemoMode is false',
+      'and shows log out / switch user',
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(360, 800));
         addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -86,7 +83,6 @@ void main() {
               MockKuralviRepository(nowProvider: () => fixedNow),
             ),
             appDbProvider.overrideWithValue(db),
-            demoModeProvider.overrideWith((ref) => false),
             lastSyncedAtMsProvider.overrideWith((ref) => twoMinAgoMs),
           ],
         );
@@ -112,12 +108,11 @@ void main() {
         expect(find.text('Group Leader · Mullai SHG'), findsWidgets);
         expect(find.text('All data synced · 2 min ago'), findsOneWidget);
 
-        // Grouped sections visible, DEMO hidden
+        // Grouped sections visible
         expect(find.text('GROUP'), findsOneWidget);
         expect(find.text('TOOLS'), findsOneWidget);
         expect(find.text('APP'), findsOneWidget);
         expect(find.text('DEMO'), findsNothing);
-        expect(find.text('Demo simulation'), findsNothing);
         expect(find.text('Group rules & approvers'), findsOneWidget);
         expect(find.text('Announcements'), findsOneWidget);
         expect(find.text('Activity log'), findsOneWidget);
@@ -141,72 +136,61 @@ void main() {
       },
     );
 
-    testWidgets(
-      'shows pending sync count with Sync now and reveals DEMO section in '
-      'demo mode',
-      (tester) async {
-        await tester.binding.setSurfaceSize(const Size(360, 800));
-        addTearDown(() => tester.binding.setSurfaceSize(null));
+    testWidgets('shows pending sync count with Sync now and a log out entry', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(360, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
 
-        final db = KuralviDatabase(NativeDatabase.memory());
-        addTearDown(db.close);
-        for (var i = 0; i < 3; i++) {
-          await db.runOpTransaction((exec) async {
-            await exec.insertOpLog(
-              OpLogsCompanion.insert(
-                opId: 'op_$i',
-                deviceId: 'dev_1',
-                profileId: 'mem_kavitha',
-                entity: 'order',
-                entityId: 'ord_$i',
-                baseVersion: 1,
-                opType: 'create',
-                payloadJson: '{}',
-                createdAt: fixedNow.millisecondsSinceEpoch,
-                state: 'queued',
-              ),
-            );
-          });
-        }
+      final db = KuralviDatabase(NativeDatabase.memory());
+      addTearDown(db.close);
+      for (var i = 0; i < 3; i++) {
+        await db.runOpTransaction((exec) async {
+          await exec.insertOpLog(
+            OpLogsCompanion.insert(
+              opId: 'op_$i',
+              deviceId: 'dev_1',
+              profileId: 'mem_kavitha',
+              entity: 'order',
+              entityId: 'ord_$i',
+              baseVersion: 1,
+              opType: 'create',
+              payloadJson: '{}',
+              createdAt: fixedNow.millisecondsSinceEpoch,
+              state: 'queued',
+            ),
+          );
+        });
+      }
 
-        await tester.pumpWidget(
-          _buildDrawerApp(fixedNow: fixedNow, db: db, demoMode: true),
-        );
-        await tester.pumpAndSettle();
+      await tester.pumpWidget(_buildDrawerApp(fixedNow: fixedNow, db: db));
+      await tester.pumpAndSettle();
 
-        await tester.tap(find.byIcon(Icons.menu_rounded));
-        await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.menu_rounded));
+      await tester.pumpAndSettle();
 
-        expect(find.text('3 changes waiting to sync'), findsOneWidget);
-        expect(find.byKey(const Key('drawer_sync_now_btn')), findsOneWidget);
+      expect(find.text('3 changes waiting to sync'), findsOneWidget);
+      expect(find.byKey(const Key('drawer_sync_now_btn')), findsOneWidget);
 
-        // Tap Sync now -> clears pending ops
-        await tester.tap(find.byKey(const Key('drawer_sync_now_btn')));
-        await tester.pump(const Duration(milliseconds: 150));
-        await tester.pumpAndSettle();
-        expect(find.textContaining('All data synced'), findsOneWidget);
+      // Tap Sync now -> clears pending ops
+      await tester.tap(find.byKey(const Key('drawer_sync_now_btn')));
+      await tester.pump(const Duration(milliseconds: 150));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('All data synced'), findsOneWidget);
 
-        final drawerScroll = find.descendant(
-          of: find.byType(KuralviDrawer),
-          matching: find.byType(Scrollable),
-        );
-        await tester.scrollUntilVisible(
-          find.text('DEMO'),
-          150,
-          scrollable: drawerScroll,
-        );
-        expect(find.text('DEMO'), findsOneWidget);
-        expect(find.text('Demo simulation'), findsOneWidget);
-        expect(find.text('Component gallery'), findsOneWidget);
-        expect(find.text('Switch profile'), findsOneWidget);
-        await tester.scrollUntilVisible(
-          find.text('Mocks & integrations disclosure'),
-          150,
-          scrollable: drawerScroll,
-        );
-        expect(find.text('Mocks & integrations disclosure'), findsOneWidget);
-      },
-    );
+      final drawerScroll = find.descendant(
+        of: find.byType(KuralviDrawer),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('drawer_logout')),
+        150,
+        scrollable: drawerScroll,
+      );
+      expect(find.text('Log out / switch user'), findsOneWidget);
+      expect(find.text('Switch profile'), findsNothing);
+      expect(find.text('Component gallery'), findsNothing);
+    });
 
     testWidgets('drawer entries navigate to destination screens cleanly', (
       tester,
@@ -232,12 +216,38 @@ void main() {
       expect(find.byType(L14SyncCenterScreen), findsOneWidget);
     });
 
+    testWidgets('log out returns to the role screen and clears saved role', (
+      tester,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(360, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+
+      await tester.pumpWidget(_buildDrawerApp(fixedNow: fixedNow));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byIcon(Icons.menu_rounded));
+      await tester.pumpAndSettle();
+      final drawerScroll = find.descendant(
+        of: find.byType(KuralviDrawer),
+        matching: find.byType(Scrollable),
+      );
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('drawer_logout')),
+        150,
+        scrollable: drawerScroll,
+      );
+      await tester.tap(find.byKey(const Key('drawer_logout')));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Who is using this phone?'), findsOneWidget);
+      expect(find.byKey(const Key('drawer_logout')), findsNothing);
+    });
+
     testWidgets('renders cleanly at 200% text scale', (tester) async {
       await tester.binding.setSurfaceSize(const Size(360, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
       await tester.pumpWidget(
-        _buildDrawerApp(fixedNow: fixedNow, demoMode: true, textScale: 2),
+        _buildDrawerApp(fixedNow: fixedNow, textScale: 2),
       );
       await tester.pumpAndSettle();
 

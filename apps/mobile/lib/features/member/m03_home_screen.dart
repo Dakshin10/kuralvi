@@ -6,7 +6,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart' show Ok, OrderStatus, Role;
 import 'package:kuralvi_l10n/kuralvi_l10n.dart';
-import 'package:kuralvi_mobile/app/demo_config.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/shells.dart';
 import 'package:kuralvi_mobile/core/repositories/role_scoped_repository.dart';
@@ -302,7 +301,6 @@ class _M03HomeScreenState extends ConsumerState<M03HomeScreen> {
           onBellPressed: () => context.go('/m/messages'),
           readAloudSemanticLabel: l10n.readAloud,
           onReadAloud: () => unawaited(speakUiSummary(ref, spokenSummary)),
-          onTitleLongPress: () => showKuralviDemoSheet(context, ref),
           titleWidget: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -355,7 +353,8 @@ class _M03HomeScreenState extends ConsumerState<M03HomeScreen> {
           illustration: const _MemberCraftIllustration(),
         );
 
-        final showSavedChip = !online ||
+        final showSavedChip =
+            !online ||
             (syncState != SyncVisualState.synced &&
                 syncState != SyncVisualState.delivered);
 
@@ -724,7 +723,7 @@ class _M03HomeScreenState extends ConsumerState<M03HomeScreen> {
     if (assignments.isEmpty) {
       return isTa
           ? 'வணக்கம் $firstName. இன்னும் வேலை இல்லை. '
-              '₹$formattedEarned சம்பாதித்துள்ளீர்கள்.'
+                '₹$formattedEarned சம்பாதித்துள்ளீர்கள்.'
           : 'Vanakkam $firstName. No work yet. You earned ₹$formattedEarned.';
     }
     final first = assignments.first;
@@ -774,7 +773,7 @@ class _WorkTodayCard extends StatelessWidget {
                   ),
                   child: const Icon(
                     Icons.shopping_bag_outlined,
-                    color: KuralviColors.danger,
+                    color: KuralviColors.accent,
                     size: 22,
                   ),
                 ),
@@ -824,9 +823,9 @@ class _WorkTodayCard extends StatelessWidget {
             Text(
               isTa
                   ? '${assignment.daysLeft} நாள் மீதம் · தினமும் '
-                      '${assignment.perDayTarget} ${assignment.unit} இலக்கு'
+                        '${assignment.perDayTarget} ${assignment.unit} இலக்கு'
                   : '${assignment.daysLeft} days left · aim for '
-                      '${assignment.perDayTarget} ${assignment.unit} a day',
+                        '${assignment.perDayTarget} ${assignment.unit} a day',
               style: KuralviTypography.caption,
             ),
             const SizedBox(height: KuralviSpacing.s12),

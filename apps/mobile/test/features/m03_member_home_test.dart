@@ -25,11 +25,8 @@ ProviderContainer _makeContainer({
   return ProviderContainer(
     overrides: [
       activeProfileProvider.overrideWith(
-        (ref) => ActiveProfile(
-          id: profileId,
-          name: profileName,
-          role: Role.member,
-        ),
+        (ref) =>
+            ActiveProfile(id: profileId, name: profileName, role: Role.member),
       ),
       localeProvider.overrideWith((ref) => const Locale('en')),
       nowProvider.overrideWithValue(() => fixedNow),
@@ -106,10 +103,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.longPress(earningsTile);
       await tester.pump();
-      expect(
-        container.read(lastSpokenTextProvider),
-        'My Earnings. ₹4,200.',
-      );
+      expect(container.read(lastSpokenTextProvider), 'My Earnings. ₹4,200.');
     },
   );
 

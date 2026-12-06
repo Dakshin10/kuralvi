@@ -182,6 +182,11 @@ final class OpWriteExecutor {
 class KuralviDatabase extends _$KuralviDatabase {
   KuralviDatabase(super.e);
 
+  factory KuralviDatabase.inMemory() {
+    ensureSqliteLibraryLoaded();
+    return KuralviDatabase.forTesting(NativeDatabase.memory());
+  }
+
   KuralviDatabase.forTesting(super.e);
 
   @override
@@ -1041,6 +1046,13 @@ class KuralviDatabase extends _$KuralviDatabase {
       status: status,
     ),
   );
+}
+
+/// Ensures Android resolves SQLite via the bundled SQLCipher library.
+void ensureSqliteLibraryLoaded() {
+  if (Platform.isAndroid) {
+    open.overrideFor(OperatingSystem.android, openCipherOnAndroid);
+  }
 }
 
 /// Opens an encrypted SQLCipher Drift database (`docs/08`, `docs/16` §4).

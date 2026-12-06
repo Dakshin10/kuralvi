@@ -5,7 +5,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_l10n/kuralvi_l10n.dart';
-import 'package:kuralvi_mobile/app/demo_config.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/data/models/models.dart';
 import 'package:kuralvi_mobile/data/repositories/repositories.dart';
@@ -14,15 +13,22 @@ import 'package:kuralvi_mobile/widgets/kuralvi_widgets.dart';
 
 /// First-launch onboarding: two-step PageView (Language -> Who are you?).
 class S01LanguageScreen extends ConsumerStatefulWidget {
-  const S01LanguageScreen({super.key});
+  const S01LanguageScreen({this.startAtRole = false, super.key});
+
+  /// Skips the language step (used after log out).
+  final bool startAtRole;
 
   @override
   ConsumerState<S01LanguageScreen> createState() => _S01LanguageScreenState();
 }
 
 class _S01LanguageScreenState extends ConsumerState<S01LanguageScreen> {
-  final PageController _pageController = PageController();
-  String? _selectedLanguage;
+  late final PageController _pageController = PageController(
+    initialPage: widget.startAtRole ? 1 : 0,
+  );
+  late String? _selectedLanguage = widget.startAtRole
+      ? ref.read(localeProvider).languageCode
+      : null;
   bool _openingPicker = false;
 
   @override
@@ -31,10 +37,7 @@ class _S01LanguageScreenState extends ConsumerState<S01LanguageScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(
-        speakUiSummary(
-          ref,
-          'Choose your language. மொழியைத் தேர்ந்தெடுங்கள்',
-        ),
+        speakUiSummary(ref, 'Choose your language. மொழியைத் தேர்ந்தெடுங்கள்'),
       );
     });
   }
@@ -90,9 +93,8 @@ class _S01LanguageScreenState extends ConsumerState<S01LanguageScreen> {
           .toList(growable: false);
       if (!mounted) return;
 
-      final isTa = (_selectedLanguage ??
-              ref.read(localeProvider).languageCode) ==
-          'ta';
+      final isTa =
+          (_selectedLanguage ?? ref.read(localeProvider).languageCode) == 'ta';
       final sheetTitle = role == MemberRole.leader
           ? (isTa ? 'தலைவியைத் தேர்ந்தெடுக்கவும்' : 'Select Group Leader')
           : (isTa ? 'உங்கள் பெயரைத் தேர்ந்தெடுக்கவும்' : 'Select your profile');
@@ -178,16 +180,18 @@ class _S01LanguageScreenState extends ConsumerState<S01LanguageScreen> {
           _selectedLanguage ?? ref.read(localeProvider).languageCode;
       final domainRole = role == MemberRole.leader ? Role.leader : Role.member;
 
-      await ref.read(launchPreferencesStoreProvider).save(
-        LaunchPreferences(
-          languageCode: langCode,
-          role: domainRole,
-          memberId: picked.id,
-          memberName: picked.name,
-          groupId: shg.id,
-          groupName: shg.name,
-        ),
-      );
+      await ref
+          .read(launchPreferencesStoreProvider)
+          .save(
+            LaunchPreferences(
+              languageCode: langCode,
+              role: domainRole,
+              memberId: picked.id,
+              memberName: picked.name,
+              groupId: shg.id,
+              groupName: shg.name,
+            ),
+          );
       if (!mounted) return;
 
       ref.read(localeProvider.notifier).state = Locale(langCode);
@@ -199,6 +203,11 @@ class _S01LanguageScreenState extends ConsumerState<S01LanguageScreen> {
         groupName: shg.name,
       );
       context.go(role == MemberRole.leader ? '/l/home' : '/m/home');
+    } on Object catch (err) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open profile picker: $err')),
+      );
     } finally {
       if (mounted) {
         setState(() => _openingPicker = false);
@@ -219,10 +228,7 @@ class _S01LanguageScreenState extends ConsumerState<S01LanguageScreen> {
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
             stops: [0.0, 0.42],
-            colors: [
-              KuralviColors.primaryLight,
-              KuralviColors.background,
-            ],
+            colors: [KuralviColors.primaryLight, KuralviColors.background],
           ),
         ),
         child: SafeArea(
@@ -244,9 +250,6 @@ class _S01LanguageScreenState extends ConsumerState<S01LanguageScreen> {
     KuralviLocalizations l10n, {
     required bool isTa,
   }) {
-    final moreCaption = isTa
-        ? 'மேலும் மொழிகள் விரைவில் (இந்தி, தெலுங்கு)'
-        : 'More languages coming soon (Hindi, Telugu)';
     final continueLabel = isTa ? l10n.s01Continue : 'Continue';
 
     return ListView(
@@ -256,7 +259,6 @@ class _S01LanguageScreenState extends ConsumerState<S01LanguageScreen> {
         Center(
           child: GestureDetector(
             key: const Key('s01_logo_mark'),
-            onLongPress: () => showKuralviDemoSheet(context, ref),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -265,10 +267,7 @@ class _S01LanguageScreenState extends ConsumerState<S01LanguageScreen> {
                   showLabel: false,
                   semanticLabel: 'Kuralvi',
                   onPressed: () => unawaited(
-                    speakUiSummary(
-                      ref,
-                      'Kuralvi. உங்கள் குழு, உங்கள் குரல்',
-                    ),
+                    speakUiSummary(ref, 'Kuralvi. உங்கள் குழு, உங்கள் குரல்'),
                   ),
                 ),
                 const SizedBox(height: KuralviSpacing.s12),
@@ -315,12 +314,7 @@ class _S01LanguageScreenState extends ConsumerState<S01LanguageScreen> {
           onSpeakTap: () => unawaited(_speakLanguageName('en')),
         ),
         const SizedBox(height: KuralviSpacing.s12),
-        Text(
-          moreCaption,
-          style: KuralviTypography.caption,
-          textAlign: TextAlign.center,
-        ),
-        const SizedBox(height: KuralviSpacing.s24),
+        const SizedBox(height: KuralviSpacing.s12),
         PrimaryButton(
           key: const Key('s01_continue_btn'),
           label: continueLabel,
@@ -460,9 +454,7 @@ class _LanguageCard extends StatelessWidget {
                         : KuralviColors.textSecondary,
                   ),
                   const SizedBox(width: KuralviSpacing.s16),
-                  Expanded(
-                    child: Text(label, style: KuralviTypography.title),
-                  ),
+                  Expanded(child: Text(label, style: KuralviTypography.title)),
                   IconButton(
                     key: speakerKey,
                     onPressed: onSpeakTap,
@@ -532,11 +524,7 @@ class _RoleChoiceCard extends StatelessWidget {
                       color: KuralviColors.surface,
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(
-                      icon,
-                      size: 30,
-                      color: KuralviColors.primary,
-                    ),
+                    child: Icon(icon, size: 30, color: KuralviColors.primary),
                   ),
                   const SizedBox(height: KuralviSpacing.s16),
                   Text(

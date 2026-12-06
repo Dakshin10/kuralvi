@@ -85,8 +85,7 @@ class _S08HelpScreenState extends ConsumerState<S08HelpScreen> {
                     const SizedBox(height: KuralviSpacing.s8),
                     Text(clips[i].script, style: KuralviTypography.caption),
                     const SizedBox(height: KuralviSpacing.s12),
-                    if (_playingClipIndex == i)
-                      const KProgressBar(value: 0.6),
+                    if (_playingClipIndex == i) const KProgressBar(value: 0.6),
                     const SizedBox(height: KuralviSpacing.s8),
                     OutlinedButton.icon(
                       onPressed: () => _playClip(i, clips[i].script),

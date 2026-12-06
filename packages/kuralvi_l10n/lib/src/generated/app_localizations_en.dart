@@ -128,9 +128,6 @@ class KuralviLocalizationsEn extends KuralviLocalizations {
   String get roleOperator => 'Helper';
 
   @override
-  String get switchProfile => 'Switch profile';
-
-  @override
   String get exitPrompt => 'Exit Kuralvi?';
 
   @override
@@ -140,13 +137,7 @@ class KuralviLocalizationsEn extends KuralviLocalizations {
   String get helpTitle => 'Help';
 
   @override
-  String get componentGalleryTitle => 'Component Gallery (Debug)';
-
-  @override
   String get quorumTitle => 'Group Approval Checklist';
-
-  @override
-  String get s01MoreLanguagesComing => 'More languages: coming';
 
   @override
   String get s01Continue => 'Continue';
@@ -174,7 +165,7 @@ class KuralviLocalizationsEn extends KuralviLocalizations {
   String get s02QrPayloadLabel => 'Leader QR bundle';
 
   @override
-  String get s02ScanOfflineQr => 'Scan offline QR bundle (demo)';
+  String get s02ScanOfflineQr => 'Scan offline QR bundle';
 
   @override
   String get s02JoinGroupButton => 'Join group';
@@ -291,9 +282,6 @@ class KuralviLocalizationsEn extends KuralviLocalizations {
   String get s07ChangePin => 'Change PIN';
 
   @override
-  String get s07DisclosuresTitle => 'Mocks & Integrations Disclosure';
-
-  @override
   String get s07GrievanceContact =>
       'Grievance contact: support@kuralvi.in (Prototype)';
 
@@ -408,10 +396,6 @@ class KuralviLocalizationsEn extends KuralviLocalizations {
   String get m11Title => 'My Records';
 
   @override
-  String get m11RoadmapCopy =>
-      'Coming soon — will connect to your SHG savings and loan records (LokOS).';
-
-  @override
   String get m12Title => 'More';
 
   @override
@@ -447,9 +431,6 @@ class KuralviLocalizationsEn extends KuralviLocalizations {
 
   @override
   String get l01MembersActive => 'Active Members';
-
-  @override
-  String get l01SoonBadge => 'Soon';
 
   @override
   String get l02Title => 'Voice Order Intake';

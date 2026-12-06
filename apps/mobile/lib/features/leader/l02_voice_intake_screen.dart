@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kuralvi_l10n/kuralvi_l10n.dart';
-import 'package:kuralvi_mobile/app/demo_config.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/core/voice/nlu/grammar.dart';
 import 'package:kuralvi_mobile/core/voice/recorder/voice_recorder.dart';
@@ -307,7 +306,6 @@ class _L02VoiceIntakeScreenState extends ConsumerState<L02VoiceIntakeScreen> {
   @override
   Widget build(BuildContext context) {
     final isTa = ref.watch(localeProvider).languageCode == 'ta';
-    final demoMode = ref.watch(demoModeProvider);
     final cloudOnline = _isCloudMode;
 
     final statusCaption = switch (_orbState) {
@@ -350,16 +348,13 @@ class _L02VoiceIntakeScreenState extends ConsumerState<L02VoiceIntakeScreen> {
                     ),
                     const SizedBox(width: KuralviSpacing.s12),
                     Expanded(
-                      child: GestureDetector(
-                        onLongPress: () => showKuralviDemoSheet(context, ref),
-                        child: Text(
-                          'SHG Assistant',
-                          style: KuralviTypography.title.copyWith(
-                            color: KuralviColors.onPrimary,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                      child: Text(
+                        'SHG Assistant',
+                        style: KuralviTypography.title.copyWith(
+                          color: KuralviColors.onPrimary,
                         ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
                     IconButton(
@@ -565,23 +560,6 @@ class _L02VoiceIntakeScreenState extends ConsumerState<L02VoiceIntakeScreen> {
                               isTa ? 'தட்டச்சு செய்ய' : 'Type instead',
                             ),
                           ),
-                          if (demoMode)
-                            TextButton(
-                              key: const Key('l02_use_sample_btn'),
-                              onPressed: () => unawaited(
-                                _parseAndNavigate(
-                                  L02VoiceIntakeScreen.sampleTamilUtterance,
-                                ),
-                              ),
-                              style: TextButton.styleFrom(
-                                foregroundColor: KuralviColors.onPrimary,
-                                minimumSize: const Size(
-                                  KuralviSpacing.minTouchTarget,
-                                  KuralviSpacing.minTouchTarget,
-                                ),
-                              ),
-                              child: const Text('Use sample'),
-                            ),
                         ],
                       ),
                     ),

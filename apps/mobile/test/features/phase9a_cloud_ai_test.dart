@@ -316,10 +316,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(container.read(cloudAiBudgetExhaustedProvider), isTrue);
-    expect(
-      find.byKey(const Key('m07_local_fallback_badge')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const Key('m07_local_fallback_badge')), findsOneWidget);
   });
 
   testWidgets('M04 stays usable on budget exhaustion & L15 drafts AI', (

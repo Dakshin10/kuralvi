@@ -335,12 +335,6 @@ abstract class KuralviLocalizations {
   /// **'உதவியாளர்'**
   String get roleOperator;
 
-  /// No description provided for @switchProfile.
-  ///
-  /// In ta, this message translates to:
-  /// **'சுயவிவரத்தை மாற்று'**
-  String get switchProfile;
-
   /// No description provided for @exitPrompt.
   ///
   /// In ta, this message translates to:
@@ -359,23 +353,11 @@ abstract class KuralviLocalizations {
   /// **'உதவி'**
   String get helpTitle;
 
-  /// No description provided for @componentGalleryTitle.
-  ///
-  /// In ta, this message translates to:
-  /// **'கூறு காட்சியகம் (Debug)'**
-  String get componentGalleryTitle;
-
   /// No description provided for @quorumTitle.
   ///
   /// In ta, this message translates to:
   /// **'குழு ஒப்புதல் பட்டியல்'**
   String get quorumTitle;
-
-  /// No description provided for @s01MoreLanguagesComing.
-  ///
-  /// In ta, this message translates to:
-  /// **'மேலும் மொழிகள்: விரைவில்'**
-  String get s01MoreLanguagesComing;
 
   /// No description provided for @s01Continue.
   ///
@@ -428,7 +410,7 @@ abstract class KuralviLocalizations {
   /// No description provided for @s02ScanOfflineQr.
   ///
   /// In ta, this message translates to:
-  /// **'ஆஃப்லைன் QR ஸ்கேன் (மாதிரி)'**
+  /// **'ஆஃப்லைன் QR ஸ்கேன்'**
   String get s02ScanOfflineQr;
 
   /// No description provided for @s02JoinGroupButton.
@@ -653,12 +635,6 @@ abstract class KuralviLocalizations {
   /// **'PIN மாற்றவும்'**
   String get s07ChangePin;
 
-  /// No description provided for @s07DisclosuresTitle.
-  ///
-  /// In ta, this message translates to:
-  /// **'மாதிரி மற்றும் ஒருங்கிணைப்பு விவரங்கள்'**
-  String get s07DisclosuresTitle;
-
   /// No description provided for @s07GrievanceContact.
   ///
   /// In ta, this message translates to:
@@ -869,12 +845,6 @@ abstract class KuralviLocalizations {
   /// **'என் பதிவுகள்'**
   String get m11Title;
 
-  /// No description provided for @m11RoadmapCopy.
-  ///
-  /// In ta, this message translates to:
-  /// **'விரைவில் வரும் — உங்கள் சுயஉதவிக் குழு (LokOS) சேமிப்பு மற்றும் கடன் விவரங்களுடன் இணைக்கப்படும்.'**
-  String get m11RoadmapCopy;
-
   /// No description provided for @m12Title.
   ///
   /// In ta, this message translates to:
@@ -940,12 +910,6 @@ abstract class KuralviLocalizations {
   /// In ta, this message translates to:
   /// **'செயல் உறுப்பினர்கள்'**
   String get l01MembersActive;
-
-  /// No description provided for @l01SoonBadge.
-  ///
-  /// In ta, this message translates to:
-  /// **'விரைவில்'**
-  String get l01SoonBadge;
 
   /// No description provided for @l02Title.
   ///

@@ -153,19 +153,19 @@ class _M01ProfilePickerScreenState
             runSpacing: KuralviSpacing.s12,
             children: [
               if (_members.isEmpty)
-                for (final demo in const [
+                for (final entry in const [
                   ('mem_meena', 'Meena', Role.member),
                   ('mem_revathi', 'Revathi', Role.member),
                   ('mem_kavitha', 'Kavitha', Role.leader),
                 ])
                   _AvatarTile(
-                    id: demo.$1,
-                    name: demo.$2,
-                    roleLabel: demo.$3.name,
-                    selected: _selectedMemberId == demo.$1,
+                    id: entry.$1,
+                    name: entry.$2,
+                    roleLabel: entry.$3.name,
+                    selected: _selectedMemberId == entry.$1,
                     onTap: () {
                       setState(() {
-                        _selectedMemberId = demo.$1;
+                        _selectedMemberId = entry.$1;
                         _errorText = null;
                         _locked = false;
                       });
@@ -258,7 +258,7 @@ class _AvatarTile extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              MemberAvatar(name: name, size: 44),
+              MemberAvatar(name: name),
               const SizedBox(height: KuralviSpacing.s4),
               Text(name, style: KuralviTypography.body),
             ],

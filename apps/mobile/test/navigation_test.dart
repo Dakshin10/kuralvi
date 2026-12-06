@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_mobile/app/bootstrap.dart';
-import 'package:kuralvi_mobile/app/demo_config.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/router.dart';
 import 'package:kuralvi_mobile/features/leader/l01_leader_home_screen.dart';
@@ -21,7 +20,6 @@ import 'package:kuralvi_mobile/features/leader/l12_orders_list_screen.dart';
 import 'package:kuralvi_mobile/features/leader/l13_assisted_entry_screen.dart';
 import 'package:kuralvi_mobile/features/leader/l14_sync_center_screen.dart';
 import 'package:kuralvi_mobile/features/leader/l15_announcements_screen.dart';
-import 'package:kuralvi_mobile/features/leader/l16_more_screen.dart';
 import 'package:kuralvi_mobile/features/leader/l17_rules_approvers_screen.dart';
 import 'package:kuralvi_mobile/features/leader/l18_activity_feed_screen.dart';
 import 'package:kuralvi_mobile/features/leader/l19_payments_screen.dart';
@@ -35,8 +33,6 @@ import 'package:kuralvi_mobile/features/member/m08_dispute_screen.dart';
 import 'package:kuralvi_mobile/features/member/m09_agree_payout_screen.dart';
 import 'package:kuralvi_mobile/features/member/m10_messages_screen.dart';
 import 'package:kuralvi_mobile/features/member/m11_records_screen.dart';
-import 'package:kuralvi_mobile/features/member/m12_more_screen.dart';
-import 'package:kuralvi_mobile/features/shared/component_gallery_screen.dart';
 import 'package:kuralvi_mobile/features/shared/m05_voice_capture_modal.dart';
 import 'package:kuralvi_mobile/features/shared/s01_language_screen.dart';
 import 'package:kuralvi_mobile/features/shared/s02_join_create_screen.dart';
@@ -192,7 +188,6 @@ void main() {
         ('/m/earnings/led_1/agree', M09AgreePayoutScreen),
         ('/m/messages', M10MessagesScreen),
         ('/m/records', M11RecordsScreen),
-        ('/m/more', M12MoreScreen),
       ];
 
       for (final (route, expectedType) in memberRoutes) {
@@ -228,7 +223,6 @@ void main() {
         ('/l/group/mem_1', L11MemberDetailScreen),
         ('/l/group/assist', L13AssistedEntryScreen),
         ('/l/payments', L19PaymentsScreen),
-        ('/l/more', L16MoreScreen),
         ('/l/sync', L14SyncCenterScreen),
         ('/l/announce', L15AnnouncementsScreen),
         ('/l/rules', L17RulesApproversScreen),
@@ -267,96 +261,13 @@ void main() {
       }
     });
 
-    testWidgets('/gallery renders all widgets with no overflow at 200% scale', (
+    testWidgets('centre FAB shows on /m/home and not on report progress', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(360, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      await tester.pumpWidget(
-        const ProviderScope(
-          key: ValueKey('gallery_scope'),
-          child: MediaQuery(
-            data: MediaQueryData(
-              size: Size(360, 800),
-              textScaler: TextScaler.linear(2),
-            ),
-            child: KuralviMobileApp(
-              key: ValueKey('gallery_app'),
-              initialLocation: '/gallery',
-            ),
-          ),
-        ),
-      );
-      await tester.pump(const Duration(milliseconds: 300));
-      expect(tester.takeException(), isNull);
-      expect(find.byType(ComponentGalleryScreen), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.byType(GreetingCard),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.byType(GreetingCard), findsOneWidget);
-      await tester.scrollUntilVisible(
-        find.text('Pending Payouts (> 0)'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.byType(StatTile), findsAtLeastNWidgets(4));
-      await tester.scrollUntilVisible(
-        find.text('Paid'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.byType(StatusPill), findsAtLeastNWidgets(5));
-      await tester.scrollUntilVisible(
-        find.byType(PinPad),
-        250,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(tester.takeException(), isNull);
-    });
-
-    testWidgets('kDemoMode gates demo links and centre FAB hides on /m/work', (
-      tester,
-    ) async {
-      await tester.binding.setSurfaceSize(const Size(360, 800));
-      addTearDown(() => tester.binding.setSurfaceSize(null));
-      expect(kDemoMode, isFalse);
-
-      // S01 never shows visible Demo Sim / Gallery text links directly
-      await tester.pumpWidget(
-        const ProviderScope(
-          key: ValueKey('demo_off_scope'),
-          child: KuralviMobileApp(key: ValueKey('demo_off_app')),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Demo Sim'), findsNothing);
-      expect(find.text('Component Gallery (Debug)'), findsNothing);
-
-      // With kDemoMode = false, long-pressing logo does not open demo sheet
-      await tester.longPress(find.byKey(const Key('s01_logo_mark')));
-      await tester.pumpAndSettle();
-      expect(find.text('Demo Simulation Menu'), findsNothing);
-
-      // With demoModeProvider = true, text links are still hidden on S01,
-      // and long-pressing the logo opens the hidden demo sheet
-      await tester.pumpWidget(
-        ProviderScope(
-          key: const ValueKey('demo_on_scope'),
-          overrides: [demoModeProvider.overrideWith((ref) => true)],
-          child: const KuralviMobileApp(key: ValueKey('demo_on_app')),
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(find.text('Demo Sim'), findsNothing);
-      expect(find.text('Component Gallery (Debug)'), findsNothing);
-      await tester.longPress(find.byKey(const Key('s01_logo_mark')));
-      await tester.pumpAndSettle();
-      expect(find.text('Demo Simulation Menu'), findsOneWidget);
-
-      // Centre VoiceOrb FAB visible on /m/home, hidden on /m/work
+      // Centre VoiceOrb FAB visible on /m/home, hidden on report progress
       await tester.pumpWidget(
         const ProviderScope(
           key: ValueKey('fab_home_scope'),

@@ -96,7 +96,6 @@ class _S06MicTestScreenState extends ConsumerState<S06MicTestScreen> {
           const SizedBox(height: KuralviSpacing.s20),
           Center(
             child: VoiceOrb(
-              state: VoiceOrbState.idle,
               onPressed: () => _runMicTest(
                 forcePass: _failures == 0 && (_platformSttReady ?? false),
               ),

@@ -51,7 +51,7 @@ class _L00LeaderSetupScreenState extends ConsumerState<L00LeaderSetupScreen> {
       return;
     }
     if (otp != '123456') {
-      setState(() => _errorText = 'Simulated OTP requires Demo code 123456.');
+      setState(() => _errorText = 'Simulated OTP requires Code 123456.');
       return;
     }
 
@@ -125,7 +125,7 @@ class _L00LeaderSetupScreenState extends ConsumerState<L00LeaderSetupScreen> {
                   ),
                   const SizedBox(height: KuralviSpacing.s8),
                   Text(
-                    'Demo code 123456',
+                    'Code 123456',
                     style: KuralviTypography.body.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -209,21 +209,17 @@ class _L00LeaderSetupScreenState extends ConsumerState<L00LeaderSetupScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Quick Rules',
-                    style: KuralviTypography.title,
-                  ),
+                  const Text('Quick Rules', style: KuralviTypography.title),
                   const SizedBox(height: KuralviSpacing.s8),
                   SegmentedTabs<int>(
                     selected: _disputeWindowSeconds,
-                    onChanged: (v) =>
-                        setState(() => _disputeWindowSeconds = v),
+                    onChanged: (v) => setState(() => _disputeWindowSeconds = v),
                     items: const [
                       SegmentedTabItem(
                         value: 172800,
                         label: '48 hours (Standard)',
                       ),
-                      SegmentedTabItem(value: 120, label: '2 min (Demo)'),
+                      SegmentedTabItem(value: 120, label: '2 min'),
                     ],
                   ),
                   const SizedBox(height: KuralviSpacing.s8),

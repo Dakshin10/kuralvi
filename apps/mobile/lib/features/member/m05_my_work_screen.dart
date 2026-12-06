@@ -54,10 +54,7 @@ final class _FinishedWorkItem {
 }
 
 final class _MyWorkViewData {
-  const _MyWorkViewData({
-    required this.active,
-    required this.finished,
-  });
+  const _MyWorkViewData({required this.active, required this.finished});
 
   final List<_ActiveWorkItem> active;
   final List<_FinishedWorkItem> finished;
@@ -183,7 +180,8 @@ class _M05MyWorkScreenState extends ConsumerState<M05MyWorkScreen> {
           title: isTa ? 'என் வேலை' : 'My Work',
           spokenSummary: spokenSummary,
           isTabRoot: true,
-          body: snapshot.connectionState == ConnectionState.waiting &&
+          body:
+              snapshot.connectionState == ConnectionState.waiting &&
                   data == null
               ? const Center(child: CircularProgressIndicator())
               : ListView(
@@ -203,14 +201,10 @@ class _M05MyWorkScreenState extends ConsumerState<M05MyWorkScreen> {
                           item: item,
                           isTa: isTa,
                           onSpeak: () => unawaited(
-                            speakUiSummary(
-                              ref,
-                              _cardSpeech(item, isTa: isTa),
-                            ),
+                            speakUiSummary(ref, _cardSpeech(item, isTa: isTa)),
                           ),
-                          onUpdateProgress: () => context.push(
-                            '/m/work/${item.order.id}/report',
-                          ),
+                          onUpdateProgress: () =>
+                              context.push('/m/work/${item.order.id}/report'),
                         ),
                         const SizedBox(height: KuralviSpacing.cardGap),
                       ],
@@ -245,9 +239,9 @@ class _M05MyWorkScreenState extends ConsumerState<M05MyWorkScreen> {
                                       child: Text(
                                         isTa
                                             ? 'முடித்த வேலைகள் '
-                                                '(${finished.length})'
+                                                  '(${finished.length})'
                                             : 'Finished work '
-                                                '(${finished.length})',
+                                                  '(${finished.length})',
                                         style: KuralviTypography.subtitle,
                                       ),
                                     ),
@@ -267,10 +261,7 @@ class _M05MyWorkScreenState extends ConsumerState<M05MyWorkScreen> {
                                   height: 1,
                                   color: KuralviColors.border,
                                 ),
-                                _FinishedWorkRow(
-                                  item: finished[i],
-                                  isTa: isTa,
-                                ),
+                                _FinishedWorkRow(item: finished[i], isTa: isTa),
                               ],
                           ],
                         ),
@@ -288,9 +279,7 @@ class _M05MyWorkScreenState extends ConsumerState<M05MyWorkScreen> {
     required bool isTa,
   }) {
     if (active.isEmpty) {
-      return isTa
-          ? 'என் வேலை. இன்னும் வேலை இல்லை.'
-          : 'My Work. No work yet.';
+      return isTa ? 'என் வேலை. இன்னும் வேலை இல்லை.' : 'My Work. No work yet.';
     }
     final first = active.first;
     return _cardSpeech(first, isTa: isTa);
@@ -397,10 +386,7 @@ class _ActiveWorkCard extends StatelessWidget {
                   style: KuralviTypography.display,
                 ),
                 const SizedBox(height: KuralviSpacing.s12),
-                KProgressBar(
-                  value: item.progress,
-                  isBehind: item.isBehind,
-                ),
+                KProgressBar(value: item.progress, isBehind: item.isBehind),
                 const SizedBox(height: KuralviSpacing.s8),
                 Row(
                   children: [
@@ -436,9 +422,9 @@ class _ActiveWorkCard extends StatelessWidget {
                       child: Text(
                         isTa
                             ? 'கடைசி நாள் ${_formatShortDate(order.deadline)} '
-                                '(${item.daysLeft} நாள் மீதம்)'
+                                  '(${item.daysLeft} நாள் மீதம்)'
                             : 'Deadline ${_formatShortDate(order.deadline)} '
-                                '(${item.daysLeft} days left)',
+                                  '(${item.daysLeft} days left)',
                         style: KuralviTypography.caption,
                       ),
                     ),
@@ -457,10 +443,10 @@ class _ActiveWorkCard extends StatelessWidget {
                       child: Text(
                         isTa
                             ? 'ஒரு $singularUnit ₹${order.ratePerUnit} · '
-                                'மொத்தம் ₹${_formatInr(item.totalEarnInr)}'
+                                  'மொத்தம் ₹${_formatInr(item.totalEarnInr)}'
                             : '₹${order.ratePerUnit} per $singularUnit · '
-                                'you will earn '
-                                '₹${_formatInr(item.totalEarnInr)}',
+                                  'you will earn '
+                                  '₹${_formatInr(item.totalEarnInr)}',
                         style: KuralviTypography.caption.copyWith(
                           color: KuralviColors.textPrimary,
                           fontWeight: FontWeight.w600,
@@ -484,11 +470,11 @@ class _ActiveWorkCard extends StatelessWidget {
                     child: Text(
                       isTa
                           ? 'கொஞ்சம் பின்தங்கியுள்ளீர்கள். தினமும் '
-                              '${item.perDayTarget} ${order.unit} செய்தால் '
-                              'சரியான நேரத்தில் முடிக்கலாம்.'
+                                '${item.perDayTarget} ${order.unit} செய்தால் '
+                                'சரியான நேரத்தில் முடிக்கலாம்.'
                           : 'You are a little behind. '
-                              '${item.perDayTarget} ${order.unit} a day '
-                              'will finish on time.',
+                                '${item.perDayTarget} ${order.unit} a day '
+                                'will finish on time.',
                       style: KuralviTypography.caption.copyWith(
                         color: KuralviColors.warning500,
                         fontWeight: FontWeight.w600,

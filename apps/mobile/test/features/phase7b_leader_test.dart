@@ -154,7 +154,6 @@ void main() {
         '/l/group/mem_meena',
         '/l/group/assist',
         '/l/payments',
-        '/l/more',
         '/l/sync',
         '/l/announce',
         '/l/rules',

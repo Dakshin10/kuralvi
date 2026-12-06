@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kuralvi_api/kuralvi_api.dart';
@@ -284,7 +283,7 @@ final nowProvider = Provider<DateTime Function()>((ref) {
 });
 
 final appDbProvider = Provider<KuralviDatabase>((ref) {
-  final db = KuralviDatabase.forTesting(NativeDatabase.memory());
+  final db = KuralviDatabase.inMemory();
   ref.onDispose(() => unawaited(db.close()));
   return db;
 });

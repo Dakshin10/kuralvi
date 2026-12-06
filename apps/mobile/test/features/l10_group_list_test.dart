@@ -132,7 +132,7 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.byKey(const Key('l10_profile_sheet')), findsOneWidget);
-        expect(find.text('UPI: me***@mockupi'), findsOneWidget);
+        expect(find.text('UPI: me***@okaxis'), findsOneWidget);
         expect(find.text('Earnings this month'), findsOneWidget);
         expect(find.text('Last 3 progress reports'), findsOneWidget);
         expect(
@@ -164,7 +164,9 @@ void main() {
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('l10_member_mem_meena')));
         await tester.pumpAndSettle();
-        await tester.ensureVisible(find.byKey(const Key('l10_assign_work_btn')));
+        await tester.ensureVisible(
+          find.byKey(const Key('l10_assign_work_btn')),
+        );
         await tester.pumpAndSettle();
         await tester.tap(find.byKey(const Key('l10_assign_work_btn')));
         await tester.pumpAndSettle();

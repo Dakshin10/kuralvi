@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_l10n/kuralvi_l10n.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
@@ -193,9 +194,7 @@ class _M10MessagesScreenState extends ConsumerState<M10MessagesScreen> {
                 EmptyState(
                   icon: Icons.chat_bubble_outline_rounded,
                   title: isTa ? 'செய்திகள்' : 'Messages',
-                  hint: isTa
-                      ? 'புதிய செய்திகள் இல்லை.'
-                      : 'No messages yet.',
+                  hint: isTa ? 'புதிய செய்திகள் இல்லை.' : 'No messages yet.',
                 )
               else
                 for (final msg in visibleMessages) ...[
@@ -378,12 +377,14 @@ class _MessageThreadSheetState extends ConsumerState<_MessageThreadSheet> {
       final capture = await recorder.waitForStop();
       await recorder.dispose();
       _activeRecorder = null;
-      final outcome = await ref.read(sttRouterProvider).transcribeWithRetry(
-        pcm16Mono16k: capture.pcm16Mono16k,
-        cloudAiConsented: ref.read(appSettingsProvider).cloudAiConsented,
-        isOnline: online,
-        locale: widget.isTa ? 'ta-IN' : 'en-IN',
-      );
+      final outcome = await ref
+          .read(sttRouterProvider)
+          .transcribeWithRetry(
+            pcm16Mono16k: capture.pcm16Mono16k,
+            cloudAiConsented: ref.read(appSettingsProvider).cloudAiConsented,
+            isOnline: online,
+            locale: widget.isTa ? 'ta-IN' : 'en-IN',
+          );
       if (outcome.result.transcript.trim().isNotEmpty) {
         transcript = outcome.result.transcript.trim();
       }
@@ -487,8 +488,7 @@ class _MessageThreadSheetState extends ConsumerState<_MessageThreadSheet> {
                     IconButton(
                       key: Key('m10_bubble_speak_${msg.id}'),
                       tooltip: widget.isTa ? 'வாசிக்க' : 'Read aloud',
-                      onPressed: () =>
-                          unawaited(speakUiSummary(ref, msg.body)),
+                      onPressed: () => unawaited(speakUiSummary(ref, msg.body)),
                       icon: const Icon(
                         Icons.volume_up_rounded,
                         color: KuralviColors.primary,
@@ -524,6 +524,18 @@ class _MessageThreadSheetState extends ConsumerState<_MessageThreadSheet> {
                     ],
                   ),
                 ),
+              ),
+            ],
+            if (msg.body.startsWith('New order')) ...[
+              const SizedBox(height: KuralviSpacing.s12),
+              SecondaryButton(
+                key: const Key('m10_open_work_btn'),
+                label: widget.isTa ? 'என் வேலையைப் பார்' : 'Open My Work',
+                icon: Icons.work_outline_rounded,
+                onPressed: () {
+                  Navigator.of(context).pop();
+                  context.go('/m/work');
+                },
               ),
             ],
             const SizedBox(height: KuralviSpacing.s16),

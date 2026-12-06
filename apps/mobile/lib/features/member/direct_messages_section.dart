@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/data/models/models.dart';
 import 'package:kuralvi_mobile/theme/kuralvi_theme.dart';
@@ -26,6 +27,13 @@ class DirectMessagesSection extends ConsumerWidget {
       children: [
         for (final m in direct) ...[
           SectionCard(
+            onTap: () async {
+              await ref.read(kuralviRepositoryProvider).markMessageRead(m.id);
+              ref.read(dataRevisionProvider.notifier).state += 1;
+              if (m.body.startsWith('New order') && context.mounted) {
+                context.go('/m/work');
+              }
+            },
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

@@ -5,7 +5,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart' show Role;
-import 'package:kuralvi_mobile/app/demo_config.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/shells.dart';
 import 'package:kuralvi_mobile/data/models/models.dart';
@@ -119,7 +118,6 @@ class L01LeaderHomeScreen extends ConsumerWidget {
           hasUnreadNotifications: true,
           onBellPressed: () => context.push('/l/announce'),
           onReadAloud: () => unawaited(speakUiSummary(ref, spokenSummary)),
-          onTitleLongPress: () => showKuralviDemoSheet(context, ref),
           extraActions: [
             Container(
               margin: const EdgeInsets.only(right: KuralviSpacing.s4),
@@ -897,11 +895,7 @@ class _ThreeWomenIllustration extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             Icon(Icons.person_rounded, color: KuralviColors.accent, size: 22),
-            Icon(
-              Icons.person_rounded,
-              color: KuralviColors.primary,
-              size: 28,
-            ),
+            Icon(Icons.person_rounded, color: KuralviColors.primary, size: 28),
             Icon(Icons.person_rounded, color: KuralviColors.danger, size: 22),
           ],
         ),

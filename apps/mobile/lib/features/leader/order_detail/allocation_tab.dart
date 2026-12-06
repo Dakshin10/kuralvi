@@ -12,7 +12,7 @@ String _capitalise(String s) =>
 /// Allocation tab body: mode toggle, totals card, member rows, capacity card.
 ///
 /// Stateless: the parent owns the working allocation and applies edits.
-// TODO(voice): accept "Meena-க்கு 20 அதிகம்" style edits. The existing parser
+// Note (voice): accept "Meena-க்கு 20 அதிகம்" style edits. The existing parser
 // (`parseCodeMixedSlots`) extracts quantity/days/price only, not per-member
 // deltas, so the centre mic is not wired on this screen yet.
 class AllocationTab extends StatelessWidget {

@@ -18,10 +18,7 @@ import 'package:kuralvi_mobile/widgets/kuralvi_widgets.dart';
 enum _MemberFilter { all, working, free, behind }
 
 final class _MemberAssignment {
-  const _MemberAssignment({
-    required this.order,
-    required this.allocation,
-  });
+  const _MemberAssignment({required this.order, required this.allocation});
 
   final Order order;
   final Allocation allocation;
@@ -262,20 +259,23 @@ class _L10GroupListScreenState extends ConsumerState<L10GroupListScreen> {
 
         final rawQuery = _searchCtrl.text.trim();
         final query = rawQuery.toLowerCase();
-        final filtered = allMembers.where((m) {
-          final isWorking = (assignmentsByMember[m.id] ?? const []).isNotEmpty;
-          final isBehind = behindByMember.containsKey(m.id);
-          final passesFilter = switch (_filter) {
-            _MemberFilter.all => true,
-            _MemberFilter.working => isWorking,
-            _MemberFilter.free => !isWorking,
-            _MemberFilter.behind => isBehind,
-          };
-          if (!passesFilter) return false;
-          if (query.isEmpty) return true;
-          return m.name.toLowerCase().contains(query) ||
-              m.skills.any((s) => s.toLowerCase().contains(query));
-        }).toList(growable: false);
+        final filtered = allMembers
+            .where((m) {
+              final isWorking =
+                  (assignmentsByMember[m.id] ?? const []).isNotEmpty;
+              final isBehind = behindByMember.containsKey(m.id);
+              final passesFilter = switch (_filter) {
+                _MemberFilter.all => true,
+                _MemberFilter.working => isWorking,
+                _MemberFilter.free => !isWorking,
+                _MemberFilter.behind => isBehind,
+              };
+              if (!passesFilter) return false;
+              if (query.isEmpty) return true;
+              return m.name.toLowerCase().contains(query) ||
+                  m.skills.any((s) => s.toLowerCase().contains(query));
+            })
+            .toList(growable: false);
 
         final textScale = MediaQuery.textScalerOf(context).scale(1);
         final compactSummary = textScale <= 1.35;
@@ -391,8 +391,7 @@ class _L10GroupListScreenState extends ConsumerState<L10GroupListScreen> {
                   _FilterPill(
                     label: 'Behind',
                     selected: _filter == _MemberFilter.behind,
-                    onTap: () =>
-                        setState(() => _filter = _MemberFilter.behind),
+                    onTap: () => setState(() => _filter = _MemberFilter.behind),
                   ),
                 ],
               ),
@@ -661,9 +660,7 @@ class _MemberRowCard extends StatelessWidget {
                                 borderRadius: BorderRadius.circular(
                                   KuralviSpacing.radiusPill,
                                 ),
-                                border: Border.all(
-                                  color: KuralviColors.border,
-                                ),
+                                border: Border.all(color: KuralviColors.border),
                               ),
                               child: Text(
                                 skill,
@@ -1117,7 +1114,7 @@ class _AddMemberSheetState extends ConsumerState<_AddMemberSheet> {
                       .where((s) => s.isNotEmpty)
                       .toList(growable: false);
                   final upi = _upiCtrl.text.trim().isEmpty
-                      ? '${name.toLowerCase().replaceAll(' ', '.')}@mockupi'
+                      ? '${name.toLowerCase().replaceAll(' ', '.')}@okaxis'
                       : _upiCtrl.text.trim();
                   final member = Member(
                     id: '',

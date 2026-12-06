@@ -11,7 +11,7 @@ final class Payment {
     required this.amount,
     required this.status,
     this.paidAt,
-    this.method = 'UPI (mock)',
+    this.method = 'UPI',
   });
 
   factory Payment.fromJson(Map<String, Object?> json) => Payment(
@@ -23,7 +23,7 @@ final class Payment {
     paidAt: json['paidAt'] == null
         ? null
         : DateTime.parse(json['paidAt']! as String),
-    method: (json['method'] as String?) ?? 'UPI (mock)',
+    method: (json['method'] as String?) ?? 'UPI',
   );
 
   final String id;
