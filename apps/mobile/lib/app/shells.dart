@@ -10,13 +10,24 @@ import 'package:kuralvi_mobile/theme/kuralvi_theme.dart';
 import 'package:kuralvi_mobile/widgets/kuralvi_drawer.dart';
 import 'package:kuralvi_mobile/widgets/kuralvi_widgets.dart';
 
-String _syncStateWord(KuralviLocalizations l10n, SyncVisualState state) {
-  return switch (state) {
-    SyncVisualState.savedLocally => l10n.syncSavedLocally,
-    SyncVisualState.queued => l10n.syncQueued,
-    SyncVisualState.synced => l10n.syncSynced,
-    SyncVisualState.delivered => l10n.syncDelivered,
-  };
+/// Caps the text scale for single-line controls (segmented buttons, dropdown
+/// fields) that cannot wrap, so they never overflow at 200% font size.
+class ClampedTextScale extends StatelessWidget {
+  const ClampedTextScale({required this.child, this.max = 1.3, super.key});
+
+  final Widget child;
+  final double max;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return MediaQuery(
+      data: media.copyWith(
+        textScaler: media.textScaler.clamp(maxScaleFactor: max),
+      ),
+      child: child,
+    );
+  }
 }
 
 /// Exposes shell drawer key and bottom-nav height to descendant screens so
@@ -56,12 +67,14 @@ class KuralviShellScope extends InheritedWidget {
   }
 }
 
-/// Standard screen padding with bottom clearance = nav height + 40 inside shell.
+/// Standard screen padding. Inside the shell the bottom clearance is the
+/// system inset + bottom bar height + 24 (`navBarHeight` already includes the
+/// system inset), so the last row always scrolls clear of the mic.
 EdgeInsets kuralviScreenPadding(BuildContext context) {
   final scope = KuralviShellScope.of(context);
   final bottom = scope != null && scope.isInsideShell
-      ? scope.navBarHeight + KuralviSpacing.s40
-      : KuralviSpacing.s40;
+      ? scope.navBarHeight + KuralviSpacing.s24
+      : MediaQuery.paddingOf(context).bottom + KuralviSpacing.s24;
   return EdgeInsets.fromLTRB(
     KuralviSpacing.screenPadding,
     KuralviSpacing.screenPadding,
@@ -80,6 +93,7 @@ Future<bool> showPinRepromptSheet(
   final l10n = KuralviLocalizations.of(context);
   final result = await showModalBottomSheet<bool>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(
@@ -158,8 +172,9 @@ Future<void> logOutToRoleScreen(BuildContext context, WidgetRef ref) async {
   context.go('/s01?step=role');
 }
 
-/// Shared scaffold enforcing [KuralviHeader], offline banner, TalkBack labels,
-/// sync badge, and summary read-aloud trigger.
+/// Shared scaffold enforcing [KuralviHeader], offline banner, TalkBack labels
+/// and the summary read-aloud trigger. Sync state lives in the drawer status
+/// card, not in the header.
 class KuralviPageScaffold extends ConsumerWidget {
   const KuralviPageScaffold({
     required this.title,
@@ -170,6 +185,7 @@ class KuralviPageScaffold extends ConsumerWidget {
     this.isHomeTab = false,
     this.showBell = false,
     this.hasUnreadNotifications = false,
+    this.unreadCount = 0,
     this.onBellPressed,
     this.extraActions = const <Widget>[],
     super.key,
@@ -183,6 +199,7 @@ class KuralviPageScaffold extends ConsumerWidget {
   final bool isHomeTab;
   final bool showBell;
   final bool hasUnreadNotifications;
+  final int unreadCount;
   final VoidCallback? onBellPressed;
   final List<Widget> extraActions;
 
@@ -190,45 +207,21 @@ class KuralviPageScaffold extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = KuralviLocalizations.of(context);
     final profile = ref.watch(activeProfileProvider);
-    final syncState = ref.watch(syncStateProvider);
     final isOnline = ref.watch(onlineConnectivityProvider);
+    final isSpeaking = ref.watch(uiSpeakingProvider);
     final insideShell = KuralviShellScope.of(context)?.isInsideShell ?? false;
     final homeRoute =
         (profile.role == Role.leader || profile.role == Role.operator)
         ? '/l/home'
         : '/m/home';
-    final syncWord = _syncStateWord(l10n, syncState);
 
     return PopScope(
-      canPop: !isTabRoot,
-      onPopInvokedWithResult: (didPop, _) async {
+      // Home leaves the app with no dialog; other tab roots return to Home;
+      // pushed screens pop normally.
+      canPop: !isTabRoot || isHomeTab,
+      onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (isTabRoot && !isHomeTab) {
-          context.go(homeRoute);
-          return;
-        }
-        if (isHomeTab) {
-          unawaited(speakUiSummary(ref, l10n.exitPrompt));
-          final shouldExit = await showDialog<bool>(
-            context: context,
-            builder: (ctx) => AlertDialog(
-              title: Text(l10n.exitPrompt),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.of(ctx).pop(false),
-                  child: Text(l10n.cancel),
-                ),
-                FilledButton(
-                  onPressed: () => Navigator.of(ctx).pop(true),
-                  child: Text(l10n.confirm),
-                ),
-              ],
-            ),
-          );
-          if ((shouldExit ?? false) && context.mounted) {
-            unawaited(Navigator.of(context).maybePop());
-          }
-        }
+        if (isTabRoot && !isHomeTab) context.go(homeRoute);
       },
       child: Scaffold(
         drawer: isTabRoot && !insideShell ? const KuralviDrawer() : null,
@@ -237,35 +230,19 @@ class KuralviPageScaffold extends ConsumerWidget {
           titleWidget: titleWidget,
           showDrawer: isTabRoot,
           showBack: !isTabRoot,
-          roundedBottom: isHomeTab,
           showBell: showBell,
           hasUnreadNotifications: hasUnreadNotifications,
+          unreadCount: unreadCount,
           onBellPressed: onBellPressed,
           onMenuPressed: () => KuralviShellScope.openDrawer(context),
           onBackPressed: () => Navigator.of(context).maybePop(),
           readAloudSemanticLabel: l10n.readAloud,
+          isSpeaking: isSpeaking,
           onReadAloud: () {
             unawaited(speakUiSummary(ref, spokenSummary ?? title));
           },
-          extraActions: [
-            ...extraActions,
-            Semantics(
-              label: l10n.talkbackSyncStatus(syncWord),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: KuralviSpacing.s4,
-                ),
-                child: Container(
-                  padding: const EdgeInsets.all(6),
-                  decoration: const BoxDecoration(
-                    color: KuralviColors.surface,
-                    shape: BoxShape.circle,
-                  ),
-                  child: SyncStateIcon(state: syncState, showLabel: false),
-                ),
-              ),
-            ),
-          ],
+          onStopReadAloud: () => unawaited(stopUiSpeech(ref)),
+          extraActions: extraActions,
         ),
         body: Column(
           children: [
@@ -308,14 +285,28 @@ class _MemberShellState extends ConsumerState<MemberShell> {
       ),
       onMicPressed: () => context.push('/m/work/report'),
       micTooltip: l10n.micTapToSpeak,
+      micLabel: isTa ? 'பேசு' : 'Speak',
       destinations: [
-        _NavTab(icon: Icons.home_rounded, label: l10n.navHome),
+        _NavTab(
+          icon: Icons.home_outlined,
+          selectedIcon: Icons.home_rounded,
+          label: l10n.navHome,
+        ),
         _NavTab(
           icon: Icons.work_outline_rounded,
+          selectedIcon: Icons.work_rounded,
           label: isTa ? l10n.navWork : 'My Work',
         ),
-        _NavTab(icon: Icons.currency_rupee_rounded, label: l10n.navEarnings),
-        _NavTab(icon: Icons.chat_bubble_outline_rounded, label: l10n.m10Title),
+        _NavTab(
+          icon: Icons.currency_rupee_rounded,
+          selectedIcon: Icons.currency_rupee_rounded,
+          label: l10n.navEarnings,
+        ),
+        _NavTab(
+          icon: Icons.chat_bubble_outline_rounded,
+          selectedIcon: Icons.chat_bubble_rounded,
+          label: l10n.m10Title,
+        ),
       ],
       child: widget.navigationShell,
     );
@@ -361,11 +352,28 @@ class _LeaderShellState extends ConsumerState<LeaderShell> {
         },
         onMicPressed: () => context.push('/l/group/assist'),
         micTooltip: l10n.l13Title,
+        micLabel: isTa ? 'பேசு' : 'Speak',
         destinations: [
-          _NavTab(icon: Icons.home_rounded, label: l10n.navHome),
-          _NavTab(icon: Icons.edit_note_rounded, label: l10n.navAssist),
-          _NavTab(icon: Icons.sync_rounded, label: l10n.navSync),
-          _NavTab(icon: Icons.settings_outlined, label: l10n.settingsTitle),
+          _NavTab(
+            icon: Icons.home_outlined,
+            selectedIcon: Icons.home_rounded,
+            label: l10n.navHome,
+          ),
+          _NavTab(
+            icon: Icons.edit_note_rounded,
+            selectedIcon: Icons.edit_note_rounded,
+            label: l10n.navAssist,
+          ),
+          _NavTab(
+            icon: Icons.sync_rounded,
+            selectedIcon: Icons.sync_rounded,
+            label: l10n.navSync,
+          ),
+          _NavTab(
+            icon: Icons.settings_outlined,
+            selectedIcon: Icons.settings_rounded,
+            label: l10n.settingsTitle,
+          ),
         ],
         child: widget.navigationShell,
       );
@@ -381,15 +389,26 @@ class _LeaderShellState extends ConsumerState<LeaderShell> {
       ),
       onMicPressed: () => context.push('/l/intake'),
       micTooltip: l10n.micTapToSpeak,
+      micLabel: isTa ? 'பேசு' : 'Speak',
       destinations: [
-        _NavTab(icon: Icons.home_rounded, label: l10n.navHome),
-        _NavTab(icon: Icons.inventory_2_outlined, label: l10n.navOrders),
+        _NavTab(
+          icon: Icons.home_outlined,
+          selectedIcon: Icons.home_rounded,
+          label: l10n.navHome,
+        ),
+        _NavTab(
+          icon: Icons.inventory_2_outlined,
+          selectedIcon: Icons.inventory_2_rounded,
+          label: l10n.navOrders,
+        ),
         _NavTab(
           icon: Icons.group_outlined,
+          selectedIcon: Icons.group_rounded,
           label: isTa ? 'உறுப்பினர்கள்' : 'Members',
         ),
         _NavTab(
           icon: Icons.payments_outlined,
+          selectedIcon: Icons.payments_rounded,
           label: isTa ? 'பட்டுவாடா' : 'Payments',
         ),
       ],
@@ -399,10 +418,21 @@ class _LeaderShellState extends ConsumerState<LeaderShell> {
 }
 
 final class _NavTab {
-  const _NavTab({required this.icon, required this.label});
+  const _NavTab({
+    required this.icon,
+    required this.selectedIcon,
+    required this.label,
+  });
   final IconData icon;
+  final IconData selectedIcon;
   final String label;
 }
+
+/// Height of the bottom bar above the system inset.
+const double _kBottomBarHeight = 72;
+
+/// Diameter of the centre docked voice FAB inside the bottom bar.
+const double _kNavFabSize = 56;
 
 class _ShellFrame extends StatelessWidget {
   const _ShellFrame({
@@ -412,6 +442,7 @@ class _ShellFrame extends StatelessWidget {
     required this.onTabSelected,
     required this.onMicPressed,
     required this.micTooltip,
+    required this.micLabel,
     required this.destinations,
     required this.child,
   });
@@ -422,13 +453,17 @@ class _ShellFrame extends StatelessWidget {
   final ValueChanged<int> onTabSelected;
   final VoidCallback onMicPressed;
   final String micTooltip;
+  final String micLabel;
   final List<_NavTab> destinations;
   final Widget child;
 
   @override
   Widget build(BuildContext context) {
-    final textScale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
-    final navHeight = 64 + 18 * textScale;
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
+    // Keep bar labels readable but inside the fixed bar at large font scales.
+    final barScaler = MediaQuery.textScalerOf(
+      context,
+    ).clamp(maxScaleFactor: 1.3);
 
     return Scaffold(
       key: scaffoldKey,
@@ -436,76 +471,104 @@ class _ShellFrame extends StatelessWidget {
       extendBody: true,
       body: KuralviShellScope(
         scaffoldKey: scaffoldKey,
-        navBarHeight: navHeight,
+        navBarHeight: _kBottomBarHeight + bottomInset,
         isInsideShell: true,
         child: child,
       ),
       floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
       floatingActionButton: showCenterFab
           ? VoiceOrb(
-              size: KuralviSpacing.micFabSize,
+              size: _kNavFabSize,
               showLabel: false,
               semanticLabel: micTooltip,
               onPressed: onMicPressed,
             )
           : null,
-      bottomNavigationBar: BottomAppBar(
-        height: navHeight,
-        padding: const EdgeInsets.symmetric(
-          vertical: KuralviSpacing.s4,
-          horizontal: KuralviSpacing.s8,
-        ),
-        color: KuralviColors.surface,
-        elevation: 6,
-        notchMargin: 8,
-        shape: showCenterFab ? const CircularNotchedRectangle() : null,
-        child: Row(
-          children: [
-            Expanded(
-              child: _TabItem(
-                tab: destinations[0],
-                selected: currentIndex == 0,
-                onTap: () => onTabSelected(0),
-              ),
-            ),
-            Expanded(
-              child: _TabItem(
-                tab: destinations[1],
-                selected: currentIndex == 1,
-                onTap: () => onTabSelected(1),
-              ),
-            ),
-            if (showCenterFab)
-              const SizedBox(width: KuralviSpacing.micFabSize + 8),
-            Expanded(
-              child: _TabItem(
-                tab: destinations[2],
-                selected: currentIndex == 2,
-                onTap: () => onTabSelected(2),
-              ),
-            ),
-            Expanded(
-              child: _TabItem(
-                tab: destinations[3],
-                selected: currentIndex == 3,
-                onTap: () => onTabSelected(3),
-              ),
-            ),
-          ],
+      bottomNavigationBar: MediaQuery(
+        data: MediaQuery.of(context).copyWith(textScaler: barScaler),
+        child: BottomAppBar(
+          height: _kBottomBarHeight + bottomInset,
+          padding: const EdgeInsets.symmetric(horizontal: KuralviSpacing.s8),
+          color: KuralviColors.surface,
+          surfaceTintColor: KuralviColors.transparent,
+          shadowColor: KuralviColors.sheetShadowColor,
+          elevation: 4,
+          notchMargin: 5,
+          shape: showCenterFab ? const CircularNotchedRectangle() : null,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              for (var i = 0; i < 2; i++)
+                Expanded(
+                  child: _TabItem(
+                    tab: destinations[i],
+                    index: i,
+                    total: destinations.length,
+                    selected: currentIndex == i,
+                    onTap: () => onTabSelected(i),
+                  ),
+                ),
+              if (showCenterFab)
+                SizedBox(
+                  width: _kNavFabSize + KuralviSpacing.s16,
+                  child: InkWell(
+                    onTap: onMicPressed,
+                    borderRadius: BorderRadius.circular(
+                      KuralviSpacing.radiusInput,
+                    ),
+                    child: Padding(
+                      padding: const EdgeInsets.only(bottom: KuralviSpacing.s8),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          Text(
+                            micLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            textAlign: TextAlign.center,
+                            style: KuralviTypography.labelSm.copyWith(
+                              color: KuralviColors.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              for (var i = 2; i < 4; i++)
+                Expanded(
+                  child: _TabItem(
+                    tab: destinations[i],
+                    index: i,
+                    total: destinations.length,
+                    selected: currentIndex == i,
+                    onTap: () => onTabSelected(i),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
 
+/// Material 3 NavigationDestination behaviour: icon above an always-visible
+/// label, outlined icon when unselected, filled icon plus a 64x32 pill
+/// indicator when selected. The whole destination is one 48dp+ tap target.
 class _TabItem extends StatelessWidget {
   const _TabItem({
     required this.tab,
+    required this.index,
+    required this.total,
     required this.selected,
     required this.onTap,
   });
 
   final _NavTab tab;
+  final int index;
+  final int total;
   final bool selected;
   final VoidCallback onTap;
 
@@ -514,11 +577,13 @@ class _TabItem extends StatelessWidget {
     final color = selected
         ? KuralviColors.primary
         : KuralviColors.textSecondary;
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
 
     return Semantics(
       button: true,
       selected: selected,
-      label: tab.label,
+      label: '${tab.label}, tab ${index + 1} of $total',
+      excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(KuralviSpacing.radiusInput),
@@ -527,23 +592,43 @@ class _TabItem extends StatelessWidget {
             minHeight: KuralviSpacing.minTouchTarget,
           ),
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: KuralviSpacing.s4),
+            padding: const EdgeInsets.only(
+              top: KuralviSpacing.s8,
+              bottom: KuralviSpacing.s8,
+            ),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
+              mainAxisAlignment: MainAxisAlignment.end,
               children: [
-                Icon(tab.icon, color: color, size: 22),
-                const SizedBox(height: 2),
-                Flexible(
-                  child: Text(
-                    tab.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: KuralviTypography.caption.copyWith(
-                      color: color,
-                      fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                      fontSize: 11,
+                AnimatedContainer(
+                  duration: reduce ? Duration.zero : KuralviSpacing.motionShort,
+                  curve: KuralviSpacing.motionCurve,
+                  width: 56,
+                  height: 30,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: selected
+                        ? KuralviColors.primaryLight
+                        : KuralviColors.transparent,
+                    borderRadius: BorderRadius.circular(
+                      KuralviSpacing.radiusPill,
                     ),
+                  ),
+                  child: Icon(
+                    selected ? tab.selectedIcon : tab.icon,
+                    color: color,
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(height: KuralviSpacing.s4),
+                Text(
+                  tab.label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: KuralviTypography.labelSm.copyWith(
+                    color: selected
+                        ? KuralviColors.textPrimary
+                        : KuralviColors.textSecondary,
                   ),
                 ),
               ],
