@@ -8,6 +8,7 @@ import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_l10n/kuralvi_l10n.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/router.dart';
+import 'package:kuralvi_mobile/data/repositories/repositories.dart';
 import 'package:kuralvi_ui/kuralvi_ui.dart';
 
 class KuralviMobileApp extends ConsumerStatefulWidget {
@@ -27,10 +28,30 @@ class _KuralviMobileAppState extends ConsumerState<KuralviMobileApp> {
     super.initState();
     _router = createKuralviRouter(ref, initialLocation: widget.initialLocation);
     final repo = ref.read(kuralviRepositoryProvider);
+    final prefsStore = ref.read(launchPreferencesStoreProvider);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(repo.getShg().then<void>((_) {}, onError: (_) {}));
+      if (widget.initialLocation == '/s01') {
+        unawaited(_restoreLaunchChoice(prefsStore));
+      }
     });
+  }
+
+  Future<void> _restoreLaunchChoice(LaunchPreferencesStore prefsStore) async {
+    try {
+      final prefs = await prefsStore.load();
+      if (!mounted || prefs == null) return;
+      ref.read(localeProvider.notifier).state = Locale(prefs.languageCode);
+      ref.read(activeProfileProvider.notifier).state = ActiveProfile(
+        id: prefs.memberId,
+        name: prefs.memberName,
+        role: prefs.role,
+        groupId: prefs.groupId,
+        groupName: prefs.groupName,
+      );
+      _router.go(prefs.role == Role.leader ? '/l/home' : '/m/home');
+    } on Object catch (_) {}
   }
 
   @override

@@ -267,6 +267,13 @@ final demoSnapshotStoreProvider = Provider<DemoSnapshotStore>((ref) {
   return DatabaseSnapshotStore(ref.watch(appDbProvider));
 });
 
+final launchPreferencesStoreProvider = Provider<LaunchPreferencesStore>((ref) {
+  return DatabaseLaunchPreferencesStore(
+    ref.watch(appDbProvider),
+    nowProvider: ref.watch(nowProvider),
+  );
+});
+
 final kuralviRepositoryProvider = Provider<KuralviRepository>((ref) {
   return MockKuralviRepository(
     store: ref.watch(demoSnapshotStoreProvider),

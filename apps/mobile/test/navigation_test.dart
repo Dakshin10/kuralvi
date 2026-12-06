@@ -55,14 +55,19 @@ void main() {
       await tester.pumpWidget(const ProviderScope(child: KuralviMobileApp()));
       await tester.pumpAndSettle();
 
-      expect(find.text('மொழியைத் தேர்வு செய்யவும்'), findsOneWidget);
-      expect(find.text('குரல்வி'), findsAtLeastNWidgets(1));
+      expect(
+        find.text('Choose your language / மொழியைத் தேர்ந்தெடுங்கள்'),
+        findsOneWidget,
+      );
+      expect(find.text('Kuralvi'), findsOneWidget);
+
+      await tester.tap(find.text('தமிழ்'));
+      await tester.pumpAndSettle();
+      expect(find.text('தொடர்க'), findsOneWidget);
 
       await tester.tap(find.text('English'));
       await tester.pumpAndSettle();
-
-      expect(find.text('Choose your language'), findsOneWidget);
-      expect(find.text('Kuralvi'), findsAtLeastNWidgets(1));
+      expect(find.text('Continue'), findsOneWidget);
     });
   });
 
@@ -318,37 +323,37 @@ void main() {
       addTearDown(() => tester.binding.setSurfaceSize(null));
       expect(kDemoMode, isFalse);
 
-      // With default kDemoMode = false, S01 hides Demo Sim button
+      // S01 never shows visible Demo Sim / Gallery text links directly
       await tester.pumpWidget(
         const ProviderScope(
           key: ValueKey('demo_off_scope'),
-          child: KuralviMobileApp(
-            key: ValueKey('demo_off_app'),
-            initialLocation: '/s01',
-          ),
+          child: KuralviMobileApp(key: ValueKey('demo_off_app')),
         ),
       );
       await tester.pumpAndSettle();
       expect(find.text('Demo Sim'), findsNothing);
+      expect(find.text('Component Gallery (Debug)'), findsNothing);
 
-      // With demoModeProvider = true, S01 shows Demo Sim button
+      // With kDemoMode = false, long-pressing logo does not open demo sheet
+      await tester.longPress(find.byKey(const Key('s01_logo_mark')));
+      await tester.pumpAndSettle();
+      expect(find.text('Demo Simulation Menu'), findsNothing);
+
+      // With demoModeProvider = true, text links are still hidden on S01,
+      // and long-pressing the logo opens the hidden demo sheet
       await tester.pumpWidget(
         ProviderScope(
           key: const ValueKey('demo_on_scope'),
           overrides: [demoModeProvider.overrideWith((ref) => true)],
-          child: const KuralviMobileApp(
-            key: ValueKey('demo_on_app'),
-            initialLocation: '/s01',
-          ),
+          child: const KuralviMobileApp(key: ValueKey('demo_on_app')),
         ),
       );
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('Demo Sim'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      expect(find.text('Demo Sim'), findsOneWidget);
+      expect(find.text('Demo Sim'), findsNothing);
+      expect(find.text('Component Gallery (Debug)'), findsNothing);
+      await tester.longPress(find.byKey(const Key('s01_logo_mark')));
+      await tester.pumpAndSettle();
+      expect(find.text('Demo Simulation Menu'), findsOneWidget);
 
       // Centre VoiceOrb FAB visible on /m/home, hidden on /m/work
       await tester.pumpWidget(

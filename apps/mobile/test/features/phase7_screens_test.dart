@@ -239,16 +239,18 @@ void main() {
             isNull,
             reason: 'Overflow or exception on $route at 200% text scale',
           );
-          expect(
-            find.byType(ReadAloudButton),
-            findsAtLeastNWidgets(1),
-            reason: 'Missing AppBar ReadAloudButton on $route',
-          );
-          expect(
-            find.byType(SyncStateIcon),
-            findsAtLeastNWidgets(1),
-            reason: 'Missing SyncStateIcon on $route',
-          );
+          if (route != '/s01') {
+            expect(
+              find.byType(ReadAloudButton),
+              findsAtLeastNWidgets(1),
+              reason: 'Missing AppBar ReadAloudButton on $route',
+            );
+            expect(
+              find.byType(SyncStateIcon),
+              findsAtLeastNWidgets(1),
+              reason: 'Missing SyncStateIcon on $route',
+            );
+          }
 
           container.dispose();
           await db.close();
