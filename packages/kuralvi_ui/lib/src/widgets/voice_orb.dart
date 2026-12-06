@@ -20,6 +20,7 @@ class VoiceOrb extends StatefulWidget {
     this.semanticLabel,
     this.showLabel = true,
     this.useAccentColor = false,
+    this.onDarkSurface = false,
     super.key,
   });
 
@@ -30,6 +31,7 @@ class VoiceOrb extends StatefulWidget {
   final String? semanticLabel;
   final bool showLabel;
   final bool useAccentColor;
+  final bool onDarkSurface;
 
   @override
   State<VoiceOrb> createState() => _VoiceOrbState();
@@ -90,9 +92,18 @@ class _VoiceOrbState extends State<VoiceOrb>
       VoiceOrbState.processing => l10n.micProcessing,
     };
 
-    final outerPad = isLarge ? 12.0 : 5.0;
-    final innerPad = isLarge ? 10.0 : 4.0;
-    final iconSize = isLarge ? 40.0 : 26.0;
+    final outerPad = widget.size >= 140
+        ? 16.0
+        : (isLarge ? 12.0 : 5.0);
+    final innerPad = widget.size >= 140
+        ? 14.0
+        : (isLarge ? 10.0 : 4.0);
+    final iconSize = widget.size >= 140
+        ? 52.0
+        : (isLarge ? 40.0 : 26.0);
+    final iconColor = widget.onDarkSurface
+        ? KuralviColors.primary
+        : KuralviColors.onPrimary;
 
     return Semantics(
       button: true,
@@ -117,31 +128,38 @@ class _VoiceOrbState extends State<VoiceOrb>
               padding: EdgeInsets.all(outerPad),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: widget.useAccentColor
-                    ? KuralviColors.accent.withValues(alpha: 0.18)
-                    : KuralviColors.primary.withValues(alpha: 0.12),
+                color: widget.onDarkSurface
+                    ? KuralviColors.onPrimary.withValues(alpha: 0.14)
+                    : (widget.useAccentColor
+                          ? KuralviColors.accent.withValues(alpha: 0.18)
+                          : KuralviColors.primary.withValues(alpha: 0.12)),
               ),
               child: Container(
                 padding: EdgeInsets.all(innerPad),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: widget.useAccentColor
-                      ? KuralviColors.accent.withValues(alpha: 0.30)
-                      : KuralviColors.primary.withValues(alpha: 0.22),
+                  color: widget.onDarkSurface
+                      ? KuralviColors.onPrimary.withValues(alpha: 0.24)
+                      : (widget.useAccentColor
+                            ? KuralviColors.accent.withValues(alpha: 0.30)
+                            : KuralviColors.primary.withValues(alpha: 0.22)),
                 ),
                 child: DecoratedBox(
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: widget.useAccentColor
-                        ? const LinearGradient(
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                            colors: [
-                              KuralviColors.accent,
-                              KuralviColors.danger,
-                            ],
-                          )
-                        : KuralviColors.headerGradient,
+                    color: widget.onDarkSurface ? KuralviColors.surface : null,
+                    gradient: widget.onDarkSurface
+                        ? null
+                        : (widget.useAccentColor
+                              ? const LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    KuralviColors.accent,
+                                    KuralviColors.danger,
+                                  ],
+                                )
+                              : KuralviColors.headerGradient),
                     boxShadow: KuralviSpacing.cardShadow,
                   ),
                   child: Material(
@@ -155,9 +173,9 @@ class _VoiceOrbState extends State<VoiceOrb>
                             ? SizedBox(
                                 width: iconSize * 0.72,
                                 height: iconSize * 0.72,
-                                child: const CircularProgressIndicator(
+                                child: CircularProgressIndicator(
                                   strokeWidth: 3,
-                                  color: KuralviColors.onPrimary,
+                                  color: iconColor,
                                 ),
                               )
                             : Icon(
@@ -165,7 +183,7 @@ class _VoiceOrbState extends State<VoiceOrb>
                                     ? Icons.graphic_eq_rounded
                                     : Icons.mic_rounded,
                                 size: iconSize,
-                                color: KuralviColors.onPrimary,
+                                color: iconColor,
                               ),
                       ),
                     ),

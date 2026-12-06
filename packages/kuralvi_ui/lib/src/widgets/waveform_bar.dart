@@ -11,6 +11,8 @@ class WaveformBar extends StatefulWidget {
     this.audioLevel = 0.4,
     this.barCount = 9,
     this.height = 36,
+    this.activeColor,
+    this.inactiveColor,
     super.key,
   });
 
@@ -18,6 +20,8 @@ class WaveformBar extends StatefulWidget {
   final double audioLevel;
   final int barCount;
   final double height;
+  final Color? activeColor;
+  final Color? inactiveColor;
 
   @override
   State<WaveformBar> createState() => _WaveformBarState();
@@ -84,7 +88,8 @@ class _WaveformBarState extends State<WaveformBar>
                   } else if (reduceMotion) {
                     factor = 0.35 + 0.45 * ((i % 3) / 2.0) * level;
                   } else {
-                    final phase = (_controller.value * 2 * math.pi) + (i * 0.65);
+                    final phase =
+                        (_controller.value * 2 * math.pi) + (i * 0.65);
                     factor = (0.28 + 0.72 * ((math.sin(phase) + 1) / 2)) *
                         (0.55 + 0.45 * level);
                   }
@@ -97,8 +102,8 @@ class _WaveformBarState extends State<WaveformBar>
                     height: barHeight,
                     decoration: BoxDecoration(
                       color: widget.isListening
-                          ? KuralviColors.primary
-                          : KuralviColors.border,
+                          ? (widget.activeColor ?? KuralviColors.primary)
+                          : (widget.inactiveColor ?? KuralviColors.border),
                       borderRadius: BorderRadius.circular(
                         KuralviSpacing.radiusPill,
                       ),

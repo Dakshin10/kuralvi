@@ -18,6 +18,7 @@ import 'package:kuralvi_mobile/core/repositories/role_scoped_repository.dart';
 import 'package:kuralvi_mobile/core/sync/conflict_handler.dart';
 import 'package:kuralvi_mobile/core/voice/cloud_ai_adapters.dart';
 import 'package:kuralvi_mobile/core/voice/nlu/nlu_router.dart';
+import 'package:kuralvi_mobile/core/voice/recorder/voice_recorder.dart';
 import 'package:kuralvi_mobile/core/voice/stt/stt_engine.dart';
 import 'package:kuralvi_mobile/core/voice/tts/tts_engine.dart';
 import 'package:kuralvi_mobile/data/models/models.dart';
@@ -199,6 +200,29 @@ final cloudSttEngineProvider = Provider<CloudSttEngine?>((ref) {
     onBudgetOrCloudUnavailable: () {
       ref.read(cloudAiBudgetExhaustedProvider.notifier).state = true;
     },
+  );
+});
+
+final voiceRecorderFactoryProvider = Provider<VoiceRecorder Function()>((ref) {
+  return () => VoiceRecorder(
+    silenceTimeout: const Duration(seconds: 2),
+    armWallClockTimers: true,
+  );
+});
+
+final platformSttEngineProvider = Provider<SttEngine>(
+  (ref) => PlatformSttEngine(),
+);
+
+final localSttEngineProvider = Provider<SttEngine?>((ref) => null);
+
+final sttRouterProvider = Provider<SttRouter>((ref) {
+  final local = ref.watch(localSttEngineProvider);
+  final platform = ref.watch(platformSttEngineProvider);
+  return SttRouter(
+    primaryLocal: local ?? platform,
+    platformFallback: platform,
+    cloudFallback: ref.watch(cloudSttEngineProvider),
   );
 });
 

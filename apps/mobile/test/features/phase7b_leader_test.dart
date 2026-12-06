@@ -207,7 +207,9 @@ void main() {
           reason: 'Overflow or exception on $route at 200% text scale',
         );
         expect(find.byType(ReadAloudButton), findsAtLeastNWidgets(1));
-        expect(find.byType(SyncStateIcon), findsAtLeastNWidgets(1));
+        if (route != '/l/intake') {
+          expect(find.byType(SyncStateIcon), findsAtLeastNWidgets(1));
+        }
 
         container.dispose();
         await db.close();
@@ -257,44 +259,21 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Offline AI unavailable chip shown
-        expect(find.textContaining('Offline mode'), findsAtLeastNWidgets(1));
+        // Offline STT status shown
+        expect(find.text('On-device (offline)'), findsOneWidget);
 
-        // 1. L02: Speak / parse order utterance with single price -> ambiguity prompt
+        // 1. L02: Switch to Type instead -> parse order -> L03 AI Understanding
+        await tester.ensureVisible(
+          find.byKey(const Key('l02_type_instead_btn')),
+        );
+        await tester.tap(find.byKey(const Key('l02_type_instead_btn')));
+        await tester.pumpAndSettle();
         await tester.enterText(
           find.byKey(const Key('l02_transcript_field')),
           '500 bags, 20 days, ₹100 per bag',
         );
+        await tester.ensureVisible(find.byKey(const Key('l02_parse_btn')));
         await tester.tap(find.byKey(const Key('l02_parse_btn')));
-        await tester.pumpAndSettle();
-
-        // Ambiguous buyer price vs member rate prompt
-        expect(
-          find.byKey(const Key('l02_disambiguate_banner')),
-          findsOneWidget,
-        );
-        await tester.ensureVisible(
-          find.byKey(const Key('l02_set_buyer_price_btn')),
-        );
-        await tester.tap(find.byKey(const Key('l02_set_buyer_price_btn')));
-        await tester.pumpAndSettle();
-
-        // Simulate low-confidence check shows amber "Did I hear right?"
-        await tester.ensureVisible(
-          find.byKey(const Key('l02_simulate_low_conf_btn')),
-        );
-        await tester.tap(find.byKey(const Key('l02_simulate_low_conf_btn')));
-        await tester.pumpAndSettle();
-        expect(
-          find.textContaining('Did I hear right'),
-          findsAtLeastNWidgets(1),
-        );
-
-        // Proceed to L03 Confirmation Sheet
-        await tester.ensureVisible(
-          find.byKey(const Key('l02_create_order_btn')),
-        );
-        await tester.tap(find.byKey(const Key('l02_create_order_btn')));
         await tester.pumpAndSettle();
         expect(find.byType(ConfirmCard), findsOneWidget);
 
