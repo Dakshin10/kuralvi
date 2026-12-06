@@ -905,6 +905,66 @@ final class MockKuralviRepository implements KuralviRepository {
   }
 
   @override
+  Future<Member> addMember(Member member) async {
+    final snap = await _ensureLoaded();
+    final now = _now();
+    final effective = member.id.trim().isEmpty
+        ? member.copyWith(id: 'mem_${now.millisecondsSinceEpoch}')
+        : member;
+    final updatedMembers = [...snap.members, effective];
+    final activityItem = ActivityItem(
+      id: 'act_mem_${effective.id}_${now.millisecondsSinceEpoch}',
+      title: '${effective.name} joined ${snap.shg.name}',
+      subtitle: effective.skills.join(', '),
+      occurredAt: now,
+      kind: ActivityKind.allocation,
+      memberId: effective.id,
+    );
+    await _persist(
+      KuralviDemoSnapshot(
+        shg: snap.shg,
+        members: updatedMembers,
+        orders: snap.orders,
+        progressReports: snap.progressReports,
+        payments: snap.payments,
+        messages: snap.messages,
+        activity: [activityItem, ...snap.activity],
+      ),
+    );
+    return effective;
+  }
+
+  @override
+  Future<Message> sendDirectMessage({
+    required String memberId,
+    required String body,
+  }) async {
+    final snap = await _ensureLoaded();
+    final now = _now();
+    final message = Message(
+      id: 'msg_dir_${memberId}_${now.millisecondsSinceEpoch}',
+      senderName: _memberName(snap.members, snap.shg.leaderId),
+      recipientMemberId: memberId,
+      body: body,
+      sentAt: now,
+      isRead: false,
+      kind: MessageKind.direct,
+    );
+    await _persist(
+      KuralviDemoSnapshot(
+        shg: snap.shg,
+        members: snap.members,
+        orders: snap.orders,
+        progressReports: snap.progressReports,
+        payments: snap.payments,
+        messages: [message, ...snap.messages],
+        activity: snap.activity,
+      ),
+    );
+    return message;
+  }
+
+  @override
   Future<ShgDashboardMetrics> getDashboardMetrics() async {
     final snap = await _ensureLoaded();
     final activeOrderCount = snap.orders

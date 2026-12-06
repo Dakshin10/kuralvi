@@ -83,5 +83,12 @@ abstract interface class KuralviRepository {
 
   Future<ShgDashboardMetrics> getDashboardMetrics();
 
+  Future<Member> addMember(Member member);
+
+  Future<Message> sendDirectMessage({
+    required String memberId,
+    required String body,
+  });
+
   Future<void> resetDemoData();
 }

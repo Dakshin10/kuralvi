@@ -237,6 +237,7 @@ class KuralviPageScaffold extends ConsumerWidget {
   const KuralviPageScaffold({
     required this.title,
     required this.body,
+    this.titleWidget,
     this.spokenSummary,
     this.isTabRoot = false,
     this.isHomeTab = false,
@@ -249,6 +250,7 @@ class KuralviPageScaffold extends ConsumerWidget {
   });
 
   final String title;
+  final Widget? titleWidget;
   final Widget body;
   final String? spokenSummary;
   final bool isTabRoot;
@@ -307,6 +309,7 @@ class KuralviPageScaffold extends ConsumerWidget {
         drawer: isTabRoot && !insideShell ? const KuralviDrawer() : null,
         appBar: KuralviHeader(
           title: title,
+          titleWidget: titleWidget,
           showDrawer: isTabRoot,
           showBack: !isTabRoot,
           roundedBottom: isHomeTab,
