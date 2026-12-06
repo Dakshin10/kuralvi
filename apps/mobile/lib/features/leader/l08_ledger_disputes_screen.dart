@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kuralvi_api/kuralvi_api.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart' as dom;
+import 'package:kuralvi_l10n/kuralvi_l10n.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/shells.dart';
 import 'package:kuralvi_mobile/core/agent/tools.dart';
@@ -302,6 +303,7 @@ class _L08LedgerDisputesScreenState
 
   @override
   Widget build(BuildContext context) {
+    final l10n = KuralviLocalizations.of(context);
     ref.watch(dataRevisionProvider);
 
     return FutureBuilder<_L08Snapshot?>(
@@ -316,7 +318,7 @@ class _L08LedgerDisputesScreenState
         final grossRupees = ledger == null ? 0 : ledger.totalGrossPaise ~/ 100;
 
         return KuralviPageScaffold(
-          title: 'L08 · Ledger & Disputes',
+          title: 'Ledger & Disputes',
           spokenSummary: ledger == null
               ? 'Compute ledger'
               : 'Pool ₹$poolRupees, Σ members ₹$grossRupees',
@@ -327,7 +329,7 @@ class _L08LedgerDisputesScreenState
                     ? const Center(child: CircularProgressIndicator())
                     : const Center(child: Text('Order not found.')))
               : SingleChildScrollView(
-                  padding: const EdgeInsets.all(KuralviSpacing.s16),
+                  padding: kuralviScreenPadding(context),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -449,7 +451,7 @@ class _L08LedgerDisputesScreenState
                                 '/l/orders/${snap.order.id}/payout',
                               ),
                               icon: const Icon(Icons.how_to_vote_outlined),
-                              label: const Text('Go to L09 Quorum'),
+                              label: Text(l10n.quorumTitle),
                             ),
                           ],
                         ),

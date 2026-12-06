@@ -133,8 +133,8 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.textContaining('M05'), findsOneWidget);
-    expect(find.text('இன்று 30 பைகள்...'), findsOneWidget);
+    expect(find.textContaining('கேட்கிறது'), findsAtLeastNWidgets(1));
+    expect(find.textContaining('இன்று 30 பைகள்...'), findsOneWidget);
     expect(find.byKey(M05VoiceCaptureModal.levelMeterKey), findsOneWidget);
     expect(find.byKey(M05VoiceCaptureModal.stopButtonKey), findsOneWidget);
     expect(

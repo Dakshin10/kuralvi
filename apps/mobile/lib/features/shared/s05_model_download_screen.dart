@@ -74,10 +74,10 @@ class _S05ModelDownloadScreenState
     final wifiOnly = ref.watch(appSettingsProvider).wifiOnlyDownloads;
 
     return KuralviPageScaffold(
-      title: 'S05 · ${l10n.s05Title}',
+      title: l10n.s05Title,
       spokenSummary: '${l10n.s05Title}. ${_tier.name.toUpperCase()}',
       body: ListView(
-        padding: const EdgeInsets.all(KuralviSpacing.s20),
+        padding: kuralviScreenPadding(context),
         children: [
           Card(
             child: Padding(
@@ -103,7 +103,7 @@ class _S05ModelDownloadScreenState
                   ),
                   if (_downloading || _progress > 0) ...[
                     const SizedBox(height: KuralviSpacing.s8),
-                    LinearProgressIndicator(value: _progress, minHeight: 10),
+                    KProgressBar(value: _progress),
                   ],
                   if (_statusMessage != null) ...[
                     const SizedBox(height: KuralviSpacing.s8),

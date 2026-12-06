@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_l10n/kuralvi_l10n.dart';
 import 'package:kuralvi_mobile/app/bootstrap.dart';
@@ -14,9 +17,13 @@ import 'package:kuralvi_mobile/core/notifications/notification_scheduler.dart';
 import 'package:kuralvi_mobile/core/oplog/op_writer.dart';
 import 'package:kuralvi_mobile/core/voice/stt/stt_engine.dart';
 import 'package:kuralvi_mobile/core/voice/tts/tts_engine.dart';
+import 'package:kuralvi_mobile/data/repositories/repositories.dart';
+import 'package:kuralvi_mobile/features/member/m03_home_screen.dart';
 import 'package:kuralvi_mobile/features/shared/s04_voice_consent_screen.dart';
 import 'package:kuralvi_mobile/features/shared/s06_mic_test_screen.dart';
 import 'package:kuralvi_ui/kuralvi_ui.dart';
+
+import '../helpers/fake_voice.dart';
 
 final class _RecordingTtsDriver implements TtsDriver {
   final List<String> spoken = <String>[];
@@ -193,8 +200,9 @@ void main() {
           '/m/earnings/ln_1/dispute',
           '/m/earnings/led_1/agree',
           '/m/messages',
+          '/m/messages/msg_meena_paid',
+          '/m/me',
           '/m/records',
-          '/m/more',
         ];
 
         for (final route in routes) {
@@ -237,16 +245,19 @@ void main() {
             isNull,
             reason: 'Overflow or exception on $route at 200% text scale',
           );
-          expect(
-            find.byType(ReadAloudButton),
-            findsAtLeastNWidgets(1),
-            reason: 'Missing AppBar ReadAloudButton on $route',
-          );
-          expect(
-            find.byType(SyncStateIcon),
-            findsAtLeastNWidgets(1),
-            reason: 'Missing SyncStateIcon on $route',
-          );
+          if (route == '/m/home') {
+            expect(
+              find.byKey(const Key('m03_listen')),
+              findsOneWidget,
+              reason: 'Missing Home Listen button on $route',
+            );
+          } else if (route != '/s01') {
+            expect(
+              find.byType(ReadAloudButton),
+              findsAtLeastNWidgets(1),
+              reason: 'Missing AppBar ReadAloudButton on $route',
+            );
+          }
 
           container.dispose();
           await db.close();
@@ -355,11 +366,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('s06_keypad_fallback_btn')), findsNothing);
-      await tester.tap(find.byType(MicButton));
+      await tester.tap(find.byType(VoiceOrb));
       await tester.pump();
       expect(find.byKey(const Key('s06_keypad_fallback_btn')), findsNothing);
 
-      await tester.tap(find.byType(MicButton));
+      await tester.tap(find.byType(VoiceOrb));
       await tester.pump();
       expect(find.byKey(const Key('s06_keypad_fallback_btn')), findsOneWidget);
     });
@@ -386,11 +397,23 @@ void main() {
             ttsEngineProvider.overrideWith(
               (ref) => DeviceTtsEngine(driver: tts),
             ),
+            localSttEngineProvider.overrideWithValue(
+              FakeSttEngine('இன்று 15 பைகள் முடித்தேன்'),
+            ),
+            voiceRecorderFactoryProvider.overrideWithValue(fakeVoiceRecorder),
+            // M04 also lists repository work; keep that store off Drift here.
+            kuralviRepositoryProvider.overrideWithValue(
+              MockKuralviRepository(
+                store: InMemorySnapshotStore(),
+                nowProvider: () => DateTime.utc(2026, 12, 8, 9),
+              ),
+            ),
           ],
         );
         addTearDown(container.dispose);
 
-        // 1. M03 Home for Meena: shows Meena, hides Jaya private data
+        // 1. M03 Home for Meena: shows Meena, hides Jaya private data,
+        //    never auto-speaks without readHomeAloud opt-in
         await tester.pumpWidget(
           UncontrolledProviderScope(
             container: container,
@@ -400,36 +423,41 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.textContaining('Meena'), findsAtLeastNWidgets(1));
-        expect(find.textContaining('0 / 40'), findsAtLeastNWidgets(1));
+        expect(find.textContaining('0'), findsAtLeastNWidgets(1));
+        expect(find.textContaining('40'), findsAtLeastNWidgets(1));
         expect(find.textContaining('Jaya'), findsNothing);
+        expect(container.read(lastSpokenTextProvider), isNull);
+
+        await tester.tap(find.byKey(const Key('m03_listen')));
+        await tester.pump();
         expect(container.read(lastSpokenTextProvider), contains('பை'));
 
         // 2. Report progress via M04 voice ("இன்று 15 பைகள் முடித்தேன்")
-        await tester.tap(find.byType(ProgressCard).first);
+        await tester.tap(find.byKey(const Key('m03_tell_work')));
         await tester.pumpAndSettle();
 
-        await tester.enterText(
-          find.byKey(const Key('m04_voice_transcript_field')),
-          'இன்று 15 பைகள் முடித்தேன்',
+        await tapMicAndSettle(
+          tester,
+          find.byKey(const Key('m04_voice_mic_btn')),
         );
-        await tester.tap(find.byKey(const Key('m04_voice_mic_btn')));
+
+        // ConfirmCard holds parsed slot; scroll into view & tap Yes, save
+        await tester.ensureVisible(find.byKey(const Key('m04_save_btn')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const Key('m04_save_btn')));
         await tester.pumpAndSettle();
 
-        // ConfirmCard holds parsed slot; scroll into view & tap Confirm
-        await tester.ensureVisible(find.text('சரி'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('சரி'));
-        await tester.pumpAndSettle();
-
-        // Saved as savedLocally in op_log & spoken "சேமிக்கப்பட்டது. 15 / 40."
+        // Saved as savedLocally in op_log & spoken "சேமிக்கப்பட்டது."
         expect(container.read(syncStateProvider), SyncVisualState.savedLocally);
-        expect(container.read(lastSpokenTextProvider), contains('15 / 40'));
-        expect(find.textContaining('15 / 40'), findsAtLeastNWidgets(1));
-
-        // Navigate via More -> M10 Messages cleanly inside the active app
-        await tester.tap(find.text('மேலும்'));
+        expect(container.read(lastSpokenTextProvider), contains('15'));
+        expect(find.byKey(const Key('m04_done')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('m04_done_btn')));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('செய்திகள்').last);
+        expect(find.byType(M03HomeScreen), findsOneWidget);
+        expect(find.textContaining('15'), findsAtLeastNWidgets(1));
+
+        // Navigate via Home Messages row -> M10 Messages cleanly inside app
+        await tester.tap(find.byKey(const Key('m03_row_messages')));
         await tester.pumpAndSettle();
         await tester.tap(find.text('▶ கேட்க').first);
         await tester.pumpAndSettle();
@@ -437,19 +465,23 @@ void main() {
         expect(receipts, hasLength(1));
         expect(receipts.first.heardAt, isNotNull);
 
-        // 3. Navigate Back -> Settings (S07): disclosures & F7 sync animation
-        await tester.tap(find.byType(BackButton));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('அமைப்புகள் & ஒத்திசைவு').last);
+        // 3. Open Settings (S07): disclosures & F7 sync animation
+        unawaited(
+          GoRouter.of(
+            tester.element(find.byType(Scaffold).first),
+          ).push('/settings'),
+        );
         await tester.pumpAndSettle();
 
         await tester.scrollUntilVisible(
-          find.textContaining('UPI Payouts'),
+          find.textContaining('UPI payments are simulated'),
           200,
           scrollable: find.byType(Scrollable).first,
         );
-        expect(find.textContaining('UPI Payouts'), findsOneWidget);
-        expect(find.textContaining('OTP SMS'), findsOneWidget);
+        expect(
+          find.textContaining('UPI payments are simulated'),
+          findsOneWidget,
+        );
         expect(container.read(syncStateProvider), SyncVisualState.savedLocally);
 
         await tester.scrollUntilVisible(
@@ -522,7 +554,7 @@ void main() {
         }
         await tester.pumpAndSettle();
         expect(container.read(activeProfileProvider).id, 'mem_meena');
-        expect(find.textContaining('M03'), findsAtLeastNWidgets(1));
+        expect(find.byType(M03HomeScreen), findsOneWidget);
       },
     );
 

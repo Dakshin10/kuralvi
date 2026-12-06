@@ -51,7 +51,7 @@ class _L00LeaderSetupScreenState extends ConsumerState<L00LeaderSetupScreen> {
       return;
     }
     if (otp != '123456') {
-      setState(() => _errorText = 'Simulated OTP requires Demo code 123456.');
+      setState(() => _errorText = 'Simulated OTP requires Code 123456.');
       return;
     }
 
@@ -101,10 +101,10 @@ class _L00LeaderSetupScreenState extends ConsumerState<L00LeaderSetupScreen> {
   Widget build(BuildContext context) {
     final l10n = KuralviLocalizations.of(context);
     return KuralviPageScaffold(
-      title: 'L00 · ${l10n.l00Title}',
+      title: l10n.l00Title,
       spokenSummary: l10n.l00Title,
       body: ListView(
-        padding: const EdgeInsets.all(KuralviSpacing.s16),
+        padding: kuralviScreenPadding(context),
         children: [
           Card(
             color: KuralviColors.warning100,
@@ -125,7 +125,7 @@ class _L00LeaderSetupScreenState extends ConsumerState<L00LeaderSetupScreen> {
                   ),
                   const SizedBox(height: KuralviSpacing.s8),
                   Text(
-                    'Demo code 123456',
+                    'Code 123456',
                     style: KuralviTypography.body.copyWith(
                       fontWeight: FontWeight.w700,
                     ),
@@ -209,32 +209,22 @@ class _L00LeaderSetupScreenState extends ConsumerState<L00LeaderSetupScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Quick Rules (L17)',
-                    style: KuralviTypography.title,
-                  ),
+                  const Text('Quick Rules', style: KuralviTypography.title),
                   const SizedBox(height: KuralviSpacing.s8),
-                  Wrap(
-                    spacing: KuralviSpacing.s8,
-                    runSpacing: KuralviSpacing.s8,
-                    children: [
-                      ChoiceChip(
-                        label: const Text('48 hours (Standard)'),
-                        selected: _disputeWindowSeconds == 172800,
-                        onSelected: (_) =>
-                            setState(() => _disputeWindowSeconds = 172800),
+                  SegmentedTabs<int>(
+                    selected: _disputeWindowSeconds,
+                    onChanged: (v) => setState(() => _disputeWindowSeconds = v),
+                    items: const [
+                      SegmentedTabItem(
+                        value: 172800,
+                        label: '48 hours (Standard)',
                       ),
-                      ChoiceChip(
-                        label: const Text('2 min (Demo)'),
-                        selected: _disputeWindowSeconds == 120,
-                        onSelected: (_) =>
-                            setState(() => _disputeWindowSeconds = 120),
-                      ),
+                      SegmentedTabItem(value: 120, label: '2 min'),
                     ],
                   ),
                   const SizedBox(height: KuralviSpacing.s8),
                   const Text(
-                    'Second approver can be picked later in L17 Rules after '
+                    'Second approver can be picked later in Group Rules after '
                     'members join.',
                     style: KuralviTypography.caption,
                   ),

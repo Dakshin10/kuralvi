@@ -307,14 +307,15 @@ ParsedSlots parseCodeMixedSlots(String utterance) {
         prev.contains('rate') ||
         tokens[start].contains('₹')) {
       pricePerUnitRupees = val;
-    } else if (window.contains('பை') ||
-        window.contains('bag') ||
-        window.contains('piece') ||
-        window.contains('unit')) {
+    } else if (!next.contains('பைக்கு') &&
+        (window.contains('பை') ||
+            window.contains('bag') ||
+            window.contains('piece') ||
+            window.contains('unit'))) {
       if (isProgress) {
-        units = val;
+        units ??= val;
       } else {
-        quantity = val;
+        quantity ??= val;
       }
     } else if (isProgress && units == null) {
       units = val;

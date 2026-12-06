@@ -14,6 +14,7 @@ import 'package:kuralvi_mobile/core/demo/demo_scenario_generator.dart';
 import 'package:kuralvi_mobile/core/oplog/op_writer.dart';
 import 'package:kuralvi_mobile/core/repositories/role_scoped_repository.dart';
 import 'package:kuralvi_mobile/core/voice/tts/tts_engine.dart';
+import 'package:kuralvi_ui/kuralvi_ui.dart';
 
 final class _RecordingTtsDriver implements TtsDriver {
   final List<String> spoken = <String>[];
@@ -367,6 +368,10 @@ void main() {
         );
         final meenaOnly = (meenaRes as Ok<List<LedgerLineData>>).value;
         expect(meenaOnly.every((l) => l.memberId == 'mem_meena'), isTrue);
+        // Never autoplay on open; tapping Listen reads summary aloud
+        expect(ttsDriver.spoken, isEmpty);
+        await tester.tap(find.byType(ReadAloudButton).first);
+        await tester.pump();
         expect(ttsDriver.spoken, isNotEmpty);
 
         // Navigate M06 -> M07
@@ -464,9 +469,12 @@ void main() {
           linesBeforeResolve.map((l) => l.id).toList(),
         );
         final openDispute = disputes.first;
-        await tester.tap(
-          find.byKey(ValueKey<String>('l08_accept_${openDispute.id}')),
+        final acceptBtn = find.byKey(
+          ValueKey<String>('l08_accept_${openDispute.id}'),
         );
+        await tester.ensureVisible(acceptBtn);
+        await tester.pumpAndSettle();
+        await tester.tap(acceptBtn);
         await tester.pumpAndSettle();
         await _enterPin1234(tester);
 
@@ -652,13 +660,13 @@ void main() {
         await tester.pumpAndSettle();
         await _enterPin1234(tester);
 
-        await tester.ensureVisible(find.text('Release Payout (SIMULATED UPI)'));
-        await tester.tap(find.text('Release Payout (SIMULATED UPI)'));
+        await tester.ensureVisible(find.text('Release Payout (UPI)'));
+        await tester.tap(find.text('Release Payout (UPI)'));
         await tester.pumpAndSettle();
         await _enterPin1234(tester);
 
         expect(gateway.releaseCalls, equals(1));
-        expect(find.textContaining('SIMULATED UPI'), findsAtLeastNWidgets(1));
+        expect(find.textContaining('UPI payout'), findsAtLeastNWidgets(1));
 
         // 5. Meena opens M06 and hears simulated UPI receipt via speakNumbers
         ttsDriver.spoken.clear();
@@ -672,10 +680,9 @@ void main() {
         await tester.pump(const Duration(milliseconds: 350));
         await tester.pumpAndSettle();
 
-        expect(
-          find.textContaining('Simulated UPI (SIM_UPI_001)'),
-          findsOneWidget,
-        );
+        expect(find.textContaining('UPI (SIM_UPI_001)'), findsOneWidget);
+        await tester.tap(find.byType(ReadAloudButton).first);
+        await tester.pump();
         expect(ttsDriver.spoken.any((s) => s.contains('SIM_UPI_001')), isTrue);
       },
     );

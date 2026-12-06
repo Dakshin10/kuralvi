@@ -135,6 +135,7 @@ class _L07DelayReassignmentScreenState
     var adjustedUnits = moves.first.units;
     final confirmed = await showModalBottomSheet<int>(
       context: context,
+      useRootNavigator: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(KuralviSpacing.radiusSheet),
@@ -317,10 +318,10 @@ class _L07DelayReassignmentScreenState
         final alerts = data?.openAlerts ?? const <DelayAlertData>[];
 
         return KuralviPageScaffold(
-          title: 'L07 · ${l10n.l07Title}',
+          title: l10n.l07Title,
           spokenSummary: pending?.reasonsTa.join('. ') ?? l10n.l07Title,
           body: ListView(
-            padding: const EdgeInsets.all(KuralviSpacing.s16),
+            padding: kuralviScreenPadding(context),
             children: [
               if (order == null)
                 const Card(

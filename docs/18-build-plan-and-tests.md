@@ -6,10 +6,10 @@ Supersedes the schedule in `../KURALVI_HYBRID_BUILD_PLAN.md` where they differ. 
 
 | Owner | Area | Docs |
 |---|---|---|
-| **A — Mobile core** | Flutter shell, Drift DB, op-log, sync worker, navigation, screens | 03, 04, 09, 11–13 |
+| **A — Mobile app** | Flutter app shell, Drift DB, op-log, sync worker, navigation, leader + member screens (12, 13), UPI intent | 03, 04, 09, 11–13 |
 | **B — Voice & AI** | sherpa-onnx STT, rules grammar, flutter_gemma SLM, TTS, number verbaliser, benchmark | 06, 07 |
-| **C — Backend & domain** | FastAPI, Postgres, sync API, Python domain mirror, golden fixtures, payout sim | 03 §6, 04, 05, 16, 17 |
-| **D — Web, design, field & pitch** | Flutter Web dashboard, `kuralvi_ui` design tokens, field calls, demo video, deck | 14, 15, 20, 24 |
+| **C — Backend & domain** | FastAPI, Postgres, sync API, Python domain mirror, golden fixtures, payments, clients, analytics, chat, search APIs | 03 §6, 04, 05, 16, 17 |
+| **D — Website + design + pitch** | Flutter Web website (W01–W08), `kuralvi_ui` green design system shared with app, field calls, demo video, deck | 14, 15, 20, 24, 26 |
 
 Domain engine (`domain/` Dart) is pair-owned by A + C because it must match Python.
 
@@ -22,8 +22,8 @@ Domain engine (`domain/` Dart) is pair-owned by A + C because it must match Pyth
 | **6–7 Dec** | M2 Local voice | On target phone: tap → transcript → rules parse → ConfirmCard for create_order & report_progress; benchmark table filled for ≥2 STT configs |
 | **8–9 Dec** | M3 Agent loop | Proposals + ApprovalGate; monitor → delay alert → reassignment proposal → approve → allocation v2; TTS read-backs; case memory |
 | **10–11 Dec** | M4 Offline + sync | Airplane mode: full loop on 2 phones; reconnect → server has all ops, no duplicates on replay; 4 sync states visible; conflict screen works |
-| **12 Dec** | M5 Money & approval | Ledger publish → dispute → resolve → recompute → server verify; quorum gate; simulated UPI batch; member hears receipt |
-| **13 Dec** | M6 Web + cloud | W02, W04, W06, W07, W09 working on real API; cloud escalation with consent toggle; Groq primary→secondary model fallback; 429 handling |
+| **12 Dec** | M5 Money & approval | Ledger publish → dispute → resolve → recompute → server verify; quorum gate; **UPI intent (app) + QR (web) → payment recorded, partial + balance**; member hears receipt |
+| **13 Dec** | M6 Website + cloud | W02 Home, W03 Clients & Orders (+ details panel, create order), W05 Payments & Ledger working on real API; W07 Analytics + W08 AI Assistant if on schedule; W06 chat P1; cloud escalation with consent toggle; Groq primary→secondary model fallback; 429 handling |
 | **14 Dec** | M7 Field + hardening | 2–3 SHG members try voice (record findings); fix top 5 issues; cheap-phone run; crash-free |
 | **15 Dec** | M8 Submit | ≤3-min demo video, README (setup, disclosures, benchmark), architecture diagram, repo link on HackCulture |
 | 16–26 Dec | Finale prep | Rehearse ×5; backup video; Q&A drill (`20`); polish |
@@ -66,9 +66,14 @@ Domain engine (`domain/` Dart) is pair-owned by A + C because it must match Pyth
 | T-SYNC-3 | 3 members' progress offline on 3 phones → all applied, commutative |
 | T-SYNC-4 | Pull cursor never skips (server_seq monotonic) |
 | T-SEC-1 | Member token GET another member's ledger line → 403 |
-| T-SEC-2 | Release without quorum → 409 `QUORUM_NOT_MET` with missing list |
+| T-SEC-2 | Payment without quorum → 409 `QUORUM_NOT_MET` with missing list |
 | T-SEC-3 | 3 wrong PINs → lockout |
-| T-PAY-1 | Release twice → one batch (idempotency key) |
+| T-PAY-1 | Same Pay tap sent twice → one payment record (idempotency key) |
+| T-PAY-2 | Payment before quorum → 409 `QUORUM_NOT_MET` |
+| T-PAY-3 | Partial ₹2,000 of ₹3,500 → status Partial, balance ₹1,500; overpayment → `OVERPAYMENT` |
+| T-PAY-4 | UPI URI contains pa, pn, am (2 decimals), cu=INR, tn with order code |
+| T-WEB-1 | Website numbers (owed, profit, progress) equal app numbers for the seed (same `kuralvi_domain`) |
+| T-AN-1 | Contributions endpoint 403 for member role |
 
 ### End-to-end (manual script, recorded)
 E2E-1 the full demo loop (`20`) on the target phone in airplane mode with final sync.
@@ -83,9 +88,10 @@ E2E-1 the full demo loop (`20`) on the target phone in airplane mode with final 
 - [ ] One product name everywhere: **Kuralvi**
 
 ## 5. Cut list (if behind schedule, cut in this order)
-1. Web W08 reports, W10 audit UI (keep API)
+1. Web W09 Inventory, W10 audit UI, W06 chat, global search (keep APIs)
+1b. Analytics → only KPI row + 1 chart
 2. Cloud TTS (keep Android TTS)
 3. Local SLM (rules-only is acceptable; say so)
 4. Announcements
 5. Lyzr integration (keep LangGraph + Groq chat, or remove panel)
-**Never cut:** offline voice progress, deterministic ledger + tests, group approval, sync states.
+**Never cut:** offline voice progress, deterministic ledger + tests, group approval, sync states, website Home + Clients & Orders + Payments.

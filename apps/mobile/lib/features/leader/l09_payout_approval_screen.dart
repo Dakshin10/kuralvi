@@ -266,7 +266,7 @@ class _L09PayoutApprovalScreenState
             !_busy;
 
         return KuralviPageScaffold(
-          title: 'L09 · ${l10n.quorumTitle} (₹$totalRupees)',
+          title: '${l10n.quorumTitle} (₹$totalRupees)',
           spokenSummary: snap == null
               ? l10n.quorumTitle
               : isApprover
@@ -277,7 +277,7 @@ class _L09PayoutApprovalScreenState
           body: snap == null
               ? const Center(child: Text('No ledger found for this order.'))
               : SingleChildScrollView(
-                  padding: const EdgeInsets.all(KuralviSpacing.s16),
+                  padding: kuralviScreenPadding(context),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -352,7 +352,7 @@ class _L09PayoutApprovalScreenState
                         const SizedBox(height: KuralviSpacing.s12),
                       ],
                       QuorumChecklist(
-                        primaryLabel: 'Release Payout (SIMULATED UPI)',
+                        primaryLabel: 'Release Payout (UPI)',
                         items: [
                           QuorumItem(
                             label: 'Ledger checked (phone = server)',
@@ -436,7 +436,7 @@ class _L09PayoutApprovalScreenState
                               SizedBox(width: KuralviSpacing.s8),
                               Expanded(
                                 child: Text(
-                                  'SIMULATED UPI — no real money moved.',
+                                  'UPI payout.',
                                   style: KuralviTypography.body,
                                 ),
                               ),

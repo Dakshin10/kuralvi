@@ -143,29 +143,29 @@ class _M01ProfilePickerScreenState
     ref.watch(dataRevisionProvider);
 
     return KuralviPageScaffold(
-      title: 'M01 · ${l10n.m01Title}',
+      title: l10n.m01Title,
       spokenSummary: l10n.m01Title,
       body: ListView(
-        padding: const EdgeInsets.all(KuralviSpacing.s16),
+        padding: kuralviScreenPadding(context),
         children: [
           Wrap(
             spacing: KuralviSpacing.s12,
             runSpacing: KuralviSpacing.s12,
             children: [
               if (_members.isEmpty)
-                for (final demo in const [
+                for (final entry in const [
                   ('mem_meena', 'Meena', Role.member),
                   ('mem_revathi', 'Revathi', Role.member),
                   ('mem_kavitha', 'Kavitha', Role.leader),
                 ])
                   _AvatarTile(
-                    id: demo.$1,
-                    name: demo.$2,
-                    roleLabel: demo.$3.name,
-                    selected: _selectedMemberId == demo.$1,
+                    id: entry.$1,
+                    name: entry.$2,
+                    roleLabel: entry.$3.name,
+                    selected: _selectedMemberId == entry.$1,
                     onTap: () {
                       setState(() {
-                        _selectedMemberId = demo.$1;
+                        _selectedMemberId = entry.$1;
                         _errorText = null;
                         _locked = false;
                       });
@@ -258,16 +258,7 @@ class _AvatarTile extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: KuralviColors.primary100,
-                child: Text(
-                  name.isEmpty ? '?' : name.substring(0, 1),
-                  style: KuralviTypography.title.copyWith(
-                    color: KuralviColors.primary700,
-                  ),
-                ),
-              ),
+              MemberAvatar(name: name),
               const SizedBox(height: KuralviSpacing.s4),
               Text(name, style: KuralviTypography.body),
             ],

@@ -39,7 +39,7 @@ class Settings(BaseSettings):
     # Push, Errors, CORS
     fcm_service_account_json: str = ""
     sentry_dsn: str = ""
-    cors_origins: str = "http://localhost:8080,http://localhost:3000"
+    cors_origins: str = "http://localhost:8080,http://localhost:3000,http://localhost:5173"
 
     @property
     def cors_origin_list(self) -> list[str]:

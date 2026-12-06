@@ -10,6 +10,8 @@ import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/shells.dart';
 import 'package:kuralvi_mobile/core/agent/proposals.dart';
 import 'package:kuralvi_mobile/core/db/kuralvi_database.dart';
+import 'package:kuralvi_mobile/data/models/models.dart' as repo_models;
+import 'package:kuralvi_mobile/features/leader/order_detail/order_detail_view.dart';
 import 'package:kuralvi_ui/kuralvi_ui.dart';
 
 enum _MemberSortMode { behindFirst, nameAsc, mostDone }
@@ -35,9 +37,14 @@ final class _OrderMemberRow {
 /// L06 — Order Detail: progress, behind-first member table, timeline, actions
 /// (`docs/13` L06).
 class L06OrderDetailScreen extends ConsumerStatefulWidget {
-  const L06OrderDetailScreen({required this.orderId, super.key});
+  const L06OrderDetailScreen({
+    required this.orderId,
+    this.initialTab,
+    super.key,
+  });
 
   final String orderId;
+  final String? initialTab;
 
   @override
   ConsumerState<L06OrderDetailScreen> createState() =>
@@ -46,10 +53,12 @@ class L06OrderDetailScreen extends ConsumerStatefulWidget {
 
 class _L06OrderDetailScreenState extends ConsumerState<L06OrderDetailScreen> {
   _MemberSortMode _sortMode = _MemberSortMode.behindFirst;
-
   Future<
     ({
       OrderData? order,
+      repo_models.Order? repoOrder,
+      List<repo_models.Member> repoMembers,
+      List<repo_models.OrderDelayAlert> repoAlerts,
       List<_OrderMemberRow> rows,
       int totalDone,
       int daysLeft,
@@ -61,11 +70,55 @@ class _L06OrderDetailScreenState extends ConsumerState<L06OrderDetailScreen> {
     final db = ref.read(appDbProvider);
     final order = await db.getOrderById(widget.orderId);
     if (order == null || order.groupId != profile.groupId) {
+      final repo = ref.read(kuralviRepositoryProvider);
+      final repoOrder = await repo.getOrder(widget.orderId);
+      if (repoOrder == null) {
+        return (
+          order: null,
+          repoOrder: null,
+          repoMembers: const <repo_models.Member>[],
+          repoAlerts: const <repo_models.OrderDelayAlert>[],
+          rows: const <_OrderMemberRow>[],
+          totalDone: 0,
+          daysLeft: 0,
+          timeline: const <AuditLogData>[],
+        );
+      }
+      final members = await repo.getMembers();
+      final nameMap = {for (final m in members) m.id: m.name};
+      final repoAlerts = await repo.delayAlerts(repoOrder.id);
+      final alertMap = {for (final a in repoAlerts) a.memberId: a.behindUnits};
+      final repoRows =
+          [
+            for (final alloc in repoOrder.allocations)
+              _OrderMemberRow(
+                memberId: alloc.memberId,
+                name: nameMap[alloc.memberId] ?? alloc.memberId,
+                assigned: alloc.assigned,
+                done: alloc.completed,
+                daysLate: alertMap[alloc.memberId] ?? 0,
+                atRisk: alertMap.containsKey(alloc.memberId),
+              ),
+          ]..sort((a, b) {
+            return switch (_sortMode) {
+              _MemberSortMode.behindFirst =>
+                b.daysLate.compareTo(a.daysLate) != 0
+                    ? b.daysLate.compareTo(a.daysLate)
+                    : a.done.compareTo(b.done),
+              _MemberSortMode.nameAsc => a.name.compareTo(b.name),
+              _MemberSortMode.mostDone => b.done.compareTo(a.done),
+            };
+          });
+      final now = ref.read(nowProvider)();
+      final daysLeft = math.max(0, repoOrder.deadline.difference(now).inDays);
       return (
         order: null,
-        rows: const <_OrderMemberRow>[],
-        totalDone: 0,
-        daysLeft: 0,
+        repoOrder: repoOrder,
+        repoMembers: members,
+        repoAlerts: repoAlerts,
+        rows: repoRows,
+        totalDone: repoOrder.totalCompleted,
+        daysLeft: daysLeft,
         timeline: const <AuditLogData>[],
       );
     }
@@ -147,6 +200,9 @@ class _L06OrderDetailScreenState extends ConsumerState<L06OrderDetailScreen> {
 
     return (
       order: order,
+      repoOrder: null,
+      repoMembers: const <repo_models.Member>[],
+      repoAlerts: const <repo_models.OrderDelayAlert>[],
       rows: sortedRows,
       totalDone: totalDone,
       daysLeft: inputs.remainingDays,
@@ -164,65 +220,70 @@ class _L06OrderDetailScreenState extends ConsumerState<L06OrderDetailScreen> {
       builder: (context, snapshot) {
         final data = snapshot.data;
         final order = data?.order;
+        final repoOrder = data?.repoOrder;
+        final headerTitle =
+            order?.productName ?? repoOrder?.product ?? l10n.l06Title;
+        final totalQty = order?.quantity ?? repoOrder?.quantity ?? 0;
+        final totalDone = data?.totalDone ?? 0;
+
+        if (repoOrder != null) {
+          return RepoOrderDetailView(
+            key: ValueKey<String>('od_${repoOrder.id}'),
+            order: repoOrder,
+            members: data!.repoMembers,
+            alerts: data.repoAlerts,
+            initialTab: widget.initialTab,
+          );
+        }
 
         return KuralviPageScaffold(
-          title: 'L06 · ${order?.productName ?? l10n.l06Title}',
-          spokenSummary: order == null
+          title: headerTitle,
+          spokenSummary: (order == null && repoOrder == null)
               ? l10n.l06Title
-              : '${order.productName}, ${data!.totalDone} of '
-                    '${order.quantity} done',
+              : '$headerTitle, $totalDone of $totalQty done',
           body: ListView(
-            padding: const EdgeInsets.all(KuralviSpacing.s16),
+            padding: kuralviScreenPadding(context),
             children: [
-              if (order == null)
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(KuralviSpacing.s16),
-                    child: Text(
-                      'Order not found.',
-                      style: KuralviTypography.body,
-                    ),
+              if (order == null && repoOrder == null)
+                const SectionCard(
+                  child: Text(
+                    'Order not found.',
+                    style: KuralviTypography.body,
                   ),
                 )
-              else ...[
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(KuralviSpacing.s16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Wrap(
-                          spacing: KuralviSpacing.s8,
-                          runSpacing: KuralviSpacing.s4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
+              else if (order != null) ...[
+                SectionCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
                               '${order.productName} · ${order.quantity} units',
                               style: KuralviTypography.title,
                             ),
-                            StatusChip(
-                              kind: StatusChipKind.onTrack,
-                              labelOverride: order.status,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: KuralviSpacing.s8),
-                        Text(
-                          '${data!.totalDone} / ${order.quantity} · '
-                          'Due ${order.deadline} (${data.daysLeft}d left)',
-                          style: KuralviTypography.body,
-                        ),
-                        const SizedBox(height: KuralviSpacing.s8),
-                        LinearProgressIndicator(
-                          value: order.quantity > 0
-                              ? (data.totalDone / order.quantity).clamp(
-                                  0.0,
-                                  1.0,
-                                )
-                              : 0,
-                        ),
-                      ],
-                    ),
+                          ),
+                          const SizedBox(width: KuralviSpacing.s8),
+                          StatusPill(
+                            variant: StatusPillVariant.done,
+                            label: order.status,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: KuralviSpacing.s8),
+                      Text(
+                        '${data!.totalDone} / ${order.quantity} · '
+                        'Due ${order.deadline} (${data.daysLeft}d left)',
+                        style: KuralviTypography.body,
+                      ),
+                      const SizedBox(height: KuralviSpacing.s8),
+                      KProgressBar(
+                        value: order.quantity > 0
+                            ? (data.totalDone / order.quantity).clamp(0.0, 1.0)
+                            : 0,
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: KuralviSpacing.s12),
@@ -233,17 +294,17 @@ class _L06OrderDetailScreenState extends ConsumerState<L06OrderDetailScreen> {
                     OutlinedButton(
                       onPressed: () =>
                           context.push('/l/orders/${order.id}/allocation'),
-                      child: const Text('Allocation (L05)'),
+                      child: Text(l10n.l05Title),
                     ),
                     OutlinedButton(
                       onPressed: () =>
                           context.push('/l/orders/${order.id}/delay'),
-                      child: const Text('Delay (L07)'),
+                      child: Text(l10n.l07Title),
                     ),
                     OutlinedButton(
                       onPressed: () =>
                           context.push('/l/orders/${order.id}/ledger'),
-                      child: const Text('Ledger (L08)'),
+                      child: const Text('Ledger'),
                     ),
                     if (order.status != OrderStatus.completed.name)
                       FilledButton.tonal(
@@ -264,55 +325,50 @@ class _L06OrderDetailScreenState extends ConsumerState<L06OrderDetailScreen> {
                   ],
                 ),
                 const SizedBox(height: KuralviSpacing.s16),
-                Wrap(
-                  spacing: KuralviSpacing.s8,
-                  runSpacing: KuralviSpacing.s8,
-                  children: [
-                    ChoiceChip(
-                      label: const Text('Behind first'),
-                      selected: _sortMode == _MemberSortMode.behindFirst,
-                      onSelected: (_) => setState(
-                        () => _sortMode = _MemberSortMode.behindFirst,
-                      ),
+                SegmentedTabs<_MemberSortMode>(
+                  selected: _sortMode,
+                  onChanged: (mode) => setState(() => _sortMode = mode),
+                  items: const [
+                    SegmentedTabItem(
+                      value: _MemberSortMode.behindFirst,
+                      label: 'Behind first',
                     ),
-                    ChoiceChip(
-                      label: const Text('Name'),
-                      selected: _sortMode == _MemberSortMode.nameAsc,
-                      onSelected: (_) =>
-                          setState(() => _sortMode = _MemberSortMode.nameAsc),
+                    SegmentedTabItem(
+                      value: _MemberSortMode.nameAsc,
+                      label: 'Name',
                     ),
-                    ChoiceChip(
-                      label: const Text('Most done'),
-                      selected: _sortMode == _MemberSortMode.mostDone,
-                      onSelected: (_) =>
-                          setState(() => _sortMode = _MemberSortMode.mostDone),
+                    SegmentedTabItem(
+                      value: _MemberSortMode.mostDone,
+                      label: 'Most done',
                     ),
                   ],
                 ),
-                const SizedBox(height: KuralviSpacing.s8),
-                for (final r in data.rows)
-                  Card(
-                    child: ListTile(
-                      minTileHeight: KuralviSpacing.minTouchLeaderWeb,
-                      title: Text(
-                        '${r.name} · ${r.done} / ${r.assigned} '
-                        '(${r.assigned > 0 ? (r.done * 100) ~/ r.assigned : 0}'
-                        '%)',
-                        style: KuralviTypography.body,
-                      ),
-                      subtitle: Text(
-                        r.atRisk ? 'Forecast +${r.daysLate} days' : 'On track',
-                        style: KuralviTypography.caption,
-                      ),
-                      trailing: StatusChip(
-                        kind: r.atRisk
-                            ? StatusChipKind.behind
-                            : StatusChipKind.onTrack,
+                const SizedBox(height: KuralviSpacing.s12),
+                for (final r in data.rows) ...[
+                  SectionCard(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: KuralviSpacing.s16,
+                      vertical: KuralviSpacing.s8,
+                    ),
+                    child: MemberProgressRow(
+                      name: r.name,
+                      done: r.done,
+                      assigned: r.assigned,
+                      isBehind: r.atRisk,
+                      subtitle: r.atRisk
+                          ? 'Forecast +${r.daysLate} days'
+                          : 'On track',
+                      trailing: StatusPill(
+                        variant: r.atRisk
+                            ? StatusPillVariant.behind
+                            : StatusPillVariant.done,
                       ),
                     ),
                   ),
-                const SizedBox(height: KuralviSpacing.s16),
-                const Text('Timeline', style: KuralviTypography.title),
+                  const SizedBox(height: KuralviSpacing.s12),
+                ],
+                const SizedBox(height: KuralviSpacing.s8),
+                const Text('Timeline', style: KuralviTypography.subtitle),
                 const SizedBox(height: KuralviSpacing.s8),
                 for (final ev in data.timeline)
                   ListTile(

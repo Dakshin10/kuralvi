@@ -58,10 +58,10 @@ class _S08HelpScreenState extends ConsumerState<S08HelpScreen> {
     ];
 
     return KuralviPageScaffold(
-      title: 'S08 · ${l10n.helpTitle}',
+      title: l10n.helpTitle,
       spokenSummary: l10n.helpTitle,
       body: ListView(
-        padding: const EdgeInsets.all(KuralviSpacing.s16),
+        padding: kuralviScreenPadding(context),
         children: [
           for (var i = 0; i < clips.length; i += 1) ...[
             Card(
@@ -85,8 +85,7 @@ class _S08HelpScreenState extends ConsumerState<S08HelpScreen> {
                     const SizedBox(height: KuralviSpacing.s8),
                     Text(clips[i].script, style: KuralviTypography.caption),
                     const SizedBox(height: KuralviSpacing.s12),
-                    if (_playingClipIndex == i)
-                      const LinearProgressIndicator(minHeight: 6),
+                    if (_playingClipIndex == i) const KProgressBar(value: 0.6),
                     const SizedBox(height: KuralviSpacing.s8),
                     OutlinedButton.icon(
                       onPressed: () => _playClip(i, clips[i].script),

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kuralvi_l10n/kuralvi_l10n.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/core/voice/nlu/grammar.dart';
@@ -23,7 +24,8 @@ class M05VoiceCaptureModal extends StatelessWidget {
     required this.onTypeInsteadPressed,
     this.onStartPressed,
     this.errorText,
-    this.showOfflineVoiceChip = false,
+    this.isOffline = false,
+    this.onOfflineBannerTap,
     super.key,
   });
 
@@ -39,7 +41,8 @@ class M05VoiceCaptureModal extends StatelessWidget {
   final VoidCallback onTypeInsteadPressed;
   final VoidCallback? onStartPressed;
   final String? errorText;
-  final bool showOfflineVoiceChip;
+  final bool isOffline;
+  final VoidCallback? onOfflineBannerTap;
 
   @override
   Widget build(BuildContext context) {
@@ -60,41 +63,33 @@ class M05VoiceCaptureModal extends StatelessWidget {
           padding: const EdgeInsets.all(KuralviSpacing.s24),
           child: Column(
             children: [
+              if (isOffline) ...[
+                OfflineBanner(onTap: onOfflineBannerTap),
+                const SizedBox(height: KuralviSpacing.s12),
+              ],
               SizedBox(
                 width: double.infinity,
-                child: Wrap(
-                  spacing: KuralviSpacing.s8,
-                  runSpacing: KuralviSpacing.s4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  alignment: WrapAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'M05 · ${l10n.micListening}',
-                      style: KuralviTypography.caption.copyWith(
-                        color: KuralviColors.surface,
-                      ),
-                    ),
-                    if (showOfflineVoiceChip)
-                      Chip(
-                        key: const Key('offline_voice_still_works_chip'),
-                        avatar: const Icon(Icons.wifi_off_rounded, size: 16),
-                        label: Text(l10n.offlineVoiceChip),
-                      ),
-                  ],
+                child: Text(
+                  l10n.micListening,
+                  style: KuralviTypography.caption.copyWith(
+                    color: KuralviColors.surface,
+                  ),
                 ),
               ),
               const Spacer(),
-              MicButton(
-                state: errorText != null
-                    ? MicButtonState.error
-                    : (isListening
-                          ? MicButtonState.listening
-                          : MicButtonState.idle),
+              VoiceOrb(
+                state: isListening
+                    ? VoiceOrbState.listening
+                    : VoiceOrbState.idle,
                 audioLevel: audioLevel,
                 onPressed: isListening ? onStopPressed : onStartPressed,
               ),
               const SizedBox(height: KuralviSpacing.s20),
-              _LevelMeterBars(key: levelMeterKey, level: audioLevel),
+              WaveformBar(
+                key: levelMeterKey,
+                isListening: isListening,
+                audioLevel: audioLevel,
+              ),
               const SizedBox(height: KuralviSpacing.s16),
               Text(
                 example,
@@ -105,17 +100,7 @@ class M05VoiceCaptureModal extends StatelessWidget {
               ),
               if (partialTranscript.isNotEmpty) ...[
                 const SizedBox(height: KuralviSpacing.s16),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(KuralviSpacing.s16),
-                  decoration: BoxDecoration(
-                    color: KuralviColors.surface,
-                    borderRadius: BorderRadius.circular(
-                      KuralviSpacing.radiusCard,
-                    ),
-                  ),
-                  child: Text(partialTranscript, style: KuralviTypography.body),
-                ),
+                TranscriptBubble(text: partialTranscript),
               ],
               if (errorText != null) ...[
                 const SizedBox(height: KuralviSpacing.s12),
@@ -171,34 +156,6 @@ class M05VoiceCaptureModal extends StatelessWidget {
   }
 }
 
-class _LevelMeterBars extends StatelessWidget {
-  const _LevelMeterBars({required this.level, super.key});
-
-  final double level;
-
-  @override
-  Widget build(BuildContext context) {
-    final clamped = level.clamp(0.05, 1.0);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        for (var i = 0; i < 7; i += 1) ...[
-          Container(
-            width: 8,
-            height: 14 + (clamped * 34 * (1 - ((i - 3).abs() * 0.16))),
-            margin: const EdgeInsets.symmetric(horizontal: 3),
-            decoration: BoxDecoration(
-              color: KuralviColors.primary200,
-              borderRadius: BorderRadius.circular(KuralviSpacing.radiusChip),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-/// Interactive voice capture & rules NLU confirmation screen backing `/m/speak`.
 class M05VoiceCaptureScreen extends ConsumerStatefulWidget {
   const M05VoiceCaptureScreen({
     this.intentHint = 'general',
@@ -370,8 +327,11 @@ class _M05VoiceCaptureScreenState extends ConsumerState<M05VoiceCaptureScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = KuralviLocalizations.of(context);
     final routing = _routingResult;
     final isTamil = Localizations.localeOf(context).languageCode == 'ta';
+    final isDeviceOnline =
+        widget.isOnline || ref.watch(onlineConnectivityProvider);
 
     if (routing != null) {
       final fields = routing.result.slots.entries
@@ -388,88 +348,100 @@ class _M05VoiceCaptureScreenState extends ConsumerState<M05VoiceCaptureScreen> {
           .toList(growable: false);
 
       return Scaffold(
-        appBar: AppBar(title: const Text('M05')),
-        body: Padding(
-          padding: const EdgeInsets.all(KuralviSpacing.s16),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (routing.result.clarificationQuestionTa != null)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: KuralviSpacing.s12),
-                  child: Text(
-                    isTamil
-                        ? routing.result.clarificationQuestionTa!
-                        : (routing.result.clarificationQuestionEn ?? ''),
-                    style: KuralviTypography.body,
-                  ),
-                ),
-              ConfirmCard(
-                transcript: _transcript,
-                fields: fields.isNotEmpty
-                    ? fields
-                    : <ConfirmField>[
-                        ConfirmField(
-                          label: 'intent',
-                          value: routing.result.intent.name,
+        appBar: KuralviHeader(title: l10n.micTapToSpeak, showBack: true),
+        body: Column(
+          children: [
+            if (!isDeviceOnline)
+              OfflineBanner(onTap: () => context.push('/offline')),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(KuralviSpacing.s16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (routing.result.clarificationQuestionTa != null)
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          bottom: KuralviSpacing.s12,
                         ),
-                      ],
-                onShowAutoTts: () {
-                  final summary = _buildReadbackTa(routing.result);
-                  ref.read(lastSpokenTextProvider.notifier).state = summary;
-                  unawaited(_tts.speak(summary));
-                },
-                onConfirm: () async {
-                  await _tts.playEarcon(VoiceEarcon.saved);
-                  if (context.mounted) Navigator.of(context).pop();
-                },
-                onEdit: () => setState(() => _showKeypad = true),
-                onCancel: () => setState(() => _routingResult = null),
+                        child: Text(
+                          isTamil
+                              ? routing.result.clarificationQuestionTa!
+                              : (routing.result.clarificationQuestionEn ?? ''),
+                          style: KuralviTypography.body,
+                        ),
+                      ),
+                    ConfirmCard(
+                      transcript: _transcript,
+                      fields: fields.isNotEmpty
+                          ? fields
+                          : <ConfirmField>[
+                              ConfirmField(
+                                label: 'intent',
+                                value: routing.result.intent.name,
+                              ),
+                            ],
+                      onShowAutoTts: () {
+                        final summary = _buildReadbackTa(routing.result);
+                        ref.read(lastSpokenTextProvider.notifier).state =
+                            summary;
+                        unawaited(_tts.speak(summary));
+                      },
+                      onConfirm: () async {
+                        await _tts.playEarcon(VoiceEarcon.saved);
+                        if (context.mounted) Navigator.of(context).pop();
+                      },
+                      onEdit: () => setState(() => _showKeypad = true),
+                      onCancel: () => setState(() => _routingResult = null),
+                    ),
+                  ],
+                ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       );
     }
 
     if (_showKeypad) {
       return Scaffold(
-        appBar: AppBar(title: const Text('M05 · Type')),
-        body: Padding(
-          padding: const EdgeInsets.all(KuralviSpacing.s20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              TextField(
-                controller: _typeController,
-                decoration: InputDecoration(
-                  labelText: isTamil
-                      ? 'விவரத்தைத் தட்டச்சு செய்க'
-                      : 'Type command',
+        appBar: KuralviHeader(title: l10n.m04TabType, showBack: true),
+        body: Column(
+          children: [
+            if (!isDeviceOnline)
+              OfflineBanner(onTap: () => context.push('/offline')),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(KuralviSpacing.s20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    TextField(
+                      controller: _typeController,
+                      decoration: InputDecoration(
+                        labelText: isTamil
+                            ? 'விவரத்தைத் தட்டச்சு செய்க'
+                            : 'Type command',
+                      ),
+                    ),
+                    const SizedBox(height: KuralviSpacing.s16),
+                    SizedBox(
+                      width: double.infinity,
+                      height: KuralviSpacing.minTouchMember,
+                      child: FilledButton(
+                        onPressed: () =>
+                            _parseTypedTranscript(_typeController.text),
+                        child: Text(isTamil ? 'சரிபார்' : 'Parse'),
+                      ),
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: KuralviSpacing.s16),
-              SizedBox(
-                width: double.infinity,
-                height: KuralviSpacing.minTouchMember,
-                child: FilledButton(
-                  onPressed: () => _parseTypedTranscript(_typeController.text),
-                  child: Text(isTamil ? 'சரிபார்' : 'Parse'),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       );
     }
-
-    final budgetExhausted = ref.watch(cloudAiBudgetExhaustedProvider);
-    final online =
-        (widget.isOnline || ref.watch(onlineConnectivityProvider)) &&
-        !budgetExhausted;
-    final consented =
-        widget.cloudAiConsented ||
-        ref.watch(appSettingsProvider).cloudAiConsented;
 
     return Scaffold(
       body: M05VoiceCaptureModal(
@@ -478,7 +450,8 @@ class _M05VoiceCaptureScreenState extends ConsumerState<M05VoiceCaptureScreen> {
         audioLevel: _level,
         partialTranscript: _transcript,
         errorText: _errorText,
-        showOfflineVoiceChip: !online || !consented || budgetExhausted,
+        isOffline: !isDeviceOnline,
+        onOfflineBannerTap: () => context.push('/offline'),
         onStartPressed: _startCapture,
         onStopPressed: _stopCapture,
         onTypeInsteadPressed: () => setState(() => _showKeypad = true),

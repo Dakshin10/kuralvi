@@ -19,14 +19,15 @@
 | # | Time | Action | What judges should notice |
 |---|---|---|---|
 | 0 | 0:00 | Show both phones **in airplane mode** | "No internet from here on." |
-| 1 | 0:15 | Leader (Kavitha) taps mic: "ஐநூறு பை ஆர்டர், இருபது நாளில், பைக்கு நூறு ரூபாய்" | Transcript + Understood Order card + spoken read-back |
+| 1 | 0:15 | Leader (Meena) taps "Speak to your SHG Assistant": "ஐநூறு பை ஆர்டர், இருபது நாளில், பைக்கு நூறு ரூபாய்" | Transcript + Understood Order card + spoken read-back |
 | 2 | 0:45 | Feasibility & costing → **🟠 thin margin / 🔴 loss** warning, suggested ₹110 | Solves the 30–40% underpricing pain |
 | 3 | 1:15 | Allocation proposal with reasons → Approve (PIN) | AI proposes, human approves |
-| 4 | 1:40 | Member phone (Meena): "இன்று 30 பைகள் முடித்தேன்" → saved 📱 ; fast-forward seed → **Jaya behind** → leader gets proposal → approve | Agent monitors and recovers |
-| 5 | 2:20 | Close order → ledger → Meena taps "Why?" and **hears** her ₹ amount explained | Every member sees and hears her record |
-| 6 | 2:50 | Approval screen: quorum checklist (leader ✓, Selvi ✓, members 9/15 ✓) | Group approves every payout |
-| 7 | 3:15 | Turn airplane mode **off** → states animate 📱→⏳→☁️✓; laptop dashboard updates; ledger "Phone = Server ✓"; release → **Simulated UPI** receipt read aloud | Offline-first, verified money, honest mocks |
-| 8 | 3:50 | One line: "Everything you saw ran on a 4 GB phone without internet." | Close |
+| 4 | 1:40 | Member phone (Lakshmi): "நான் இன்று 20 பை முடிச்சுட்டேன்" → saved 📱 ; fast-forward seed → **Kavitha behind by 15** → Delay Alert → View Suggestion → approve | Agent monitors and recovers |
+| 5 | 2:20 | Close order → ledger → Lakshmi taps "Why?" and **hears** her ₹ amount explained | Every member sees and hears her record |
+| 6 | 2:50 | Payments tab: approval strip (leader ✓, Selvi ✓, members 9/15 ✓) → Pay buttons unlock | Group approves every payout |
+| 7 | 3:15 | Turn airplane mode **off** → states animate 📱→⏳→☁️✓; laptop dashboard updates; ledger "Phone = Server ✓"; on the **website** Payments page: Pay via UPI → QR → scan with phone → payment recorded → Lakshmi's phone says "₹2,800 paid" | Offline-first, verified money, real UPI handoff |
+| 8 | 3:40 | Website tour (20 s): Home KPIs → Clients & Orders details panel (profitability, pipeline) → Analytics → Generate report | Business depth for entrepreneurial score |
+| 9 | 4:00 | One line: "The phone part ran on a 4 GB phone without internet; the website gives leaders and federations the full picture." | Close |
 
 Backup: recorded video of the same script; seed reset command.
 

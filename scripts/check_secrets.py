@@ -25,6 +25,7 @@ SKIP_DIRS = {
 SKIP_FILES = {
     "uv.lock",
     "pubspec.lock",
+    "package-lock.json",
     "check_secrets.py",
 }
 
@@ -43,6 +44,9 @@ TEXT_EXTS = {
     ".xml",
     ".html",
     ".js",
+    ".ts",
+    ".tsx",
+    ".css",
     ".toml",
     ".sh",
     ".ps1",

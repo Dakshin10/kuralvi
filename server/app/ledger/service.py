@@ -1287,3 +1287,167 @@ async def get_dashboard_ledgers(
             )
         )
     return DashboardLedgersOut(items=items, disclaimer=SIMULATED_UPI_DISCLAIMER)
+
+
+async def pay_member_upi(
+    db: AsyncSession,
+    *,
+    ledger_id: str,
+    member_id: str | None,
+    upi_app: str,
+    user: CurrentUser,
+    now_ms: int,
+) -> PayoutBatchOut:
+    ledger = (
+        await db.execute(
+            select(Ledger).where(
+                Ledger.id == ledger_id,
+                Ledger.group_id == user.group_id,
+                Ledger.deleted_at.is_(None),
+            )
+        )
+    ).scalar_one_or_none()
+    if ledger is None:
+        raise AppError(
+            code="NOT_FOUND",
+            message="Ledger not found.",
+            message_ta="பட்டுவாடா கணக்கு கிடைக்கவில்லை.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    lines = list(
+        (
+            await db.execute(
+                select(LedgerLine).where(
+                    LedgerLine.ledger_id == ledger.id,
+                    LedgerLine.group_id == user.group_id,
+                    LedgerLine.deleted_at.is_(None),
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    net_by_member: dict[str, int] = {}
+    for ln in lines:
+        if ln.member_id is None:
+            continue
+        net_by_member[ln.member_id] = net_by_member.get(ln.member_id, 0) + ln.amount_paise
+
+    target_ids = (
+        [member_id]
+        if member_id is not None
+        else [mid for mid in sorted(net_by_member.keys()) if net_by_member[mid] > 0]
+    )
+    if not target_ids:
+        raise AppError(
+            code="NO_PAYABLE_LINES",
+            message="No payable member lines found.",
+            message_ta="செலுத்த வேண்டிய உறுப்பினர் வரிகள் இல்லை.",
+            status_code=status.HTTP_409_CONFLICT,
+        )
+
+    batch_row = (
+        await db.execute(
+            select(PayoutBatch).where(
+                PayoutBatch.group_id == user.group_id,
+                PayoutBatch.ledger_id == ledger.id,
+            )
+        )
+    ).scalar_one_or_none()
+    if batch_row is None:
+        batch_row = PayoutBatch(
+            id=f"pb_{uuid.uuid4().hex[:16]}",
+            group_id=user.group_id,
+            ledger_id=ledger.id,
+            status="partial",
+            provider=f"SIMULATED_{upi_app.upper()}",
+            idempotency_key=f"{ledger.id}:{ledger.rule_version}",
+            version=1,
+            created_at=now_ms,
+            updated_at=now_ms,
+            origin_device_id=user.device_id,
+        )
+        db.add(batch_row)
+        txn_rows: list[PayoutTxn] = []
+    else:
+        txn_rows = list(
+            (
+                await db.execute(
+                    select(PayoutTxn).where(PayoutTxn.batch_id == batch_row.id)
+                )
+            )
+            .scalars()
+            .all()
+        )
+
+    txn_by_member = {t.member_id: t for t in txn_rows}
+    app_tag = "".join(ch for ch in upi_app.upper() if ch.isalnum())[:8] or "UPI"
+    paid_count = 0
+
+    for mid in target_ids:
+        amt = max(0, net_by_member.get(mid, 0))
+        if amt <= 0:
+            continue
+        existing = txn_by_member.get(mid)
+        if existing is not None:
+            if existing.status != "done":
+                existing.status = "done"
+                existing.provider_ref = f"SIM_{app_tag}_{uuid.uuid4().hex[:8].upper()}"
+                existing.attempts += 1
+                existing.version += 1
+                existing.updated_at = now_ms
+                paid_count += 1
+        else:
+            txn_row = PayoutTxn(
+                id=f"pt_{uuid.uuid4().hex[:16]}",
+                group_id=user.group_id,
+                batch_id=batch_row.id,
+                member_id=mid,
+                amount_paise=amt,
+                status="done",
+                provider_ref=f"SIM_{app_tag}_{uuid.uuid4().hex[:8].upper()}",
+                attempts=1,
+                last_error=None,
+                receipt_spoken_at=None,
+                version=1,
+                created_at=now_ms,
+                updated_at=now_ms,
+                origin_device_id=user.device_id,
+            )
+            db.add(txn_row)
+            txn_rows.append(txn_row)
+            txn_by_member[mid] = txn_row
+            paid_count += 1
+
+    payable_members = {mid for mid, val in net_by_member.items() if val > 0}
+    done_members = {t.member_id for t in txn_rows if t.status == "done"}
+    all_paid = payable_members.issubset(done_members) and len(payable_members) > 0
+    batch_row.status = "done" if all_paid else "partial"
+    batch_row.version += 1
+    batch_row.updated_at = now_ms
+    if all_paid and ledger.status != "paid":
+        ledger.status = "paid"
+        ledger.version += 1
+        ledger.updated_at = now_ms
+
+    await append_server_audit_log(
+        db,
+        group_id=user.group_id,
+        now_ms=now_ms,
+        actor_profile_id=user.profile_id,
+        actor_kind=user.role,
+        action="pay_member_simulated_upi",
+        entity="payout_batch",
+        entity_id=batch_row.id,
+        before_data=None,
+        after_data={
+            "member_id": member_id or "all_pending",
+            "upi_app": upi_app,
+            "paid_count": paid_count,
+            "batch_status": batch_row.status,
+        },
+        device_id=user.device_id,
+    )
+    await db.commit()
+    return _serialize_payout_batch(batch_row, txn_rows)

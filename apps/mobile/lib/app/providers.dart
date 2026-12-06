@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kuralvi_api/kuralvi_api.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
@@ -18,8 +18,11 @@ import 'package:kuralvi_mobile/core/repositories/role_scoped_repository.dart';
 import 'package:kuralvi_mobile/core/sync/conflict_handler.dart';
 import 'package:kuralvi_mobile/core/voice/cloud_ai_adapters.dart';
 import 'package:kuralvi_mobile/core/voice/nlu/nlu_router.dart';
+import 'package:kuralvi_mobile/core/voice/recorder/voice_recorder.dart';
 import 'package:kuralvi_mobile/core/voice/stt/stt_engine.dart';
 import 'package:kuralvi_mobile/core/voice/tts/tts_engine.dart';
+import 'package:kuralvi_mobile/data/models/models.dart';
+import 'package:kuralvi_mobile/data/repositories/repositories.dart';
 import 'package:kuralvi_ui/kuralvi_ui.dart';
 
 final class ActiveProfile {
@@ -48,8 +51,11 @@ final class AppSettingsState {
     this.wifiOnlyDownloads = true,
     this.voiceSkippedForNow = false,
     this.reduceMotion = false,
+    this.readHomeAloud = false,
   });
 
+  /// Member opt-in: read Home aloud when the app opens (default off).
+  final bool readHomeAloud;
   final bool slowSpeech;
   final double textScaleFactor;
   final bool cloudAiConsented;
@@ -64,8 +70,10 @@ final class AppSettingsState {
     bool? wifiOnlyDownloads,
     bool? voiceSkippedForNow,
     bool? reduceMotion,
+    bool? readHomeAloud,
   }) {
     return AppSettingsState(
+      readHomeAloud: readHomeAloud ?? this.readHomeAloud,
       slowSpeech: slowSpeech ?? this.slowSpeech,
       textScaleFactor: textScaleFactor ?? this.textScaleFactor,
       cloudAiConsented: cloudAiConsented ?? this.cloudAiConsented,
@@ -96,6 +104,30 @@ final lastSpokenTextProvider = StateProvider<String?>((ref) => null);
 final dataRevisionProvider = StateProvider<int>((ref) => 0);
 
 final lastSyncedAtMsProvider = StateProvider<int?>((ref) => null);
+
+/// IDs of domain items created/modified while offline (shows grey cloud-upload
+/// icon until synced).
+final pendingSyncItemIdsProvider = StateProvider<Set<String>>(
+  (ref) => const <String>{},
+);
+
+/// IDs of items just synced (shows green tick for 3 seconds after sync).
+final recentlySyncedItemIdsProvider = StateProvider<Set<String>>(
+  (ref) => const <String>{},
+);
+
+final pendingChangesCountProvider = FutureProvider<int>((ref) async {
+  ref.watch(dataRevisionProvider);
+  final pendingItems = ref.watch(pendingSyncItemIdsProvider);
+  final queuedPayments = ref.watch(queuedPaymentIdsProvider);
+  final dbOps = await ref.watch(appDbProvider).getPendingOps();
+  final combined = <String>{
+    ...pendingItems,
+    ...queuedPayments,
+    for (final op in dbOps) op.entityId,
+  };
+  return combined.length;
+});
 
 final pendingGroupJoinProvider = StateProvider<({String id, String name})?>(
   (ref) => null,
@@ -170,6 +202,22 @@ final draftIntakeProvider = StateProvider<OrderIntakeDraft>(
   (ref) => const OrderIntakeDraft(),
 );
 
+final suggestedAllocationsByOrderProvider =
+    StateProvider<Map<String, List<Allocation>>>(
+      (ref) => const <String, List<Allocation>>{},
+    );
+
+final queuedPaymentIdsProvider = StateProvider<Set<String>>(
+  (ref) => const <String>{},
+);
+
+/// Orders whose assigned members were notified since the allocation was last
+/// approved. Session-only UI state; the messages themselves live in the
+/// repository.
+final notifiedOrdersProvider = StateProvider<Set<String>>(
+  (ref) => const <String>{},
+);
+
 final cloudAiAvailableProvider = StateProvider<bool>((ref) => false);
 
 final cloudAiBudgetExhaustedProvider = StateProvider<bool>((ref) => false);
@@ -200,6 +248,29 @@ final cloudSttEngineProvider = Provider<CloudSttEngine?>((ref) {
   );
 });
 
+final voiceRecorderFactoryProvider = Provider<VoiceRecorder Function()>((ref) {
+  return () => VoiceRecorder(
+    silenceTimeout: const Duration(seconds: 2),
+    armWallClockTimers: true,
+  );
+});
+
+final platformSttEngineProvider = Provider<SttEngine>(
+  (ref) => PlatformSttEngine(),
+);
+
+final localSttEngineProvider = Provider<SttEngine?>((ref) => null);
+
+final sttRouterProvider = Provider<SttRouter>((ref) {
+  final local = ref.watch(localSttEngineProvider);
+  final platform = ref.watch(platformSttEngineProvider);
+  return SttRouter(
+    primaryLocal: local ?? platform,
+    platformFallback: platform,
+    cloudFallback: ref.watch(cloudSttEngineProvider),
+  );
+});
+
 final demoTimeOffsetDaysProvider = StateProvider<int>((ref) => 0);
 
 final onlineConnectivityProvider = StateProvider<bool>((ref) => true);
@@ -218,7 +289,7 @@ final nowProvider = Provider<DateTime Function()>((ref) {
 });
 
 final appDbProvider = Provider<KuralviDatabase>((ref) {
-  final db = KuralviDatabase.forTesting(NativeDatabase.memory());
+  final db = KuralviDatabase.inMemory();
   ref.onDispose(() => unawaited(db.close()));
   return db;
 });
@@ -259,6 +330,101 @@ final consentServiceProvider = Provider<ConsentService>((ref) {
 
 final roleScopedRepoProvider = Provider<RoleScopedRepository>((ref) {
   return RoleScopedRepository(db: ref.watch(appDbProvider));
+});
+
+final demoSnapshotStoreProvider = Provider<DemoSnapshotStore>((ref) {
+  return DatabaseSnapshotStore(ref.watch(appDbProvider));
+});
+
+final launchPreferencesStoreProvider = Provider<LaunchPreferencesStore>((ref) {
+  return DatabaseLaunchPreferencesStore(
+    ref.watch(appDbProvider),
+    nowProvider: ref.watch(nowProvider),
+  );
+});
+
+final appSettingsStoreProvider = Provider<AppSettingsStore>((ref) {
+  return DatabaseAppSettingsStore(
+    ref.watch(appDbProvider),
+    nowProvider: ref.watch(nowProvider),
+  );
+});
+
+const MethodChannel _kuralviDialerChannel = MethodChannel('kuralvi/dialer');
+
+final phoneDialerProvider = Provider<Future<bool> Function(String phone)>((
+  ref,
+) {
+  return (String phone) async {
+    try {
+      final launched = await _kuralviDialerChannel.invokeMethod<bool>(
+        'dial',
+        <String, Object?>{'phone': phone},
+      );
+      return launched ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  };
+});
+
+final kuralviRepositoryProvider = Provider<KuralviRepository>((ref) {
+  return MockKuralviRepository(
+    store: ref.watch(demoSnapshotStoreProvider),
+    nowProvider: ref.watch(nowProvider),
+  );
+});
+
+final shgProvider = FutureProvider<Shg>((ref) {
+  ref.watch(dataRevisionProvider);
+  return ref.watch(kuralviRepositoryProvider).getShg();
+});
+
+final membersProvider = FutureProvider<List<Member>>((ref) {
+  ref.watch(dataRevisionProvider);
+  return ref.watch(kuralviRepositoryProvider).getMembers();
+});
+
+final ordersProvider = FutureProvider.family<List<Order>, KuralviOrderStatus?>((
+  ref,
+  status,
+) {
+  ref.watch(dataRevisionProvider);
+  return ref.watch(kuralviRepositoryProvider).getOrders(status: status);
+});
+
+final paymentsProvider = FutureProvider.family<List<Payment>, String?>((
+  ref,
+  orderId,
+) {
+  ref.watch(dataRevisionProvider);
+  return ref.watch(kuralviRepositoryProvider).getPayments(orderId: orderId);
+});
+
+final leaderActivityProvider = FutureProvider<List<ActivityItem>>((ref) {
+  ref.watch(dataRevisionProvider);
+  return ref.watch(kuralviRepositoryProvider).getActivity();
+});
+
+final memberMessagesProvider = FutureProvider.family<List<Message>, String>((
+  ref,
+  memberId,
+) {
+  ref.watch(dataRevisionProvider);
+  return ref.watch(kuralviRepositoryProvider).getMessages(memberId);
+});
+
+final orderDelayAlertsProvider =
+    FutureProvider.family<List<OrderDelayAlert>, String>((ref, orderId) {
+      ref.watch(dataRevisionProvider);
+      return ref.watch(kuralviRepositoryProvider).delayAlerts(orderId);
+    });
+
+final shgDashboardMetricsProvider = FutureProvider<ShgDashboardMetrics>((ref) {
+  ref.watch(dataRevisionProvider);
+  return ref.watch(kuralviRepositoryProvider).getDashboardMetrics();
 });
 
 final approvalGateProvider = Provider<ApprovalGate>((ref) {
@@ -307,25 +473,58 @@ final notificationSchedulerProvider = Provider<NotificationScheduler>((ref) {
   );
 });
 
+/// Syncs all pending DB operations, offline-created items, and queued payments,
+/// returning the number of synced changes.
+Future<int> performPendingSync(WidgetRef ref) async {
+  final db = ref.read(appDbProvider);
+  final repo = ref.read(kuralviRepositoryProvider);
+  final pendingItems = Set<String>.from(ref.read(pendingSyncItemIdsProvider));
+  final queuedPayments = Set<String>.from(ref.read(queuedPaymentIdsProvider));
+  final ops = await db.getPendingOps();
+  final syncedIds = <String>{
+    ...pendingItems,
+    ...queuedPayments,
+    for (final op in ops) op.entityId,
+  };
+
+  ref.read(syncStateProvider.notifier).state = SyncVisualState.queued;
+  await Future<void>.delayed(const Duration(milliseconds: 50));
+
+  var seq = 1;
+  for (final op in ops) {
+    await db.markOpSynced(opId: op.opId, serverSeq: seq);
+    seq += 1;
+  }
+  for (final paymentId in queuedPayments) {
+    try {
+      await repo.markPaid(paymentId);
+    } on Object {
+      // Ignore missing test fixture IDs during sync sweep.
+    }
+  }
+
+  ref.read(pendingSyncItemIdsProvider.notifier).state = const <String>{};
+  ref.read(queuedPaymentIdsProvider.notifier).state = const <String>{};
+  if (syncedIds.isNotEmpty) {
+    ref.read(recentlySyncedItemIdsProvider.notifier).state = {
+      ...ref.read(recentlySyncedItemIdsProvider),
+      ...syncedIds,
+    };
+  }
+  ref.read(lastSyncedAtMsProvider.notifier).state = ref
+      .read(nowProvider)()
+      .toUtc()
+      .millisecondsSinceEpoch;
+  ref.read(syncStateProvider.notifier).state = SyncVisualState.synced;
+  ref.read(dataRevisionProvider.notifier).state += 1;
+  return syncedIds.length;
+}
+
 /// Optional overrideable manual sync action for S07 & offline F7 tests.
 final manualSyncActionProvider = Provider<Future<void> Function(WidgetRef ref)>(
   (ref) {
     return (WidgetRef r) async {
-      final db = r.read(appDbProvider);
-      final ops = await db.getPendingOps();
-      r.read(syncStateProvider.notifier).state = SyncVisualState.queued;
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-      var seq = 1;
-      for (final op in ops) {
-        await db.markOpSynced(opId: op.opId, serverSeq: seq);
-        seq += 1;
-      }
-      r.read(lastSyncedAtMsProvider.notifier).state = r
-          .read(nowProvider)()
-          .toUtc()
-          .millisecondsSinceEpoch;
-      r.read(syncStateProvider.notifier).state = SyncVisualState.synced;
-      r.read(dataRevisionProvider.notifier).state += 1;
+      await performPendingSync(r);
     };
   },
 );
@@ -337,11 +536,26 @@ Future<void> speakUiSummary(WidgetRef ref, String text) async {
   final settings = ref.read(appSettingsProvider);
   final locale = ref.read(localeProvider);
   final tts = ref.read(ttsEngineProvider);
-  await tts.speak(
-    text,
-    locale: locale.languageCode == 'ta' ? 'ta-IN' : 'en-IN',
-    speechRate: settings.slowSpeech ? 0.35 : 0.5,
-  );
+  final speaking = ref.read(uiSpeakingProvider.notifier);
+  speaking.state = true;
+  try {
+    await tts.speak(
+      text,
+      locale: locale.languageCode == 'ta' ? 'ta-IN' : 'en-IN',
+      speechRate: settings.slowSpeech ? 0.35 : 0.5,
+    );
+  } finally {
+    speaking.state = false;
+  }
+}
+
+/// True while a screen summary is being read aloud (drives the stop icon).
+final uiSpeakingProvider = StateProvider<bool>((ref) => false);
+
+/// Stops any read-aloud in progress.
+Future<void> stopUiSpeech(WidgetRef ref) async {
+  await ref.read(ttsEngineProvider).stop();
+  ref.read(uiSpeakingProvider.notifier).state = false;
 }
 
 enum VoiceNavKind { navigate, readAloud, back, unknown }

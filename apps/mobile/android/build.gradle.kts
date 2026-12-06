@@ -1,4 +1,5 @@
 allprojects {
+    extra["kotlin.incremental"] = "false"
     repositories {
         google()
         mavenCentral()

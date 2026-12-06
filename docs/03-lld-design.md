@@ -53,7 +53,10 @@ server/app/
 final class Paise { final int v; const Paise(this.v); /* +, -, *int, compare */ }
 
 enum Role { leader, member, approver, operator }
-enum OrderStatus { draft, confirmed, allocated, inProgress, completed, ledgerReady, approved, paid, cancelled }
+enum OrderStatus { draft, confirmed, allocated, inProgress, completed, delivered, cancelled }   // production pipeline
+enum BuyerPaymentStatus { unpaid, advance, partial, paid }                                      // pipeline "Paid" step
+enum PayoutStatus { notReady, ledgerReady, approved, partiallyPaid, paid }                       // member payouts
+enum MemberPaymentStatus { pending, partial, paid }
 enum SyncState { savedLocally, queued, synced, delivered }   // 09
 ```
 
@@ -81,10 +84,13 @@ stateDiagram-v2
     allocated --> cancelled
 ```
 
+UI pipeline (mockup) = `New(confirmed/allocated) → In Progress → Completed → Delivered → Paid(buyer)`; member payout status runs in parallel (`PayoutStatus`).
+
 Transition guard rules (enforced in `domain/` and re-checked on server):
 - `→ allocated` requires Σ allocation = order quantity.
 - `→ approved` requires ledger `verified=true` (server recompute matched), `open_disputes=0`, approvals satisfy quorum (§6.6).
-- `→ paid` only by server.
+- Member payment records (`payout_txns`) may be created only when `PayoutStatus ≥ approved`; Σ paid per member ≤ net owed; partial allowed.
+- Recording a UPI payment is a human action (leader/approver PIN), never an agent action.
 
 ## 4. Costing (`costing.dart`) — FR-02
 
@@ -143,7 +149,7 @@ Monitor runs: on every progress save, and daily at 08:00 local (WorkManager).
 deficit_i = max(0, remaining_i − pace_i × days_left)        # units i will not finish
 donors    = members with spare_j = capacity_left_j − remaining_j > 0, sorted by spare desc
 move deficit greedily to donors (≤ spare_j each), whole units
-reason    = "Jaya can finish ~35 of 50 remaining. Move 15: Meena +8 (has 2 free days), Revathi +7."
+reason    = "Kavitha can finish ~35 of 50 remaining. Move 15: Meena K. +8 (has 2 free days), Revathi V. +7."
 ```
 Tests first: T-RE-1 Σ allocation unchanged after reassignment; T-RE-2 no donor exceeds capacity; T-RE-3 if Σ spare < deficit → propose partial + "ask buyer for extension" message (needs approval).
 

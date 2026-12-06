@@ -10,4 +10,3 @@ workspace:
   - packages/kuralvi_ui
   - packages/kuralvi_api
   - apps/mobile
-  - apps/dashboard_web

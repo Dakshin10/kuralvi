@@ -129,10 +129,10 @@ class _S04VoiceConsentScreenState extends ConsumerState<S04VoiceConsentScreen> {
     final cloudText = isTamil ? ConsentTexts.cloudAiTa : ConsentTexts.cloudAiEn;
 
     return KuralviPageScaffold(
-      title: 'S04 · ${l10n.s04Title}',
+      title: l10n.s04Title,
       spokenSummary: '$coreText $cloudText',
       body: ListView(
-        padding: const EdgeInsets.all(KuralviSpacing.s16),
+        padding: kuralviScreenPadding(context),
         children: [
           Card(
             child: Padding(

@@ -68,7 +68,8 @@ kuralvi/
 │   │   ├── sync/                   # push/pull, idempotent apply, conflict
 │   │   ├── domain/                 # Python mirror of kuralvi_domain (pure)
 │   │   ├── ledgers/                # verify, release, quorum
-│   │   ├── payouts/                # SIMULATED_UPI adapter
+│   │   ├── payments/               # UPI URI/QR builder, payment records, receipts (PDF)
+│   │   ├── clients/  analytics/  chat/  search/
 │   │   ├── ai/                     # groq_client.py, prompts/, extract, explain, chat (LangGraph)
 │   │   ├── speech/                 # Groq Whisper STT proxy
 │   │   ├── notify/                 # FCM sender

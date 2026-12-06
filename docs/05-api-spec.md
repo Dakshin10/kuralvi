@@ -45,8 +45,29 @@ POST   /v1/speech/tts                → text → audio (cloud voice)           
 # Ledger & payout (server-authoritative)
 GET    /v1/orders/{id}/ledger        → ledger + lines + verified flag                                  Auth: Y
 POST   /v1/ledgers/{id}/verify       → recompute server-side, compare hashes                           Auth: Y (leader)
-POST   /v1/ledgers/{id}/release      → check quorum → create payout batch (SIMULATED_UPI)              Auth: Y (leader)
-GET    /v1/payout-batches/{id}       → status + txns                                                   Auth: Y
+POST   /v1/ledgers/{id}/approve      → record leader / approver approval (PIN step-up)                 Auth: Y
+GET    /v1/ledgers/{id}/payable      → quorum status + per-member owed / paid / pending                Auth: Y
+POST   /v1/payments/upi-request      → build upi:// URI + QR payload for member (amount ≤ pending)     Auth: Y (leader/approver)
+POST   /v1/payments                  → record a member payment (full/partial, method, txn_ref)         Auth: Y (leader/approver)
+GET    /v1/payments?order=&member=&status=&from=&to=  → transaction ledger                           Auth: Y
+GET    /v1/payments/{id}/receipt.pdf → receipt                                                         Auth: Y
+
+# Clients, buyers, products
+GET/POST/PATCH /v1/clients[/{id}]    → client directory                                               Auth: Y
+GET/POST       /v1/products          → product templates (default BOM, image)                        Auth: Y
+POST   /v1/orders/{id}/buyer-payments → record buyer advance/balance                                  Auth: Y (leader)
+POST   /v1/orders/{id}/deliver       → mark delivered                                                 Auth: Y (leader)
+
+# Analytics, search, chat
+GET    /v1/analytics/summary?from=&to=        → KPIs with deltas                                      Auth: Y
+GET    /v1/analytics/revenue?from=&to=&by=product|client                                             Auth: Y
+GET    /v1/analytics/production?from=&to=&by=member (weekly)                                         Auth: Y
+GET    /v1/analytics/contributions?from=&to=  → leader/approver only                                Auth: Y
+GET    /v1/analytics/fulfilment?from=&to=     → on-time rate, cycle time                              Auth: Y
+POST   /v1/reports                            → generate PDF/CSV (async, returns link)               Auth: Y
+GET    /v1/search?q=                          → orders, clients, members, transactions                Auth: Y
+GET/POST /v1/chat/channels/{id}/messages?since=  → chat (web; app uses sync)                         Auth: Y
+GET/POST /v1/goals                            → monthly unit goal                                     Auth: Y
 
 # Dashboard read models (web)
 GET    /v1/dashboard/summary         → KPIs: active orders, progress %, month earnings, pending payouts Auth: Y
@@ -104,13 +125,20 @@ Response (validated against JSON schema before returning):
 ```
 Never returns amounts it computed — only values present in the utterance.
 
-### 4.4 `POST /v1/ledgers/{id}/release`
-Preconditions checked server-side in one transaction: `verified`, no open disputes, window closed, quorum (`03` §6.6). Response:
+### 4.4 `POST /v1/payments/upi-request` and `POST /v1/payments`
+Preconditions (server, one transaction): ledger `verified`, no open disputes, window closed, quorum met (`03` §6.6), `amount ≤ pending(member)`.
+`upi-request` response:
 ```json
-{ "batch_id": "pb_01J...", "status": "queued", "provider": "SIMULATED_UPI",
-  "disclaimer": "Simulated transfer — no real money moves in this prototype." }
+{ "upi_uri": "upi://pay?pa=lakshmi789@upi&pn=Lakshmi&am=4900.00&cu=INR&tn=Kuralvi%20ORD-0108",
+  "qr_png_base64": "...", "amount_paise": 490000, "member_id": "mem_lakshmi",
+  "note": "Payment happens in your UPI app. Kuralvi only records it." }
 ```
-Errors: `QUORUM_NOT_MET` with `details.missing = ["approver", "member_acks: 6/8"]`, `LEDGER_MISMATCH`.
+`POST /v1/payments` (Idempotency-Key required):
+```json
+{ "ledger_id": "led_0108", "member_id": "mem_lakshmi", "amount_paise": 490000, "kind": "full",
+  "method": "upi_intent", "upi_app": "gpay", "txn_ref": "UPI784512309876", "intent_status": "SUCCESS" }
+```
+Errors: `QUORUM_NOT_MET` (`details.missing = ["approver", "member_acks: 6/8"]`), `LEDGER_MISMATCH`, `OVERPAYMENT`.
 
 ### 4.5 `POST /v1/ai/chat` (web coordinator — LangGraph + Groq; Lyzr optional)
 Read-only tools exposed to the cloud agent: `get_order_status`, `get_member_progress`, `get_month_earnings`, `draft_announcement` (draft only), `suggest_plan_to_meet_deadline` (returns a *proposal* the leader must approve in the app). The chat agent cannot write or release money.

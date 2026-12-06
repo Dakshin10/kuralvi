@@ -312,13 +312,13 @@ class _L04FeasibilityCostingScreenState
         : costing.offeredPerUnitPaise ~/ 100;
 
     return KuralviPageScaffold(
-      title: 'L04 · ${l10n.l04Title}',
+      title: l10n.l04Title,
       spokenSummary: costing == null
           ? l10n.l04Title
           : 'Cost ₹${costing.unitCostPaise ~/ 100}, '
                 'Status ${costing.status.wireName}',
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(KuralviSpacing.s16),
+        padding: kuralviScreenPadding(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

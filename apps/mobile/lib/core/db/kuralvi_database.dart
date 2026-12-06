@@ -182,6 +182,11 @@ final class OpWriteExecutor {
 class KuralviDatabase extends _$KuralviDatabase {
   KuralviDatabase(super.e);
 
+  factory KuralviDatabase.inMemory() {
+    ensureSqliteLibraryLoaded();
+    return KuralviDatabase.forTesting(NativeDatabase.memory());
+  }
+
   KuralviDatabase.forTesting(super.e);
 
   @override
@@ -645,6 +650,33 @@ class KuralviDatabase extends _$KuralviDatabase {
             ..orderBy([(t) => OrderingTerm.asc(t.ts)]))
           .get();
 
+  /// Reads a serialized JSON snapshot stored in the device-local metrics store.
+  Future<String?> getLocalSnapshot(String key) async {
+    final row = await (select(
+      localMetrics,
+    )..where((t) => t.id.equals(key))).getSingleOrNull();
+    return row?.tagsJson;
+  }
+
+  /// Upserts a serialized JSON snapshot into the device-local metrics store.
+  Future<void> saveLocalSnapshot({
+    required String key,
+    required String jsonPayload,
+    required int updatedAtMs,
+  }) => into(localMetrics).insertOnConflictUpdate(
+    LocalMetricsCompanion.insert(
+      id: key,
+      ts: updatedAtMs,
+      name: 'repo_snapshot',
+      valueMilli: 1,
+      tagsJson: jsonPayload,
+    ),
+  );
+
+  /// Deletes a serialized JSON snapshot from the device-local metrics store.
+  Future<void> deleteLocalSnapshot(String key) =>
+      (delete(localMetrics)..where((t) => t.id.equals(key))).go();
+
   Future<List<AnnouncementReceiptData>> getUndeliveredReceipts() => (select(
     announcementReceipts,
   )..where((t) => t.deliveredAt.isNull() & t.deletedAt.isNull())).get();
@@ -1014,6 +1046,13 @@ class KuralviDatabase extends _$KuralviDatabase {
       status: status,
     ),
   );
+}
+
+/// Ensures Android resolves SQLite via the bundled SQLCipher library.
+void ensureSqliteLibraryLoaded() {
+  if (Platform.isAndroid) {
+    open.overrideFor(OperatingSystem.android, openCipherOnAndroid);
+  }
 }
 
 /// Opens an encrypted SQLCipher Drift database (`docs/08`, `docs/16` §4).

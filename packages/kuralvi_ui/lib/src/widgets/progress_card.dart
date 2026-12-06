@@ -2,9 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:kuralvi_ui/src/tokens/kuralvi_colors.dart';
 import 'package:kuralvi_ui/src/tokens/kuralvi_spacing.dart';
 import 'package:kuralvi_ui/src/tokens/kuralvi_typography.dart';
+import 'package:kuralvi_ui/src/widgets/k_progress_bar.dart';
 import 'package:kuralvi_ui/src/widgets/status_chip.dart';
 
-/// Order/member progress card with labelled % bar and today's target (`docs/15` §5).
+/// Order/member progress card with labelled % bar and today's target.
 class ProgressCard extends StatelessWidget {
   const ProgressCard({
     required this.title,
@@ -33,7 +34,7 @@ class ProgressCard extends StatelessWidget {
     final fraction = assignedUnits <= 0
         ? 0.0
         : (completedUnits / assignedUnits).clamp(0.0, 1.0);
-    final duration = KuralviSpacing.effectiveDuration(context);
+    final isBehind = status == StatusChipKind.behind;
 
     return Material(
       color: KuralviColors.surface,
@@ -57,7 +58,7 @@ class ProgressCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Expanded(
-                    child: Text(title, style: KuralviTypography.title),
+                    child: Text(title, style: KuralviTypography.subtitle),
                   ),
                   const SizedBox(width: KuralviSpacing.s8),
                   Flexible(child: StatusChip(kind: status)),
@@ -71,58 +72,43 @@ class ProgressCard extends StatelessWidget {
                 children: [
                   Text(
                     '$completedUnits / $assignedUnits',
-                    style: KuralviTypography.bodyLg.copyWith(
-                      fontWeight: FontWeight.w700,
-                      fontFamily: KuralviTypography.displayFontFamily,
-                    ),
+                    style: KuralviTypography.moneyTitle,
                   ),
                   Text(
                     '$pctInt%',
-                    style: KuralviTypography.body.copyWith(
-                      color: KuralviColors.primary700,
+                    style: KuralviTypography.label.copyWith(
+                      color: isBehind
+                          ? KuralviColors.warning500
+                          : KuralviColors.primary,
                       fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),
                 ],
               ),
               const SizedBox(height: KuralviSpacing.s8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(KuralviSpacing.radiusChip),
-                child: TweenAnimationBuilder<double>(
-                  tween: Tween<double>(begin: fraction, end: fraction),
-                  duration: duration,
-                  curve: KuralviSpacing.motionCurve,
-                  builder: (context, value, _) {
-                    return LinearProgressIndicator(
-                      value: value,
-                      minHeight: 10,
-                      backgroundColor: KuralviColors.primary100,
-                      color: status == StatusChipKind.behind
-                          ? KuralviColors.danger500
-                          : KuralviColors.primary500,
-                    );
-                  },
-                ),
-              ),
+              KProgressBar(value: fraction, isBehind: isBehind),
               const SizedBox(height: KuralviSpacing.s12),
               Wrap(
                 spacing: KuralviSpacing.s8,
                 runSpacing: KuralviSpacing.s4,
+                crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: KuralviSpacing.s8,
+                      horizontal: KuralviSpacing.s12,
                       vertical: KuralviSpacing.s4,
                     ),
                     decoration: BoxDecoration(
-                      color: KuralviColors.primary50,
-                      borderRadius:
-                          BorderRadius.circular(KuralviSpacing.radiusChip),
+                      color: KuralviColors.primaryLight,
+                      borderRadius: BorderRadius.circular(
+                        KuralviSpacing.radiusPill,
+                      ),
                     ),
                     child: Text(
                       dueLabel,
                       style: KuralviTypography.caption.copyWith(
-                        color: KuralviColors.primary700,
+                        color: KuralviColors.primary,
                         fontWeight: FontWeight.w600,
                       ),
                     ),

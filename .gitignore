@@ -21,3 +21,12 @@ apps/mobile/android/app/google-services.json
 *.jks
 *.keystore
 key.properties
+
+# Flutter golden-diff output and local tool state
+**/test/failures/
+.serena/
+
+# Node / Web Dashboard
+node_modules/
+apps/dashboard_web/dist/
+apps/dashboard_web/.vite/

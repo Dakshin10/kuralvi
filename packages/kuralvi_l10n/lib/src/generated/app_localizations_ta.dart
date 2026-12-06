@@ -128,9 +128,6 @@ class KuralviLocalizationsTa extends KuralviLocalizations {
   String get roleOperator => 'உதவியாளர்';
 
   @override
-  String get switchProfile => 'சுயவிவரத்தை மாற்று';
-
-  @override
   String get exitPrompt => 'வெளியேற வேண்டுமா?';
 
   @override
@@ -140,13 +137,7 @@ class KuralviLocalizationsTa extends KuralviLocalizations {
   String get helpTitle => 'உதவி';
 
   @override
-  String get componentGalleryTitle => 'கூறு காட்சியகம் (Debug)';
-
-  @override
   String get quorumTitle => 'குழு ஒப்புதல் பட்டியல்';
-
-  @override
-  String get s01MoreLanguagesComing => 'மேலும் மொழிகள்: விரைவில்';
 
   @override
   String get s01Continue => 'தொடர்க';
@@ -174,7 +165,7 @@ class KuralviLocalizationsTa extends KuralviLocalizations {
   String get s02QrPayloadLabel => 'தலைவி QR தொகுப்பு';
 
   @override
-  String get s02ScanOfflineQr => 'ஆஃப்லைன் QR ஸ்கேன் (மாதிரி)';
+  String get s02ScanOfflineQr => 'ஆஃப்லைன் QR ஸ்கேன்';
 
   @override
   String get s02JoinGroupButton => 'குழுவில் சேரவும்';
@@ -291,9 +282,6 @@ class KuralviLocalizationsTa extends KuralviLocalizations {
   String get s07ChangePin => 'PIN மாற்றவும்';
 
   @override
-  String get s07DisclosuresTitle => 'மாதிரி மற்றும் ஒருங்கிணைப்பு விவரங்கள்';
-
-  @override
   String get s07GrievanceContact =>
       'குறை தீர்ப்பு: support@kuralvi.in (மாதிரி)';
 
@@ -408,10 +396,6 @@ class KuralviLocalizationsTa extends KuralviLocalizations {
   String get m11Title => 'என் பதிவுகள்';
 
   @override
-  String get m11RoadmapCopy =>
-      'விரைவில் வரும் — உங்கள் சுயஉதவிக் குழு (LokOS) சேமிப்பு மற்றும் கடன் விவரங்களுடன் இணைக்கப்படும்.';
-
-  @override
   String get m12Title => 'மேலும்';
 
   @override
@@ -447,9 +431,6 @@ class KuralviLocalizationsTa extends KuralviLocalizations {
 
   @override
   String get l01MembersActive => 'செயல் உறுப்பினர்கள்';
-
-  @override
-  String get l01SoonBadge => 'விரைவில்';
 
   @override
   String get l02Title => 'குரல் ஆர்டர் பதிவு';

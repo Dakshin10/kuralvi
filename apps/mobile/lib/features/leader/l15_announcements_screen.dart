@@ -60,7 +60,9 @@ class _L15AnnouncementsScreenState
     final budgetExhausted = ref.read(cloudAiBudgetExhaustedProvider);
     if (gateway == null || !isOnline || !consented || budgetExhausted) {
       setState(
-        () => _statusMsg = KuralviLocalizations.of(context).offlineVoiceChip,
+        () => _statusMsg = !isOnline
+            ? 'Offline — message will sync when back online.'
+            : 'Cloud AI draft unavailable — type your message directly.',
       );
       return;
     }
@@ -86,7 +88,8 @@ class _L15AnnouncementsScreenState
     } on Object {
       if (!mounted) return;
       setState(
-        () => _statusMsg = KuralviLocalizations.of(context).offlineVoiceChip,
+        () => _statusMsg =
+            'Cloud AI draft unavailable — type your message directly.',
       );
     } finally {
       if (mounted) setState(() => _drafting = false);
@@ -129,10 +132,10 @@ class _L15AnnouncementsScreenState
         final receipts = data?.receipts ?? const <AnnouncementReceiptData>[];
 
         return KuralviPageScaffold(
-          title: 'L15 · ${l10n.l15Title}',
+          title: l10n.l15Title,
           spokenSummary: l10n.l15Title,
           body: ListView(
-            padding: const EdgeInsets.all(KuralviSpacing.s16),
+            padding: kuralviScreenPadding(context),
             children: [
               Card(
                 child: Padding(

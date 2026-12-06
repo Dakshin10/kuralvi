@@ -44,16 +44,20 @@
 - Secrets: env vars / platform secret store; never in the APK (cloud AI keys stay server-side; app calls our server).
 - Logs: no PII in logs (member ids only); transcripts excluded from logs.
 
-## 5. Payments boundary
-- Kuralvi **never holds funds**. Real version would use an RBI-regulated payment aggregator's payout API with maker-checker; prototype uses `SIMULATED_UPI` adapter that returns fake refs.
-- Every simulated screen and receipt carries "Simulated — no real money moved".
+## 5. Payments boundary (UPI handoff)
+- Kuralvi **never holds or moves funds**. The leader pays from **her own UPI app**: the Android app fires a standard UPI intent (`upi://pay?pa&pn&am&cu=INR&tn`), the website shows the same URI as a QR to scan.
+- Kuralvi only **records** the payment (amount, method, txn ref/UTR if available) after the human confirms; the intent response (if the UPI app returns one) is stored as evidence, not trusted blindly.
+- Some UPI apps restrict intent payments to personal (non-merchant) VPAs or cap amounts. **Test on GPay/PhonePe/Paytm during build**; fallback = QR scan or "mark as paid + enter UTR". If neither works on demo day, use the labelled **Simulated** method.
+- Member confirms receipt ("Not received?" → dispute). Member UPI ID changes require member PIN + leader approval + 24 h cool-off and are logged.
+- No bank account numbers stored; UPI IDs shown masked except to leader/approver.
+- Real automation later: an RBI-licensed payment aggregator payout API with maker-checker.
 
 ## 6. Mocks disclosure (must appear in README, Settings → Disclosures, and pitch)
 
 | Integration | Prototype status |
 |---|---|
 | OTP SMS | Simulated (fixed demo code) |
-| UPI payouts | Simulated adapter |
+| UPI payouts | **Real handoff to the leader's UPI app** (intent/QR); Kuralvi records only. "Simulated" method available for demo if intents are blocked |
 | WhatsApp / SMS notifications | Sandbox / simulated (in-app notifications are real) |
 | Groq cloud LLM + Whisper STT | Real (free tier) when online + consented; disabled otherwise |
 | LokOS records (My Records) | Mock / roadmap |

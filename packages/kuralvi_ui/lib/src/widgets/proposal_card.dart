@@ -41,7 +41,7 @@ class ProposalCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: KuralviColors.surface,
         borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
-        border: Border.all(color: KuralviColors.primary200, width: 1.5),
+        border: Border.all(color: KuralviColors.border),
         boxShadow: KuralviSpacing.cardShadow,
       ),
       child: Column(

@@ -22,7 +22,9 @@
 | Audio capture | **record** (16 kHz mono PCM) + VAD in Dart | Feeds sherpa-onnx |
 | Push | **firebase_messaging** (FCM) | Free push for "new task / approval needed" |
 | Connectivity | **connectivity_plus** | Trigger sync |
-| Charts (web + mobile) | **fl_chart** | Progress/forecast charts |
+| Charts (web + mobile) | **fl_chart** | Dual-axis trend, stacked area/bars, progress |
+| UPI handoff | **url_launcher** / **android_intent_plus** (app: `upi://pay` intent + result) · **qr_flutter** (web QR) | Real payment in the leader's own UPI app; no PSP needed |
+| Receipts & reports | **pdf + printing** (client) · WeasyPrint (server) | Receipt / report PDFs |
 | Tables (web) | **data_table_2** | Sticky headers, sorting |
 | i18n | **flutter_localizations + intl (ARB: ta, en)** | Tamil-first |
 | Fonts | **google_fonts** (bundled offline: Noto Sans Tamil, Baloo Thambi 2) | Works without network |

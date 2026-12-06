@@ -12,7 +12,7 @@
 | Server | 5xx / down | health checks | Platform auto-restart; phones keep working | Dashboard stale banner |
 | Cloud LLM | Timeout / 5xx / rate limit | 8 s timeout; status | 1 retry w/ jitter; circuit breaker (5 fails/60 s → open 2 min); fallback to second Groq model | Local result or ask user |
 | Cloud budget exhausted | Daily cap | budget counter | Disable cloud AI for group till midnight | Local only |
-| UPI sandbox | Timeout | 10 s | Retry ×3 same idempotency key | "Pending transfer" |
+| UPI handoff | App blocks intent / returns no status | intent result | Offer QR or "mark paid + UTR"; idempotent per Pay tap | Payment stays "Pending" until confirmed |
 | Ledger mismatch | hash differ | verify step | Block release, alert | Leader sees "Recheck needed" |
 
 Server worker model: async FastAPI; outbound calls via `httpx.AsyncClient` with explicit timeouts; no unbounded queues. Daily monitor job: Render free instances sleep, so an in-process scheduler is unreliable → a **GitHub Actions scheduled workflow** (free) calls `POST /v1/jobs/daily-monitor` with a secret; phones also run their own local monitor. Separate worker at 10×.

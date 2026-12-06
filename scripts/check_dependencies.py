@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import re
 import sys
 from pathlib import Path
@@ -10,12 +11,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 
 FORBIDDEN_WEB_PACKAGES = (
-    "sherpa_onnx",
-    "flutter_gemma",
-    "drift",
-    "sqlcipher_flutter_libs",
-    "sqlite3_flutter_libs",
-    "workmanager",
+    "groq-sdk",
+    "openai",
+    "pg",
+    "sqlite3",
+    "better-sqlite3",
+    "firebase-admin",
 )
 
 IMPORT_RE = re.compile(r"""^\s*(?:import|export)\s+['"]package:([^/'"]+)""", re.MULTILINE)
@@ -43,22 +44,31 @@ def check_kuralvi_domain() -> list[str]:
 def check_dashboard_web() -> list[str]:
     errors: list[str] = []
     web_dir = ROOT / "apps" / "dashboard_web"
-    pubspec = (web_dir / "pubspec.yaml").read_text(encoding="utf-8")
-    for pkg in FORBIDDEN_WEB_PACKAGES:
-        if re.search(rf"^\s*{re.escape(pkg)}\s*:", pubspec, re.MULTILINE):
-            errors.append(f"apps/dashboard_web/pubspec.yaml must not depend on {pkg}.")
+    pkg_json_path = web_dir / "package.json"
+    if not pkg_json_path.exists():
+        return ["apps/dashboard_web/package.json is missing."]
 
-    for sub in ("lib", "test"):
-        target = web_dir / sub
-        if not target.exists():
+    try:
+        pkg_data = json.loads(pkg_json_path.read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        return [f"apps/dashboard_web/package.json is invalid JSON: {exc}"]
+
+    deps: dict[str, object] = {}
+    for section in ("dependencies", "devDependencies"):
+        sec_val = pkg_data.get(section)
+        if isinstance(sec_val, dict):
+            deps.update(sec_val)
+
+    for pkg in FORBIDDEN_WEB_PACKAGES:
+        if pkg in deps:
+            errors.append(f"apps/dashboard_web/package.json must not depend on {pkg}.")
+
+    for dart_file in web_dir.rglob("*.dart"):
+        if "node_modules" in dart_file.parts:
             continue
-        for dart_file in target.rglob("*.dart"):
-            content = dart_file.read_text(encoding="utf-8")
-            for match in IMPORT_RE.finditer(content):
-                pkg = match.group(1)
-                if pkg in FORBIDDEN_WEB_PACKAGES or pkg.startswith("drift"):
-                    rel = dart_file.relative_to(ROOT)
-                    errors.append(f"{rel}: dashboard_web must not import package:{pkg}")
+        rel = dart_file.relative_to(ROOT)
+        errors.append(f"{rel}: React/TypeScript dashboard_web must not contain Dart files.")
+
     return errors
 
 

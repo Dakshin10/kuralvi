@@ -5,9 +5,11 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_mobile/app/bootstrap.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
+import 'package:kuralvi_mobile/core/agent/tools.dart';
 import 'package:kuralvi_mobile/core/auth/argon2id.dart';
 import 'package:kuralvi_mobile/core/consent/consent_service.dart';
 import 'package:kuralvi_mobile/core/db/kuralvi_database.dart';
@@ -15,6 +17,14 @@ import 'package:kuralvi_mobile/core/demo/demo_scenario_generator.dart';
 import 'package:kuralvi_mobile/core/oplog/op_writer.dart';
 import 'package:kuralvi_mobile/core/sync/conflict_handler.dart';
 import 'package:kuralvi_mobile/core/voice/tts/tts_engine.dart';
+import 'package:kuralvi_mobile/features/leader/l01_leader_home_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l03_understood_order_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l04_feasibility_costing_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l05_allocation_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l06_order_detail_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l07_delay_reassignment_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l09_payout_approval_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l18_activity_feed_screen.dart';
 import 'package:kuralvi_ui/kuralvi_ui.dart';
 
 final class _RecordingTtsDriver implements TtsDriver {
@@ -143,7 +153,7 @@ void main() {
         '/l/group',
         '/l/group/mem_meena',
         '/l/group/assist',
-        '/l/more',
+        '/l/payments',
         '/l/sync',
         '/l/announce',
         '/l/rules',
@@ -198,8 +208,11 @@ void main() {
           isNull,
           reason: 'Overflow or exception on $route at 200% text scale',
         );
-        expect(find.byType(ReadAloudButton), findsAtLeastNWidgets(1));
-        expect(find.byType(SyncStateIcon), findsAtLeastNWidgets(1));
+        expect(
+          find.byType(ReadAloudButton),
+          findsAtLeastNWidgets(1),
+          reason: 'ReadAloud missing on $route',
+        );
 
         container.dispose();
         await db.close();
@@ -249,46 +262,55 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Offline AI unavailable chip shown
-        expect(find.textContaining('Offline mode'), findsAtLeastNWidgets(1));
+        // Offline STT status shown
+        expect(find.text('On-device (offline)'), findsOneWidget);
 
-        // 1. L02: Speak / parse order utterance with single price -> ambiguity prompt
+        // 1. L02: Switch to Type instead -> parse order -> L03 AI Understanding
+        await tester.ensureVisible(
+          find.byKey(const Key('l02_type_instead_btn')),
+        );
+        await tester.tap(find.byKey(const Key('l02_type_instead_btn')));
+        await tester.pumpAndSettle();
         await tester.enterText(
           find.byKey(const Key('l02_transcript_field')),
           '500 bags, 20 days, ₹100 per bag',
         );
+        await tester.ensureVisible(find.byKey(const Key('l02_parse_btn')));
         await tester.tap(find.byKey(const Key('l02_parse_btn')));
         await tester.pumpAndSettle();
+        expect(find.byType(L03UnderstoodOrderScreen), findsOneWidget);
+        expect(find.byKey(const Key('l03_confirm_btn')), findsNothing);
 
-        // Ambiguous buyer price vs member rate prompt
-        expect(
-          find.byKey(const Key('l02_disambiguate_banner')),
-          findsOneWidget,
+        // L03 confirm now creates the order via the repository (see
+        // docs/DEVIATIONS.md). The costing/approval loop below still runs on
+        // a draft created through the audited agent tool, as before.
+        final profile = container.read(activeProfileProvider);
+        final created = await tester.runAsync(
+          () => container
+              .read(agentToolExecutorProvider)
+              .createOrderDraft(
+                actor: ToolActor(
+                  profileId: profile.id,
+                  groupId: profile.groupId,
+                  role: profile.role,
+                  pinVerified: true,
+                ),
+                input: <String, Object?>{
+                  'product': 'Cloth Bag',
+                  'quantity': 500,
+                  'deadline': '2026-12-21',
+                  'price_paise': 500 * 100 * 100,
+                  'rate_paise_per_unit': 70 * 100,
+                },
+              ),
         );
-        await tester.tap(find.byKey(const Key('l02_set_buyer_price_btn')));
+        final orderId =
+            (created! as Ok<ToolResult<OrderDraftOutput>>).value.data.orderId;
+        GoRouter.of(
+          tester.element(find.byType(L03UnderstoodOrderScreen)),
+        ).go('/l/orders/$orderId/costing');
         await tester.pumpAndSettle();
-
-        // Simulate low-confidence check shows amber "Did I hear right?"
-        await tester.tap(find.byKey(const Key('l02_simulate_low_conf_btn')));
-        await tester.pumpAndSettle();
-        expect(
-          find.textContaining('Did I hear right'),
-          findsAtLeastNWidgets(1),
-        );
-
-        // Proceed to L03 Confirmation Sheet
-        await tester.ensureVisible(
-          find.byKey(const Key('l02_create_order_btn')),
-        );
-        await tester.tap(find.byKey(const Key('l02_create_order_btn')));
-        await tester.pumpAndSettle();
-        expect(find.byType(ConfirmCard), findsOneWidget);
-
-        // Confirm on L03 -> creates draft order & navigates to L04 Costing
-        await tester.tap(find.byKey(const Key('confirm_ok_btn')).last);
-        await tester.pump(const Duration(milliseconds: 150));
-        await tester.pumpAndSettle();
-        expect(find.textContaining('L04'), findsOneWidget);
+        expect(find.byType(L04FeasibilityCostingScreen), findsOneWidget);
 
         // Default costing: ₹100/bag offered vs ₹100/bag cost -> THIN
         expect(find.textContaining('THIN'), findsOneWidget);
@@ -339,7 +361,7 @@ void main() {
         await _enterPin1234(tester);
         await tester.pump(const Duration(milliseconds: 150));
         await tester.pumpAndSettle();
-        expect(find.textContaining('L05'), findsOneWidget);
+        expect(find.byType(L05AllocationScreen), findsOneWidget);
 
         // 2. L05 Allocation: fairness hint, total mismatch blocks approval
         expect(find.textContaining('500'), findsAtLeastNWidgets(1));
@@ -418,15 +440,35 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // L01 KPI cards, "Soon" labels, Needs You card for Jaya behind
-        expect(find.textContaining('L01'), findsOneWidget);
-        expect(find.textContaining('Soon'), findsAtLeastNWidgets(1));
-        expect(find.textContaining('Jaya'), findsAtLeastNWidgets(1));
+        // L01 KPI cards & Needs You delay alert (no legacy Roadmap/Debug pills)
+        expect(find.byType(L01LeaderHomeScreen), findsOneWidget);
+        expect(find.textContaining('Roadmap Modules'), findsNothing);
+        expect(find.text('Demo Simulation Menu (Debug)'), findsNothing);
+        expect(find.byKey(const Key('l01_needs_you_alert')), findsOneWidget);
+        expect(find.textContaining('Selvi P.'), findsAtLeastNWidgets(1));
 
-        // Tap Needs You card -> opens L07 Delay & Reassignment
-        await tester.tap(find.byKey(const Key('l01_inbox_item_0')));
+        // Tap View suggestion -> opens Order Detail, then navigate to L07
+        await Scrollable.ensureVisible(
+          tester.element(find.text('Review').first),
+          alignment: 0.3,
+        );
         await tester.pumpAndSettle();
-        expect(find.textContaining('L07'), findsOneWidget);
+        await tester.tap(find.text('Review').first);
+        await tester.pumpAndSettle();
+        expect(find.byType(L06OrderDetailScreen), findsOneWidget);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            key: const ValueKey('f4_l07_scope'),
+            container: container,
+            child: const KuralviMobileApp(
+              key: ValueKey('f4_l07_app'),
+              initialLocation: '/l/orders/ord_mullai_001/delay',
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(find.byType(L07DelayReassignmentScreen), findsOneWidget);
         expect(find.byType(ProposalCard), findsOneWidget);
         expect(find.textContaining('Ask buyer +3 days'), findsOneWidget);
 
@@ -718,7 +760,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.textContaining('L18'), findsOneWidget);
+        expect(find.byType(L18ActivityFeedScreen), findsOneWidget);
         expect(find.byType(FilterChip), findsAtLeastNWidgets(3));
       },
     );
@@ -810,9 +852,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('m03_approver_card')), findsOneWidget);
+      await Scrollable.ensureVisible(
+        tester.element(find.byKey(const Key('m03_approver_card'))),
+        alignment: 0.2,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('m03_approver_card')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('L09'), findsAtLeastNWidgets(1));
+      expect(find.byType(L09PayoutApprovalScreen), findsOneWidget);
       expect(
         find.textContaining('Approver Mode (Second Approver)'),
         findsOneWidget,

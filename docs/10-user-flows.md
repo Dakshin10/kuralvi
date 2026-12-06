@@ -86,9 +86,9 @@ Assisted variant: operator selects member → member hears consent line → says
 
 ```mermaid
 flowchart TD
-    A[Monitor: Jaya forecast Dec 24 > deadline Dec 20] --> B["L01 alert card 🔴 '1 member behind'"]
+    A[Monitor: Kavitha forecast Dec 24 > deadline Dec 20] --> B["L01 alert card 🔴 '1 member behind'"]
     B --> C[L07 Delay & Reassignment]
-    C --> D["Proposal: move 15 bags Jaya → Meena +8, Revathi +7<br/>reasons shown"]
+    C --> D["Proposal: move 15 units Kavitha → Meena K. +8, Revathi V. +7<br/>reasons shown"]
     D --> E{Leader}
     E -- approve (PIN) --> F[allocation v2; members notified]
     E -- edit --> D
@@ -126,9 +126,11 @@ flowchart TD
     B --> B6["☐ Member agreement 9/15 ≥ 8 needed"]
     B5 & B6 --> C{All ✓ ?}
     C -- no --> D["Button disabled + spoken reason"]
-    C -- yes --> E["Release (online required)"]
-    E --> F["Server: SIMULATED UPI batch"]
-    F --> G["Members: M06 'Paid ₹8,400 — Simulated UPI ref …' read aloud"]
+    C -- yes --> E["Pay buttons enabled"]
+    E --> F["Pay Now / Pay All Pending (L09 app or W05 web)"]
+    F --> F2["App: UPI intent → leader's GPay/PhonePe/Paytm<br/>Web: UPI QR → scan with phone"]
+    F2 --> F3["Leader confirms paid (+ UTR) → payment recorded"]
+    F3 --> G["Member: M12 '₹2,800 paid by Meena' read aloud<br/>(Not received? → dispute)"]
 ```
 
 ## F7. Offline proof (demo)
@@ -136,5 +138,12 @@ flowchart TD
 2. Leader's phone shows "3 changes waiting".
 3. Airplane mode off → states animate 📱 → ⏳ → ☁️✓ → dashboard (W02) updates live.
 
+## F8b. Website day (leader / bookkeeper at café)
+1. W02 Home: KPIs, orders due soon, pending payments, recent activity.
+2. W03 Clients & Orders → **Create new order** for a client → profitability shown → allocation suggested → approve (step-up OTP) or send to phone.
+3. W04 Progress Tracker: forecast vs deadline; accept reassignment.
+4. W05 Payments: approval strip ✓ → **Pay via UPI** → QR → scan with phone → "I've paid" → receipt; export ledger PDF.
+5. W07 Analytics → **Generate report** (PDF) for the federation/NGO.
+
 ## F8. Web coordinator (leader at café)
-W02 → AI Coordinator panel → "Suggest a plan to meet the deadline" → returns reassignment proposal → "Sent to Kavitha's phone for approval" → leader approves on phone (F4).
+W02 → AI Coordinator panel → "Suggest a plan to meet the deadline" → returns reassignment proposal → "Sent to Meena's phone for approval" → leader approves on phone (F4).

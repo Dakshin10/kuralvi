@@ -47,7 +47,7 @@ graph TB
         LLM["Cloud LLM + cloud STT<br/>Groq (free tier)"]
         FCM["Push notifications<br/>Firebase Cloud Messaging (free)"]
         LYZR["Lyzr agent (optional, off by default)"]
-        UPI["UPI payout — SIMULATED"]
+        UPI["Leader's UPI app<br/>(intent / QR handoff)"]
         SMS["SMS / WhatsApp — SANDBOX"]
     end
     L & M & A --> APP
@@ -85,7 +85,7 @@ graph TB
         DOM2["domain module (Python mirror)<br/>ledger recompute + verify"]
         AIM["ai module<br/>cloud extract / explain / chat"]
         SPM["speech module<br/>cloud STT/TTS proxy"]
-        PAY["payout module<br/>simulated UPI adapter"]
+        PAY["payments module<br/>UPI request/QR + payment records"]
         DASH["dashboard read models"]
         PG[("Postgres<br/>tenant = group_id")]
         OBJ[("Object storage<br/>(roadmap: photos)")]
@@ -141,7 +141,7 @@ flowchart TD
 | Progress entry | Member (or assisted operator on her behalf) | Device op-log → server |
 | Ledger | Computed (device) | **Recomputed on server and compared**; mismatch blocks payout |
 | Approvals, disputes | The person approving/disputing | Op-log → server |
-| Payout | Server only (after quorum) | Server |
+| Payment record | Leader/approver (after server-checked quorum) | Server |
 
 ## F. Interfaces (summary — full contracts in `05`)
 - Device ↔ server: `POST /v1/sync/push` (batch ops, idempotent by `op_id`), `GET /v1/sync/pull?cursor=`.
@@ -158,7 +158,7 @@ flowchart TD
 | Cloud LLM timeout (8 s) | Fall back to local result or ask user; never block |
 | Sync conflict (stale version) | Server rejects op → device shows both values to leader |
 | Ledger mismatch device vs server | **Payout blocked**, alert, leader sees "Recheck needed" |
-| UPI sandbox down | Payout stays "Approved – pending transfer"; retried with same idempotency key |
+| UPI app blocks intent / no response | Fall back to QR or "mark paid + UTR"; record idempotent per Pay tap |
 
 ## H. Observability (summary — detail in `17`)
 Device: STT/NLU latency P50/P95, confidence histogram, correction rate, SLM load time, queue depth, oldest unsynced op age. Server: sync apply errors, ledger mismatches (**must be 0**), cloud LLM latency/cost/fallback rate, approval→payout time.

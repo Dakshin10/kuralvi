@@ -147,10 +147,10 @@ class _L17RulesApproversScreenState
         final candidates = snapshot.data?.candidates ?? const <MemberData>[];
 
         return KuralviPageScaffold(
-          title: 'L17 · ${l10n.l17Title}',
+          title: l10n.l17Title,
           spokenSummary: '${l10n.l17Title} version $_ruleVersion',
           body: SingleChildScrollView(
-            padding: const EdgeInsets.all(KuralviSpacing.s16),
+            padding: kuralviScreenPadding(context),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -208,22 +208,12 @@ class _L17RulesApproversScreenState
                 const SizedBox(height: KuralviSpacing.s12),
                 const Text('Dispute window', style: KuralviTypography.title),
                 const SizedBox(height: KuralviSpacing.s8),
-                Wrap(
-                  spacing: KuralviSpacing.s8,
-                  runSpacing: KuralviSpacing.s8,
-                  children: [
-                    ChoiceChip(
-                      label: const Text('48 hours'),
-                      selected: _disputeWindowSeconds == 172800,
-                      onSelected: (_) =>
-                          setState(() => _disputeWindowSeconds = 172800),
-                    ),
-                    ChoiceChip(
-                      label: const Text('2 min (Demo)'),
-                      selected: _disputeWindowSeconds == 120,
-                      onSelected: (_) =>
-                          setState(() => _disputeWindowSeconds = 120),
-                    ),
+                SegmentedTabs<int>(
+                  selected: _disputeWindowSeconds,
+                  onChanged: (v) => setState(() => _disputeWindowSeconds = v),
+                  items: const [
+                    SegmentedTabItem(value: 172800, label: '48 hours'),
+                    SegmentedTabItem(value: 120, label: '2 min'),
                   ],
                 ),
                 if (candidates.isNotEmpty) ...[

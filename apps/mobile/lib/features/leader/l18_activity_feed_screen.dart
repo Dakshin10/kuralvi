@@ -54,10 +54,10 @@ class _L18ActivityFeedScreenState extends ConsumerState<L18ActivityFeedScreen> {
             .toList();
 
         return KuralviPageScaffold(
-          title: 'L18 · ${l10n.l18Title}',
+          title: l10n.l18Title,
           spokenSummary: '${filtered.length} audit entries',
           body: ListView(
-            padding: const EdgeInsets.all(KuralviSpacing.s16),
+            padding: kuralviScreenPadding(context),
             children: [
               Wrap(
                 spacing: KuralviSpacing.s8,

@@ -1,206 +1,194 @@
-# 13 — Screens: Leader App (+ Approver & Assisted modes)
+# 13 — Screens: Leader App (Android)
 
-Same app as members; leader shell bottom nav: **Home · Orders · (🎙️) · Group · More**.
+Reference: CollectiveOS app mockup screens **1–6, 11** (green). Leader shell bottom nav (5 tabs, as mockup): **Home · Orders · Members · Payments · More**. Voice entry = the big **"Speak to your SHG Assistant"** card on Home + a small mic FAB on Orders/Members/Payments. Every screen: 🔊 read-aloud, sync dot, Tamil default.
+
+Demo seed (`04` §7): **Thendral Women SHG, Ariyalur**; leader **Meena R.**; members incl. Meena K., Lakshmi S., Revathi V., Kalyani A., Selvi P. (second approver), Kavitha (behind schedule). Order **ORD-0108 Jute Bags (Handicraft), 500 units, ₹70/unit to members, deadline 20 Dec**.
 
 ---
 
-### L00 — Leader setup
-Group name (voice/text), village, district, members count estimate, OTP (simulated banner: "Demo code 123456"), then S03 for her own profile, then **L17 rules** quick setup (default dispute window, second approver to pick later).
-
-### L01 — Leader Home (mockup: *Vanakkam, Kavitha*)
+### L01 — Dashboard (Leader view) · mockup screen 1
 ```
 ┌──────────────────────────────┐
-│ (K) வணக்கம், கவிதா     🔔 🔊 ●│
-│ Group Leader · Mullai SHG    │
+│ ☰   [logo] Kuralvi        🔔● │  green app bar
 ├──────────────────────────────┤
-│ ┌───────────┐ ┌────────────┐ │
-│ │ Active    │ │ Group      │ │
-│ │ Orders  3 │ │ Progress   │ │
-│ │           │ │ 68% ██████░│ │
-│ └───────────┘ └────────────┘ │
+│ வணக்கம், Meena! 👋  [illustr.]│
+│ Thendral Women SHG           │
+│ Ariyalur, Tamil Nadu         │
+│ ┌────────────┐┌────────────┐ │
+│ │Active Orders││Total Members│ │
+│ │     4      ││     15     │ │
+│ ├────────────┤├────────────┤ │
+│ │Pending Pay ││This Month's│ │
+│ │ ₹28,450 🔴 ││Revenue     │ │
+│ │            ││ ₹1,50,000  │ │
+│ └────────────┘└────────────┘ │
 │ ┌──────────────────────────┐ │
-│ │ Pending Payouts ₹28,450  │ │  ← red/accent figure
+│ │        ( 🎙️ )  red mic    │ │  hero voice card
+│ │  Speak to your SHG       │ │
+│ │  Assistant               │ │
+│ │ Create order, assign     │ │
+│ │ work, check progress…    │ │
 │ └──────────────────────────┘ │
-│ ⚠ NEEDS YOU (agent inbox)    │
-│ ┌──────────────────────────┐ │
-│ │🔴 Jaya is 4 days behind   │ │
-│ │  Suggested: move 15 bags ›│ │ → L07
-│ ├──────────────────────────┤ │
-│ │🟣 Payout ready: 2 of 3 ✓ ›│ │ → L09
-│ └──────────────────────────┘ │
-│ ┌────┐┌────┐┌────┐┌────┐     │
-│ │🎙️New││👥Allo││📈Track││🛍Sales│ │  ← mockup grid
-│ │Order││cate ││Prog ││Buyers│ │
-│ ├────┤├────┤├────┤├────┤     │
-│ │📦Inv││🏦Loan││👥Meet││ … │     │  ← roadmap tiles labelled "soon"
-│ └────┘└────┘└────┘└────┘     │
-│ 🏠Home 📦Orders (🎙️) 👥Group ☰  │
-└──────────────────────────────┘
-```
-- **Agent inbox** = pending proposals + alerts, sorted by urgency; each has the plain-language reason. This is the visible face of the agent.
-- **Voice on open:** "3 orders active. One member behind. One payout waiting for approval."
-- **FR-05, FR-06, FR-10.**
-
-### L02 — Voice Order Intake (mockup)
-```
-┌──────────────────────────────┐
-│ ← Voice Order Intake     🔊  │
-│            ( 🎙️ )            │
-│  "செய்தலைப் பற்றி சொல்லுங்கள்" │
-│ (Example: 500 பைகள், 20 நாட்கள்)│
+│ ⚠ Needs you (agent inbox)    │  ← added: delay alerts, approvals,
+│  🔴 Kavitha behind 15 units › │     disputes; hidden when empty
+│  🟢 Payout ORD-0104 ready  ›  │
 ├──────────────────────────────┤
-│ Understood Order          ✎  │
-│  Product   : Cloth Bag       │
-│  Quantity  : 500 bags        │
-│  Deadline  : 20 days (20 Dec)│
-│  Rate/bag  : ₹70  ← for members│
-│  Price/bag : ₹100 ← from buyer │
-│  Buyer     : (optional)      │
-│  Missing ⚠ : none            │
-│ [ Create Order ]             │
+│ 🏠Home 📋Orders 👥Members 💳Payments ☰More │
 └──────────────────────────────┘
 ```
-- Fields fill progressively; missing ones show ⚠ and the agent asks for them by voice.
-- Low-confidence fields show amber underline + "Did I hear right?".
-- Source badge per field: 🎙️ heard / ✎ edited / 🤖 AI-cloud (if escalated).
-- **Distinguish buyer price vs member rate** — common confusion; agent asks "இது வாங்குபவர் விலையா, உறுப்பினர் கூலியா?" if ambiguous.
-- **FR-01.**
+- KPI tiles tap-through: Active Orders → L12, Members → L10, Pending Payments → L09, Revenue → L19 summary.
+- Voice on open (once/day): "4 orders active. One member behind. ₹28,450 to pay."
+- **FR-01, FR-05, FR-10.**
 
-### L03 — Understood Order (confirmation sheet)
-Bottom sheet with large read-back (spoken) + ✓ Confirm / ✎ Edit / ✗ Cancel. Confirm → L04.
+### L02 — Voice Input (Listening) · mockup screen 2
+Full-screen green gradient; title "SHG Assistant" + ✕; large pulsing mic; "Listening…"; live waveform; live transcript bubble at bottom (`"நமக்கு 500 பை ஆர்டர் வந்திருக்கு. 20 நாள்ல முடிக்கணும்…"`). Auto-stop after 1.2 s silence; tap mic to stop; "Type instead" link. Shown as a modal route from any mic.
 
-### L04 — Feasibility & Costing (council-added)
+### L03 — AI Understanding & Approval · mockup screen 3
+Chat-style sheet:
 ```
 ┌──────────────────────────────┐
-│ ← Can we do this order?  🔊  │
-│ CAPACITY                     │
-│  15 members · ~32 bags/day   │
-│  Est. finish: 17 days ✓      │
-│  (deadline 20 days)          │
-│ COST PER BAG                 │
-│  Cloth+thread+label   ₹24    │
-│  Member pay (rate)    ₹70    │
-│  Transport/other      ₹6     │
-│  Group fund (0%)      ₹0     │
-│  ─────────────────────────   │
-│  Cost                 ₹100   │
-│  Buyer pays           ₹100   │
-│  Margin               ₹0  🟠 THIN│
+│ (avatar) SHG Assistant     ✕ │
+│        ┌───────────────────┐ │
+│        │ நமக்கு 500 பை      │ │  user bubble (transcript)
+│        │ ஆர்டர் வந்திருக்கு… │ │
+│        └───────────────────┘ │
+│ I understood your order:     │
+│  🛍 Product   Jute Bags (Handicraft) ✎│
+│  ≋  Quantity  500 units        ✎│
+│  📅 Deadline  20 days (20 Dec) ✎│
+│  ₹  Buyer price  — (ask)       │  ← asks if missing
+│  🏷 Client   TN Handicrafts ▾   │
 │ ┌──────────────────────────┐ │
-│ │🟠 No profit for the group.│ │
-│ │ Suggested price ₹110/bag │ │
-│ │ (10% margin) = ₹55,000   │ │
+│ │ Shall I create this order │🔊│
+│ │ and prepare a work        │ │
+│ │ allocation for 15 members?│ │
 │ └──────────────────────────┘ │
-│ [Edit costs] [Accept ₹100] [Ask ₹110]│
+│ [ ✓ Yes, create and assign ] │
+│ [ ✎ Edit details ]           │
 └──────────────────────────────┘
 ```
-- LOSS state: red card "You will lose ₹10,000"; Accept requires a spoken/typed reason (logged).
-- "Ask ₹110" drafts buyer message (proposal; sandbox send).
-- BOM editable (item, qty per bag, price) with defaults per product template.
-- **FR-02.**
+- Missing/low-confidence fields show amber + a spoken question; source badge 🎙️/✎/☁️.
+- "Yes" → feasibility & costing check runs; if THIN/LOSS, **L04 sheet appears before allocation**; otherwise straight to L05 with the proposal.
+- **FR-01, FR-02.**
 
-### L05 — Allocation (mockup: *Allocation (500 bags)*, Auto Suggestion | Manual)
+### L04 — Feasibility & Profit check (sheet)
+Capacity line ("15 members can finish in ~17 days ✓"), cost per unit breakdown, buyer price, margin chip **OK / THIN / LOSS**, suggested price, actions *Accept / Ask buyer ₹X / Edit costs*. Same numbers as the website Profitability card. **FR-02.**
+
+### L05 — Order: Allocation tab · mockup screen 4
 ```
 ┌──────────────────────────────┐
-│ ← Allocation (500 bags)  🔊  │
-│ [Auto Suggestion ●] [Manual] │
-│ Suggested (capacity & past work)│
-│  👤 Meena     40  (2/day×20) ›│
-│  👤 Revathi   35             ›│
-│  👤 Jaya      25  (busy 3 days)│
-│  … 12 more (expand)          │
-│ ─────────────────────────────│
-│  Total                 500 ✓ │
-│ ┌──────────────────────────┐ │
-│ │✅ Matches group capacity  │ │
-│ │ (15 members, 20 days)    │ │
+│ ← ORD-0108                  ⋮ │
+│ [bag img] Jute Bags (Handicraft)│
+│ Qty: 500 · Deadline: 20 Dec  │
+│ [Allocation●] [Progress] [Details]│
+│ Work Allocation (15 Members) │
+│ ████████████████ 500/500 assigned ✓│
+│ (MK) Meena K.        40 units │
+│ (LS) Lakshmi S.      40 units │
+│ (RV) Revathi V.      35 units │
+│ (KA) Kalyani A.      35 units │
+│ (SP) Selvi P.        30 units │
+│  … 10 more                    │
+│ [ ➤ Notify Members ]          │  = Approve allocation (PIN) + notify
+└──────────────────────────────┘
+```
+- First visit after creation shows the **proposal** state: banner "Suggested by Kuralvi (capacity & past work)" + per-row reason on tap + stepper edit; total turns red if ≠ 500.
+- "Notify Members" = approve + send (FCM + in-app; ✓✓ delivered ticks per row afterwards).
+- **FR-03.**
+
+### L06 — Order: Progress tab · mockup screen 5
+Production Progress `205 / 500 units 41%` bar; rows: avatar, name, `done / assigned`, %; sort "behind first"; **Delay Alert card** (amber): "Kavitha is behind by 15 units. Reassign to available members?" → **View Suggestion** → L07.
+- Leader can also record progress for a member here (assisted, labelled).
+- **FR-04, FR-05.**
+
+### L07 — Reassignment suggestion (sheet)
+"Move 15 units from Kavitha → Meena K. +8 (2 free days), Revathi V. +7 · New finish 19 Dec ✓" · Approve (PIN) / Edit / Ask buyer for +3 days / Not now. **FR-06.**
+
+### L08 — Order: Details tab
+Client info (name, location, phone, email), client notes, deadline chip, profitability (cost, price, expected profit, margin %), **order pipeline** New → In Progress → Completed → Delivered → Paid (buyer), timeline, *Mark delivered* / *Record buyer payment* / *Close order & prepare payments*.
+
+### L09 — Payments · mockup screen 6 (tabs: This Order · All Payments · Ledger)
+```
+┌──────────────────────────────┐
+│ ☰ Payments                   │
+│ [This Order●] [All Payments] [Ledger]│
+│ ┌ 🛍 ORD-0108 – Jute Bags ─┐ │
+│ │ Total Payout   ₹35,000   │ │
+│ │ Paid            ₹6,550   │ │
+│ │ Pending        ₹28,450 🔴│ │
 │ └──────────────────────────┘ │
-│ [ Approve Allocation ] (PIN) │
+│ ✅ Ledger checked · ✅ Selvi approved · ✅ 9/15 members agreed │ ← approval strip
+│ Member Payments              │
+│ (MK) Meena K.  60 units ₹4,200 [Paid ✓]  │
+│ (LS) Lakshmi S. 40 units ₹2,800 [Pay Now]│
+│ (RV) Revathi V. 35 units ₹2,450 [Pay Now]│
+│ [ 💳 Pay All Pending (₹28,450) ]│
 └──────────────────────────────┘
 ```
-- Tap row → reason sheet + stepper to adjust; total turns red if ≠ 500 and Approve disables with spoken reason.
-- Fairness hint: "Revathi got the most last 2 orders — rotated down by 2".
-- Mockup note: mockup rows show 200/175/125 for three names; in the build, rows are **per member** (15 rows) or tier groups clearly labelled "5 members × 40".
-- After approve: members notified; delivery ticks ✓✓ appear per row. **FR-03.**
+- **Before group approval:** approval strip shows what is missing (⬜ second approver, ⬜ members 6/8) and Pay buttons are disabled with the spoken reason. Leader/approver approve here (PIN).
+- **Pay Now (one member):** opens L09a.
+- **Pay All Pending:** steps through members one by one (UPI apps allow one payee per transaction); progress "3 of 12 paid".
+- **Partial:** amount field editable → status *Partial (₹2,000)*, button becomes *Pay Balance (₹1,500)*.
+- **All Payments tab:** all orders' payouts by member; **Ledger tab:** transaction list (date, txn id, member, order, amount, method, status, receipt).
+- **FR-07, FR-10, FR-20.**
 
-### L06 — Order detail
-Header (product, qty, deadline, status chip, days left); progress bar 340/500; **per-member table** (assigned / done / % / forecast / state icon) sortable by "behind first"; timeline of events (created, allocated, reassigned, ledger…); actions: Allocation, Delay, Ledger, Close order.
+### L09a — Pay via UPI (bottom sheet)
+Member name (Tamil + English), amount, member UPI ID (masked, copy), "Open in your UPI app" → Android UPI intent (`upi://pay?pa=…&pn=…&am=…&tn=ORD-0108`) → returns → **confirm status**: app reads intent response if provided (`Status=SUCCESS&txnRef=…`); if not provided, leader confirms "Paid" and enters/pastes UTR (optional). Receipt saved; member gets "₹2,800 paid by Meena" message read aloud. Labelled: "Payment happens in your UPI app. Kuralvi only records it." *(Prototype fallback if intent blocked: mark as paid with "Demo/simulated" tag.)*
 
-### L07 — Delay & Reassignment
-```
-┌──────────────────────────────┐
-│ ← Jaya is behind         🔊  │
-│ Forecast: 24 Dec (4 days late)│
-│ Pace: 2.5/day · Left: 50     │
-│ ┌ Suggestion ───────────────┐│
-│ │ Move 15 bags from Jaya:    ││
-│ │  → Meena  +8 (2 free days) ││
-│ │  → Revathi +7 (ahead)      ││
-│ │ New finish: 19 Dec ✓       ││
-│ └───────────────────────────┘│
-│ [Approve] [Edit] [Ask buyer +3 days] [Not now]│
-└──────────────────────────────┘
-```
-- No blame language; reason codes only if member chose to share (e.g., "busy").
-- **FR-05, FR-06.**
-
-### L08 — Ledger review & disputes
-Pool card (order value − materials − other − fund = pool) with reconciliation tick "Σ members = ₹35,000 ✓"; verification badge "Phone = Server ✓" / "Waiting for 2 phones to sync"; member lines list; dispute section (open first) with claim vs record, audio of member's words (transcript), Accept (→ recompute) / Reject (note required, spoken to member). Publish button starts dispute window. **FR-07, FR-09.**
-
-### L09 — Payout approval (group approval)
-```
-┌──────────────────────────────┐
-│ ← Approve payout ₹35,000 🔊  │
-│ ✅ Ledger checked (phone=server)│
-│ ✅ No open problems           │
-│ ✅ Problem window closed      │
-│ ✅ Leader: Kavitha  10:05     │
-│ ⬜ 2nd approver: Selvi        │
-│ ⬜ Members agreed: 9/15 (need 8)│ ← ✅
-│ ─────────────────────────────│
-│ Pays to 15 members via       │
-│ UPI (SIMULATED — no real money)│
-│ [ Release payout ] (disabled)│
-│ "Waiting for Selvi"          │
-└──────────────────────────────┘
-```
-- Approver mode: same screen, only "Approve / Reject with reason".
-- Release requires online; otherwise "Will release when online" is **not** offered (money is never queued blind) — shows "Connect to release".
-- **FR-10.**
-
-### L10 — Group (members list)
-Search; member rows: avatar, name, skills chips, current load bar, last report "today/2 days ago", sync state of her phone; FAB "+ Add member" (S03 flow / QR invite).
+### L10 — Members (tab)
+Search; rows: avatar (initials, coloured), name (Tamil + English), skills chips, current load bar, last report, phone sync state; "+ Add member" (QR invite). Tap → L11.
 
 ### L11 — Member detail
-Profile, capacity per product (editable), availability calendar (block dates with reason codes), current tasks, history (orders, pace), earnings summary (leader view), consent status, reset PIN.
+Profile, UPI ID (member-confirmed), daily capacity per product, availability calendar, current tasks, history, earnings (leader view), consent status, reset PIN, contributions summary (no ranking).
 
-### L12 — Orders list
-Tabs: Active · Completed · Drafts. Card per order with progress, due chip, risk dot. "+ New order" (voice or form).
+### L12 — Orders (tab)
+Segments Active · Completed · Drafts; cards: order id, product thumb, client, qty, rate, deadline chip ("20 days left"), status chip (New / In Progress / Completed / Delivered / Paid / Overdue), progress bar. "+ New order" (voice or form).
 
-### L13 — Assisted entry (bookkeeper / JanAI Café)
-Pick member → consent line spoken to member → member says "ஆம்" (or operator ticks "member present, agreed" + witness) → record progress/dispute on her behalf → card labelled "Recorded by Selvi for Meena". Batch mode for weekly meeting: grid of members × today's units. **FR-13.**
+### L13 — Assisted entry (bookkeeper / café)
+Pick member → consent line spoken → record progress/dispute on her behalf → labelled "Recorded by Selvi for Lakshmi". Meeting mode: grid of members × today's units.
 
-### L14 — Sync Center
-Counts by state (📱 n / ⏳ n / ☁️✓ n / ✓✓ n); list of waiting items; rejected items needing action (conflict diff: "Your phone: 40 / Server: 35 — choose"); "Sync now"; members whose phones haven't synced in 2+ days. **FR-11.**
+### L14 — Offline / Sync center · mockup screen 11
+Full-screen state when offline is first detected (then a badge):
+```
+┌──────────────────────────────┐
+│         (📶 ✕ icon)           │
+│        You're Offline        │
+│ The app is working in offline│
+│ mode. You can still:         │
+│ ✅ Create and update orders   │
+│ ✅ Assign and track work      │
+│ ✅ Record production          │
+│ ✅ Calculate payments         │
+│ Your data will sync          │
+│ automatically when the       │
+│ internet is back.            │
+│ [ Continue ]                 │
+└──────────────────────────────┘
+```
+Sync center (More → Sync): counts 📱 / ⏳ / ☁️✓ / ✓✓, waiting items, conflicts to resolve, phones not synced 2+ days, "Sync now". **Note:** *Pay via UPI* needs internet on the phone (UPI itself is online) — offline it shows "Connect to pay".
 
-### L15 — Announcements
-Compose by voice (transcribed, editable) or record audio; preview TTS; send → queued; per-member delivered/heard ticks.
+### L15 — Group chat / Announcements
+Group thread (text + voice notes, Tamil TTS play button), pinned announcements, "Send announcement" (voice → text → edit). Messages queue offline and deliver on sync (not real-time). **FR-22.**
 
 ### L16 — More
-Rules & approvers (L17) · Announcements · Sync Center · Activity (L18) · Settings · Help · Switch profile · Disclosures.
+Clients · Inventory (roadmap) · Analytics summary · Rules & approvers (L17) · Sync center · Activity log (L18) · Settings · Help · Switch profile · Disclosures.
 
 ### L17 — Group rules & approvers
-Payout rule template (piece-rate default, rate), group fund %, leader stipend, dispute window, member agreement %, second approver picker. Changes require leader PIN + are versioned; rules apply to **new** orders only (shown clearly).
+Payout rule (piece-rate default), group fund %, dispute window, member agreement %, second approver; versioned; applies to new orders.
 
-### L18 — Activity (audit)
-Chronological feed: "🤖 Kuralvi suggested … · ✅ Kavitha approved 10:05" filterable by order/member/type. Read-only.
+### L18 — Activity log
+"🤖 Kuralvi suggested … · ✅ Meena approved 10:05"; filters; read-only.
+
+### L19 — Monthly summary (from Revenue tile)
+This month: revenue, units, orders on time, members paid, goal progress (e.g. 6,800 / 8,000 units), AI one-line insight ("On track to finish the goal by 28 Nov"). Full analytics live on the website.
 
 ---
 
-## Leader-side empty / error states
+## Empty / error states
 | Situation | UI |
 |---|---|
-| No members yet | Group tab shows "Add your first member" with QR |
-| Allocation infeasible | Red banner "Short by 60 bags — extend deadline, add members, or share with another SHG" |
-| Cloud AI unavailable | Small chip "Offline mode — voice still works" |
-| Ledger mismatch | L08 banner "Recheck needed" + list of phones not yet synced |
+| No orders | Hero mic card + "Say your first order" example |
+| Allocation infeasible | Red banner: "Short by 60 units — extend deadline, add members, or share with another SHG" |
+| UPI app missing / intent blocked | "Show QR instead" or "Mark as paid (enter reference)" |
+| Cloud AI unavailable | chip "Offline voice mode" — voice still works |
+| Ledger mismatch | Payments tab banner "Recheck needed — 2 phones not synced" |

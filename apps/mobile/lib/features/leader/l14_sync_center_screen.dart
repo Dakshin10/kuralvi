@@ -129,10 +129,10 @@ class _L14SyncCenterScreenState extends ConsumerState<L14SyncCenterScreen> {
       builder: (context, snapshot) {
         final d = snapshot.data;
         return KuralviPageScaffold(
-          title: 'L14 · ${l10n.l14Title}',
+          title: l10n.l14Title,
           spokenSummary: '${d?.waitingOps.length ?? 0} changes waiting',
           body: ListView(
-            padding: const EdgeInsets.all(KuralviSpacing.s16),
+            padding: kuralviScreenPadding(context),
             children: [
               Wrap(
                 spacing: KuralviSpacing.s8,

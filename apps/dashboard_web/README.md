@@ -1,16 +1,26 @@
-# kuralvi_dashboard_web
+# Kuralvi Web Dashboard (`apps/dashboard_web`)
 
-A new Flutter project.
+React 19 + TypeScript 5 + Vite 6 + Tailwind CSS v4 dashboard for SHG Leaders, Approvers, and JanAI Café Operators.
 
-## Getting Started
+## Stack
+- **UI & Styling**: React 19, TypeScript (strict), Tailwind CSS v4, Lucide icons, bundled `@fontsource/noto-sans-tamil`, `@fontsource/noto-sans`, and `@fontsource/baloo-thambi-2`
+- **State, Data & Tables**: React Router v7, TanStack Query v5 (15s polling on `/v1/dashboard/summary`), TanStack Table v8
+- **Charts**: Recharts
+- **Domain Maths**: Integer-paise formatting & deterministic costing in `src/domain/money.ts`
 
-This project is a starting point for a Flutter application.
+## Local Development
 
-A few resources to get you started if this is your first Flutter project:
+```bash
+cd apps/dashboard_web
+npm install
+npm run dev       # starts on http://localhost:3000
+```
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
+## Checks
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+```bash
+npm run typecheck
+npm run lint
+npm test
+npm run build
+```
