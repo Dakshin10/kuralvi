@@ -9,6 +9,9 @@ import 'package:kuralvi_ui/src/widgets/read_aloud_button.dart';
 class KuralviHeader extends StatelessWidget implements PreferredSizeWidget {
   const KuralviHeader({
     required this.title,
+    this.titleWidget,
+    this.centerTitle = false,
+    this.extraBottomPadding = 0,
     this.showBack = false,
     this.showDrawer = false,
     this.showBell = false,
@@ -25,6 +28,9 @@ class KuralviHeader extends StatelessWidget implements PreferredSizeWidget {
   });
 
   final String title;
+  final Widget? titleWidget;
+  final bool centerTitle;
+  final double extraBottomPadding;
   final bool showBack;
   final bool showDrawer;
   final bool showBell;
@@ -39,7 +45,8 @@ class KuralviHeader extends StatelessWidget implements PreferredSizeWidget {
   final List<Widget> extraActions;
 
   @override
-  Size get preferredSize => const Size.fromHeight(kToolbarHeight + 8);
+  Size get preferredSize =>
+      Size.fromHeight(kToolbarHeight + 8 + extraBottomPadding);
 
   @override
   Widget build(BuildContext context) {
@@ -60,7 +67,8 @@ class KuralviHeader extends StatelessWidget implements PreferredSizeWidget {
     } else if (showBack) {
       leadingWidget = BackButton(
         color: KuralviColors.onPrimary,
-        onPressed: onBackPressed ?? () => Navigator.of(context).maybePop(),
+        onPressed: onBackPressed ??
+            () => Navigator.of(context).maybePop(),
       );
     }
 
@@ -74,86 +82,101 @@ class KuralviHeader extends StatelessWidget implements PreferredSizeWidget {
         type: MaterialType.transparency,
         child: SafeArea(
           bottom: false,
-          child: SizedBox(
-            height: kToolbarHeight + 8,
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: KuralviSpacing.s4),
-              child: Row(
-                children: [
-                  if (leadingWidget != null) ...[
-                    ConstrainedBox(
-                      constraints: const BoxConstraints(
-                        minWidth: KuralviSpacing.minTouchTarget,
-                        minHeight: KuralviSpacing.minTouchTarget,
-                      ),
-                      child: leadingWidget,
-                    ),
-                  ] else
-                    const SizedBox(width: KuralviSpacing.s12),
-                  Expanded(
-                    child: GestureDetector(
-                      onLongPress: onTitleLongPress,
-                      child: Text(
-                        title,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: KuralviTypography.title.copyWith(
-                          color: KuralviColors.onPrimary,
-                        ),
-                      ),
-                    ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SizedBox(
+                height: kToolbarHeight + 8,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: KuralviSpacing.s4,
                   ),
-                  ...extraActions,
-                  if (showBell)
-                    Semantics(
-                      button: true,
-                      label: l10n.m10Title,
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          minWidth: KuralviSpacing.minTouchTarget,
-                          minHeight: KuralviSpacing.minTouchTarget,
+                  child: Row(
+                    children: [
+                      if (leadingWidget != null) ...[
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(
+                            minWidth: KuralviSpacing.minTouchTarget,
+                            minHeight: KuralviSpacing.minTouchTarget,
+                          ),
+                          child: leadingWidget,
                         ),
-                        child: IconButton(
-                          tooltip: l10n.m10Title,
-                          onPressed: onBellPressed,
-                          icon: Stack(
-                            clipBehavior: Clip.none,
-                            children: [
-                              const Icon(
-                                Icons.notifications_none_rounded,
-                                color: KuralviColors.onPrimary,
-                              ),
-                              if (hasUnreadNotifications)
-                                Positioned(
-                                  right: -1,
-                                  top: -1,
-                                  child: Container(
-                                    width: 10,
-                                    height: 10,
-                                    decoration: BoxDecoration(
-                                      color: KuralviColors.danger,
-                                      shape: BoxShape.circle,
-                                      border: Border.all(
-                                        color: KuralviColors.primary,
-                                        width: 1.5,
-                                      ),
-                                    ),
+                      ] else
+                        const SizedBox(width: KuralviSpacing.s12),
+                      Expanded(
+                        child: GestureDetector(
+                          onLongPress: onTitleLongPress,
+                          child: Align(
+                            alignment: centerTitle
+                                ? Alignment.center
+                                : Alignment.centerLeft,
+                            child: titleWidget ??
+                                Text(
+                                  title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: KuralviTypography.title.copyWith(
+                                    color: KuralviColors.onPrimary,
                                   ),
                                 ),
-                            ],
                           ),
                         ),
                       ),
-                    ),
-                  if (onReadAloud != null)
-                    ReadAloudButton(
-                      onPressed: onReadAloud,
-                      semanticLabel: readAloudSemanticLabel ?? l10n.readAloud,
-                      color: KuralviColors.onPrimary,
-                    ),
-                ],
+                      ...extraActions,
+                      if (showBell)
+                        Semantics(
+                          button: true,
+                          label: l10n.m10Title,
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minWidth: KuralviSpacing.minTouchTarget,
+                              minHeight: KuralviSpacing.minTouchTarget,
+                            ),
+                            child: IconButton(
+                              tooltip: l10n.m10Title,
+                              onPressed: onBellPressed,
+                              icon: Stack(
+                                clipBehavior: Clip.none,
+                                children: [
+                                  const Icon(
+                                    Icons.notifications_none_rounded,
+                                    color: KuralviColors.onPrimary,
+                                  ),
+                                  if (hasUnreadNotifications)
+                                    Positioned(
+                                      right: -1,
+                                      top: -1,
+                                      child: Container(
+                                        width: 10,
+                                        height: 10,
+                                        decoration: BoxDecoration(
+                                          color: KuralviColors.danger,
+                                          shape: BoxShape.circle,
+                                          border: Border.all(
+                                            color: KuralviColors.primary,
+                                            width: 1.5,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      if (onReadAloud != null)
+                        ReadAloudButton(
+                          onPressed: onReadAloud,
+                          semanticLabel:
+                              readAloudSemanticLabel ?? l10n.readAloud,
+                          color: KuralviColors.onPrimary,
+                        ),
+                    ],
+                  ),
+                ),
               ),
-            ),
+              if (extraBottomPadding > 0) SizedBox(height: extraBottomPadding),
+            ],
           ),
         ),
       ),

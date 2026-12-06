@@ -42,29 +42,32 @@ class SectionCard extends StatelessWidget {
             mainAxisSize: MainAxisSize.min,
             children: [
           if (title != null || actionLabel != null) ...[
-            Row(
-              children: [
-                if (title != null)
-                  Expanded(
-                    child: Text(title!, style: KuralviTypography.subtitle),
-                  )
-                else
-                  const Spacer(),
-                if (actionLabel != null && onActionTap != null)
-                  TextButton(
-                    onPressed: onActionTap,
-                    style: TextButton.styleFrom(
-                      minimumSize: const Size(
-                        KuralviSpacing.minTouchTarget,
-                        KuralviSpacing.minTouchTarget,
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: KuralviSpacing.s8,
+                runSpacing: KuralviSpacing.s4,
+                children: [
+                  if (title != null)
+                    Text(title!, style: KuralviTypography.subtitle),
+                  if (actionLabel != null && onActionTap != null)
+                    TextButton(
+                      onPressed: onActionTap,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(
+                          KuralviSpacing.minTouchTarget,
+                          KuralviSpacing.minTouchTarget,
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: KuralviSpacing.s8,
+                        ),
                       ),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: KuralviSpacing.s8,
-                      ),
+                      child: Text(actionLabel!),
                     ),
-                    child: Text(actionLabel!),
-                  ),
-              ],
+                ],
+              ),
             ),
             const SizedBox(height: KuralviSpacing.s8),
           ],

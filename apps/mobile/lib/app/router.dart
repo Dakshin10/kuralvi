@@ -307,6 +307,7 @@ GoRouter createKuralviRouter(WidgetRef ref, {String initialLocation = '/s01'}) {
                     path: ':id',
                     builder: (_, state) => L06OrderDetailScreen(
                       orderId: state.pathParameters['id']!,
+                      initialTab: state.uri.queryParameters['tab'],
                     ),
                     routes: [
                       GoRoute(

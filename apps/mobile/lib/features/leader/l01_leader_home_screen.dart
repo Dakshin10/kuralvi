@@ -4,497 +4,957 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:kuralvi_domain/kuralvi_domain.dart';
-import 'package:kuralvi_l10n/kuralvi_l10n.dart';
+import 'package:kuralvi_domain/kuralvi_domain.dart' show Role;
 import 'package:kuralvi_mobile/app/demo_config.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/shells.dart';
-import 'package:kuralvi_mobile/core/agent/proposals.dart';
+import 'package:kuralvi_mobile/data/models/models.dart';
 import 'package:kuralvi_mobile/theme/kuralvi_theme.dart';
 import 'package:kuralvi_mobile/widgets/kuralvi_widgets.dart';
 
-final class _InboxAlertItem {
-  const _InboxAlertItem({
-    required this.urgencyRank,
-    required this.route,
-    required this.title,
-    required this.reason,
-    required this.suggestedByAgent,
-    this.isDanger = false,
+final class _LeaderHomeViewData {
+  const _LeaderHomeViewData({
+    required this.shg,
+    required this.leaderFirstName,
+    required this.metrics,
+    required this.activeOrders,
+    required this.worstAlert,
+    required this.worstOrder,
+    required this.recentActivity,
+    required this.now,
   });
 
-  final int urgencyRank;
-  final String route;
-  final String title;
-  final String reason;
-  final bool suggestedByAgent;
-  final bool isDanger;
+  final Shg shg;
+  final String leaderFirstName;
+  final ShgDashboardMetrics metrics;
+  final List<Order> activeOrders;
+  final OrderDelayAlert? worstAlert;
+  final Order? worstOrder;
+  final List<ActivityItem> recentActivity;
+  final DateTime now;
 }
 
-final class _LeaderHomeSnapshot {
-  const _LeaderHomeSnapshot({
-    required this.village,
-    required this.activeOrdersCount,
-    required this.groupProgressPct,
-    required this.pendingPayoutsPaise,
-    required this.totalMembers,
-    required this.behindMembersCount,
-    required this.inboxItems,
-  });
-
-  final String? village;
-  final int activeOrdersCount;
-  final int groupProgressPct;
-  final int pendingPayoutsPaise;
-  final int totalMembers;
-  final int behindMembersCount;
-  final List<_InboxAlertItem> inboxItems;
-}
-
-/// Leader Home screen.
-class L01LeaderHomeScreen extends ConsumerStatefulWidget {
+/// Leader Home dashboard driven completely by [kuralviRepositoryProvider].
+class L01LeaderHomeScreen extends ConsumerWidget {
   const L01LeaderHomeScreen({super.key});
 
-  @override
-  ConsumerState<L01LeaderHomeScreen> createState() =>
-      _L01LeaderHomeScreenState();
-}
-
-class _L01LeaderHomeScreenState extends ConsumerState<L01LeaderHomeScreen> {
-  Future<_LeaderHomeSnapshot> _loadSnapshot() async {
+  Future<_LeaderHomeViewData> _load(WidgetRef ref) async {
     final profile = ref.read(activeProfileProvider);
-    final db = ref.read(appDbProvider);
-    final monitor = ref.read(orderMonitorProvider);
-    final isTamil = ref.read(localeProvider).languageCode == 'ta';
-
     if (profile.role == Role.leader) {
-      await monitor.runOnAppOpen(groupId: profile.groupId);
+      await ref
+          .read(orderMonitorProvider)
+          .runOnAppOpen(groupId: profile.groupId);
     }
+    final repo = ref.read(kuralviRepositoryProvider);
+    final now = ref.read(nowProvider)();
 
-    final group = await db.getGroupById(profile.groupId);
-    final orders = await db.getOrdersForGroup(profile.groupId);
-    final members = await db.getMembersForGroup(profile.groupId);
-    final workerMembers = members
-        .where((m) => m.role != Role.operator.name)
-        .toList();
-    final nameMap = {for (final m in members) m.id: m.displayName};
-
-    final activeOrders = orders
-        .where(
-          (o) =>
-              o.status == OrderStatus.confirmed.name ||
-              o.status == OrderStatus.allocated.name ||
-              o.status == OrderStatus.inProgress.name,
-        )
-        .toList();
-
-    var totalOrdered = 0;
-    var totalDone = 0;
-    for (final o in activeOrders) {
-      totalOrdered += o.quantity;
-      final prog = await db.getProgressEntriesForOrder(o.id);
-      totalDone += prog.fold<int>(0, (s, e) => s + e.units);
-    }
-    final pct = totalOrdered > 0
-        ? math.min(100, (totalDone * 100) ~/ totalOrdered)
-        : 0;
-
-    final ledgers = await db.getLedgersForGroup(profile.groupId);
-    var pendingPayoutPaise = 0;
-    final inbox = <_InboxAlertItem>[];
-    for (final l in ledgers) {
-      if (l.status == 'published' || l.status == 'approved') {
-        pendingPayoutPaise += l.totalNetPaise;
-        inbox.add(
-          _InboxAlertItem(
-            urgencyRank: 2,
-            route: '/l/orders/${l.orderId}/payout',
-            title: 'Payout ready for quorum',
-            reason:
-                'Net ₹${(l.totalNetPaise / 100).toStringAsFixed(0)} '
-                'awaits approval.',
-            suggestedByAgent: false,
-          ),
-        );
-      }
-    }
-
-    final openAlerts = await db.getOpenDelayAlertsForGroup(profile.groupId);
-    final pendingProposals = await db.getPendingProposalsForGroup(
-      profile.groupId,
+    final shg = await repo.getShg();
+    final members = await repo.getMembers();
+    final metrics = await repo.getDashboardMetrics();
+    final activeOrders = await repo.getOrders(
+      status: KuralviOrderStatus.active,
     );
+    final activity = await repo.getActivity();
 
-    final behindMemberIds = <String>{};
-    for (final a in openAlerts) {
-      if (a.memberId != null) {
-        behindMemberIds.add(a.memberId!);
+    Member? leader;
+    for (final m in members) {
+      if (m.id == shg.leaderId || m.role == MemberRole.leader) {
+        leader = m;
+        break;
+      }
+    }
+    final leaderName = leader?.name ?? ref.read(activeProfileProvider).name;
+    final leaderFirstName = _firstName(leaderName);
+
+    OrderDelayAlert? worstAlert;
+    Order? worstOrder;
+    for (final order in activeOrders) {
+      final alerts = await repo.delayAlerts(order.id);
+      if (alerts.isNotEmpty) {
+        final candidate = alerts.first;
+        if (worstAlert == null ||
+            candidate.behindUnits > worstAlert.behindUnits) {
+          worstAlert = candidate;
+          worstOrder = order;
+        }
       }
     }
 
-    String humanizeIds(String text) {
-      var out = text;
-      for (final entry in nameMap.entries) {
-        out = out.replaceAll(entry.key, entry.value);
-      }
-      return out;
-    }
-
-    for (final p in pendingProposals) {
-      final parsed = proposalFromRow(p);
-      final isReassign = parsed is ReassignmentProposalRecord;
-      final rawReason = isTamil && parsed.reasonsTa.isNotEmpty
-          ? parsed.reasonsTa.first
-          : (parsed.reasonsEn.isNotEmpty
-                ? parsed.reasonsEn.first
-                : 'Review Kuralvi proposal');
-      final reason = humanizeIds(rawReason);
-      final targetRoute = switch (parsed) {
-        ReassignmentProposalRecord() ||
-        BuyerExtensionProposalRecord() => '/l/orders/${p.orderId}/delay',
-        AllocationProposalRecord() => '/l/orders/${p.orderId}/allocation',
-      };
-      String title;
-      if (isReassign) {
-        final orderAlert = openAlerts
-            .where((a) => a.orderId == p.orderId)
-            .firstOrNull;
-        final who = orderAlert == null ? null : nameMap[orderAlert.memberId];
-        title = who != null
-            ? '$who is ${orderAlert!.daysLate} days behind — '
-                  'Suggested reassignment'
-            : 'Suggested reassignment';
-      } else {
-        title = parsed is AllocationProposalRecord
-            ? 'Allocation ready'
-            : 'Buyer extension draft';
-      }
-      inbox.add(
-        _InboxAlertItem(
-          urgencyRank: isReassign ? 0 : 1,
-          route: targetRoute,
-          title: title,
-          reason: reason,
-          suggestedByAgent: true,
-          isDanger: isReassign,
-        ),
-      );
-    }
-
-    if (openAlerts.isNotEmpty && !inbox.any((item) => item.urgencyRank == 0)) {
-      for (final alert in openAlerts) {
-        final who = nameMap[alert.memberId] ?? 'Member';
-        inbox.add(
-          _InboxAlertItem(
-            urgencyRank: 0,
-            route: '/l/orders/${alert.orderId}/delay',
-            title: '$who is ${alert.daysLate} days behind',
-            reason: 'Forecast finish ${alert.forecastFinish} — review plan.',
-            suggestedByAgent: true,
-            isDanger: true,
-          ),
-        );
-      }
-    }
-
-    inbox.sort((a, b) => a.urgencyRank.compareTo(b.urgencyRank));
-
-    return _LeaderHomeSnapshot(
-      village: group?.village,
-      activeOrdersCount: activeOrders.length,
-      groupProgressPct: pct,
-      pendingPayoutsPaise: pendingPayoutPaise,
-      totalMembers: workerMembers.length,
-      behindMembersCount: behindMemberIds.length,
-      inboxItems: inbox,
+    return _LeaderHomeViewData(
+      shg: shg,
+      leaderFirstName: leaderFirstName,
+      metrics: metrics,
+      activeOrders: activeOrders,
+      worstAlert: worstAlert,
+      worstOrder: worstOrder,
+      recentActivity: activity.take(3).toList(growable: false),
+      now: now,
     );
-  }
-
-  void _speakOpenSummary(_LeaderHomeSnapshot snap) {
-    final profile = ref.read(activeProfileProvider);
-    final now = ref.read(nowProvider)().toLocal();
-    final key = 'l01:${profile.id}:${now.year}-${now.month}-${now.day}';
-    final spoken = ref.read(firstOpenGreetingSpokenProvider);
-    if (spoken.contains(key)) return;
-
-    final isTa = ref.read(localeProvider).languageCode == 'ta';
-    final msg = isTa
-        ? '${snap.activeOrdersCount} ஆர்டர்கள் செயல்பாட்டில். '
-              '${snap.behindMembersCount} உறுப்பினர் பின்தங்கியுள்ளார். '
-              '${snap.inboxItems.length} ஒப்புதல் காத்திருக்கிறது.'
-        : '${snap.activeOrdersCount} orders active. '
-              '${snap.behindMembersCount} member behind. '
-              '${snap.inboxItems.length} item waiting for review.';
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      ref.read(firstOpenGreetingSpokenProvider.notifier).state = {
-        ...ref.read(firstOpenGreetingSpokenProvider),
-        key,
-      };
-      unawaited(speakUiSummary(ref, msg));
-    });
   }
 
   @override
-  Widget build(BuildContext context) {
-    final l10n = KuralviLocalizations.of(context);
-    final profile = ref.watch(activeProfileProvider);
-    final cloudOnline = ref.watch(cloudAiAvailableProvider);
-    final demoMode = ref.watch(demoModeProvider);
+  Widget build(BuildContext context, WidgetRef ref) {
     ref.watch(dataRevisionProvider);
-    final isOperator = profile.role == Role.operator;
+    final isTa = ref.watch(localeProvider).languageCode == 'ta';
+    final isOperator = ref.watch(activeProfileProvider).role == Role.operator;
+    final online = ref.watch(onlineConnectivityProvider);
+    final syncState = ref.watch(syncStateProvider);
+    final navPadding = kuralviScreenPadding(context);
+    final topInset = MediaQuery.paddingOf(context).top;
 
-    return FutureBuilder<_LeaderHomeSnapshot>(
-      future: _loadSnapshot(),
+    return FutureBuilder<_LeaderHomeViewData>(
+      future: _load(ref),
       builder: (context, snapshot) {
-        final snap = snapshot.data;
-        if (snap != null) {
-          _speakOpenSummary(snap);
-        }
+        final data = snapshot.data;
+        final spokenSummary = _buildSpokenSummary(data, isTa: isTa);
 
-        final payoutPaise = snap?.pendingPayoutsPaise ?? 0;
-        final payoutDisplay = '₹${payoutPaise ~/ 100}';
-        final activeMembersLabel = snap == null
-            ? '—'
-            : '${snap.totalMembers} (${snap.behindMembersCount} behind)';
-
-        return KuralviPageScaffold(
-          title: l10n.l01Title(profile.name),
-          spokenSummary: '${snap?.activeOrdersCount ?? 0} orders active',
-          isTabRoot: true,
-          isHomeTab: true,
-          showBell: !isOperator,
-          hasUnreadNotifications: (snap?.inboxItems.length ?? 0) > 0,
+        final header = KuralviHeader(
+          title: 'Kuralvi',
+          centerTitle: true,
+          roundedBottom: true,
+          extraBottomPadding: online ? 24 : 0,
+          showDrawer: true,
+          onMenuPressed: () => KuralviShellScope.openDrawer(context),
+          showBell: true,
+          hasUnreadNotifications: true,
           onBellPressed: () => context.push('/l/announce'),
-          body: SingleChildScrollView(
-            padding: kuralviScreenPadding(context),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                GreetingCard(
-                  name: profile.name,
-                  shgName: isOperator
-                      ? 'Café Operator · ${profile.groupName}'
-                      : profile.groupName,
-                  village: snap?.village,
-                  greetingOverride: l10n.l01Title(profile.name),
-                  illustration: MemberAvatar(name: profile.name, size: 48),
-                ),
-                if (!cloudOnline) ...[
-                  const SizedBox(height: KuralviSpacing.s8),
-                  Align(
-                    alignment: Alignment.centerLeft,
-                    child: StatusPill(
-                      variant: StatusPillVariant.pending,
-                      label: l10n.offlineVoiceChip,
-                    ),
-                  ),
-                ],
-                if (isOperator) ...[
-                  const SizedBox(height: KuralviSpacing.s12),
-                  SectionCard(
-                    title: 'Read-only Overview',
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'JanAI Café operator has no approvals or payouts access.',
-                          style: KuralviTypography.body,
-                        ),
-                        const SizedBox(height: KuralviSpacing.s12),
-                        Wrap(
-                          spacing: KuralviSpacing.s8,
-                          runSpacing: KuralviSpacing.s8,
-                          children: [
-                            PrimaryButton(
-                              label: l10n.l13Title,
-                              icon: Icons.edit_note_rounded,
-                              fullWidth: false,
-                              onPressed: () => context.push('/l/group/assist'),
-                            ),
-                            SecondaryButton(
-                              label: l10n.l14Title,
-                              icon: Icons.sync_rounded,
-                              fullWidth: false,
-                              onPressed: () => context.push('/l/sync'),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-                const SizedBox(height: KuralviSpacing.s12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: StatTile(
-                        label: l10n.l01ActiveOrders,
-                        value: '${snap?.activeOrdersCount ?? 0}',
-                        backgroundColor: KuralviColors.tintMint,
-                        onTap: () => context.go('/l/orders'),
-                      ),
-                    ),
-                    const SizedBox(width: KuralviSpacing.s12),
-                    Expanded(
-                      child: StatTile(
-                        label: l10n.l01GroupProgress,
-                        value: '${snap?.groupProgressPct ?? 0}%',
-                        backgroundColor: KuralviColors.tintSky,
-                        progress: (snap?.groupProgressPct ?? 0) / 100.0,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: KuralviSpacing.s12),
-                Row(
-                  children: [
-                    Expanded(
-                      child: StatTile(
-                        label: l10n.l01PendingPayouts,
-                        value: payoutDisplay,
-                        backgroundColor: KuralviColors.tintPeach,
-                        isMoneyOwed: true,
-                        numericValue: payoutPaise,
-                        onTap: isOperator
-                            ? null
-                            : () => context.go('/l/payments'),
-                      ),
-                    ),
-                    const SizedBox(width: KuralviSpacing.s12),
-                    Expanded(
-                      child: StatTile(
-                        label: l10n.l01MembersActive,
-                        value: activeMembersLabel,
-                        backgroundColor: KuralviColors.tintLilac,
-                        onTap: () => context.go('/l/group'),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: KuralviSpacing.s20),
-                if (!isOperator) ...[
-                  Text(l10n.l01NeedsYou, style: KuralviTypography.subtitle),
-                  const SizedBox(height: KuralviSpacing.s12),
-                  if (snap == null || snap.inboxItems.isEmpty)
-                    SectionCard(
-                      child: Text(
-                        'All orders on track — no urgent items right now.',
-                        style: KuralviTypography.body,
-                      ),
-                    )
-                  else
-                    for (var i = 0; i < snap.inboxItems.length; i += 1)
-                      Padding(
-                        padding: const EdgeInsets.only(
-                          bottom: KuralviSpacing.s12,
-                        ),
-                        child: AlertCard(
-                          key: ValueKey<String>('l01_inbox_item_$i'),
-                          leadingIcon: snap.inboxItems[i].isDanger
-                              ? Icons.warning_amber_rounded
-                              : Icons.auto_awesome_rounded,
-                          title: snap.inboxItems[i].title,
-                          body: snap.inboxItems[i].suggestedByAgent
-                              ? '${l10n.suggestedByKuralvi} · ${snap.inboxItems[i].reason}'
-                              : snap.inboxItems[i].reason,
-                          onTap: () => context.push(snap.inboxItems[i].route),
-                        ),
-                      ),
-                  const SizedBox(height: KuralviSpacing.s8),
-                  SectionCard(
-                    title: 'Quick Actions',
-                    child: Wrap(
-                      spacing: KuralviSpacing.s8,
-                      runSpacing: KuralviSpacing.s8,
-                      children: [
-                        _TileButton(
-                          icon: Icons.mic_rounded,
-                          label: l10n.l02Title,
-                          onTap: () => context.push('/l/intake'),
-                        ),
-                        _TileButton(
-                          icon: Icons.inventory_2_outlined,
-                          label: l10n.l12Title,
-                          onTap: () => context.go('/l/orders'),
-                        ),
-                        _TileButton(
-                          icon: Icons.group_outlined,
-                          label: l10n.l10Title,
-                          onTap: () => context.go('/l/group'),
-                        ),
-                        _TileButton(
-                          icon: Icons.edit_note_rounded,
-                          label: l10n.l13Title,
-                          onTap: () => context.push('/l/group/assist'),
-                        ),
-                        _TileButton(
-                          icon: Icons.sync_rounded,
-                          label: l10n.l14Title,
-                          onTap: () => context.push('/l/sync'),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(height: KuralviSpacing.s12),
-                  SectionCard(
-                    title: 'Roadmap Modules',
-                    child: Wrap(
-                      spacing: KuralviSpacing.s8,
-                      runSpacing: KuralviSpacing.s8,
-                      children: [
-                        for (final label in const [
-                          'Sales & Buyers',
-                          'Inventory',
-                          'Loans',
-                          'Meetings',
-                        ])
-                          StatusPill(
-                            variant: StatusPillVariant.pending,
-                            label: '$label · ${l10n.l01SoonBadge}',
-                          ),
-                      ],
-                    ),
-                  ),
-                ],
-                if (demoMode) ...[
-                  const SizedBox(height: KuralviSpacing.s16),
-                  SecondaryButton(
-                    icon: Icons.science_outlined,
-                    label: 'Demo Simulation Menu',
-                    onPressed: () => context.push('/debug/sim'),
-                  ),
-                ],
-              ],
+          onReadAloud: () => unawaited(speakUiSummary(ref, spokenSummary)),
+          onTitleLongPress: () => showKuralviDemoSheet(context, ref),
+          extraActions: [
+            Container(
+              margin: const EdgeInsets.only(right: KuralviSpacing.s4),
+              padding: const EdgeInsets.all(4),
+              decoration: const BoxDecoration(
+                color: KuralviColors.surface,
+                shape: BoxShape.circle,
+              ),
+              child: SyncStateIcon(state: syncState, showLabel: false),
             ),
+          ],
+          titleWidget: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                width: 28,
+                height: 28,
+                decoration: const BoxDecoration(
+                  color: KuralviColors.onPrimaryMuted,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.graphic_eq_rounded,
+                  size: 16,
+                  color: KuralviColors.onPrimary,
+                ),
+              ),
+              const SizedBox(width: KuralviSpacing.s8),
+              Flexible(
+                child: Text(
+                  isTa ? 'குரல்வி' : 'Kuralvi',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: KuralviTypography.title.copyWith(
+                    color: KuralviColors.onPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+
+        final greetingWidget = data == null
+            ? const GreetingCard(
+                name: 'Kavitha',
+                shgName: 'Mullai SHG',
+                subtitle: 'Group Leader · Mullai SHG',
+                illustration: _ThreeWomenIllustration(),
+              )
+            : GreetingCard(
+                name: data.leaderFirstName,
+                shgName: data.shg.name,
+                greetingOverride: isTa
+                    ? 'வணக்கம், ${data.leaderFirstName}! 👋'
+                    : 'Vanakkam, ${data.leaderFirstName}! 👋',
+                subtitle: isOperator
+                    ? (isTa
+                          ? 'உதவியாளர் · ${data.shg.name} (Read-only)'
+                          : 'Café Operator · ${data.shg.name} (Read-only)')
+                    : (isTa
+                          ? 'குழு தலைவி · ${data.shg.name}'
+                          : 'Group Leader · ${data.shg.name}'),
+                caption: '${data.shg.village}, ${data.shg.district}',
+                illustration: const _ThreeWomenIllustration(),
+              );
+
+        return Scaffold(
+          backgroundColor: KuralviColors.background,
+          body: ListView(
+            padding: EdgeInsets.only(bottom: navPadding.bottom),
+            children: [
+              if (!online) ...[
+                header,
+                const OfflineBanner(),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    KuralviSpacing.screenPadding,
+                    KuralviSpacing.cardGap,
+                    KuralviSpacing.screenPadding,
+                    0,
+                  ),
+                  child: greetingWidget,
+                ),
+              ] else
+                Stack(
+                  children: [
+                    header,
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        KuralviSpacing.screenPadding,
+                        topInset + kToolbarHeight + 8,
+                        KuralviSpacing.screenPadding,
+                        0,
+                      ),
+                      child: greetingWidget,
+                    ),
+                  ],
+                ),
+              if (data == null)
+                const Padding(
+                  padding: EdgeInsets.all(KuralviSpacing.s24),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else ...[
+                const SizedBox(height: KuralviSpacing.cardGap),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: KuralviSpacing.screenPadding,
+                  ),
+                  child: _StatGrid(metrics: data.metrics, isTa: isTa),
+                ),
+                const SizedBox(height: KuralviSpacing.cardGap),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: KuralviSpacing.screenPadding,
+                  ),
+                  child: _NeedsYouSection(
+                    alert: data.worstAlert,
+                    order: data.worstOrder,
+                    isTa: isTa,
+                  ),
+                ),
+                const SizedBox(height: KuralviSpacing.cardGap),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: KuralviSpacing.screenPadding,
+                  ),
+                  child: _VoiceHeroCard(
+                    isTa: isTa,
+                    onTap: () => context.push('/l/intake'),
+                  ),
+                ),
+                const SizedBox(height: KuralviSpacing.cardGap),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: KuralviSpacing.screenPadding,
+                  ),
+                  child: _ActiveOrdersSection(
+                    orders: data.activeOrders,
+                    now: data.now,
+                    isTa: isTa,
+                  ),
+                ),
+                const SizedBox(height: KuralviSpacing.cardGap),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: KuralviSpacing.screenPadding,
+                  ),
+                  child: _QuickActionsGrid(
+                    isTa: isTa,
+                    firstActiveOrderId: data.activeOrders.isNotEmpty
+                        ? data.activeOrders.first.id
+                        : null,
+                  ),
+                ),
+                const SizedBox(height: KuralviSpacing.cardGap),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: KuralviSpacing.screenPadding,
+                  ),
+                  child: _RecentActivitySection(
+                    items: data.recentActivity,
+                    now: data.now,
+                    isTa: isTa,
+                  ),
+                ),
+              ],
+            ],
           ),
         );
       },
     );
   }
+
+  static String _buildSpokenSummary(
+    _LeaderHomeViewData? data, {
+    required bool isTa,
+  }) {
+    if (data == null) return isTa ? 'குரல்வி முகப்பு' : 'Kuralvi Leader Home';
+    final count = data.metrics.activeOrderCount;
+    final due = _formatInr(data.metrics.pendingPayoutsTotal);
+    final alert = data.worstAlert;
+    final order = data.worstOrder;
+
+    if (isTa) {
+      if (alert != null && order != null) {
+        final first = _firstName(alert.memberName);
+        return '$count செயல்பாட்டில் உள்ள ஆர்டர்கள். $due கொடுக்க வேண்டும். '
+            '$first ${alert.behindUnits} பின்தங்கியுள்ளார்.';
+      }
+      return '$count செயல்பாட்டில் உள்ள ஆர்டர்கள். $due கொடுக்க வேண்டும். '
+          'அனைத்து ஆர்டர்களும் சரியான வேகத்தில் உள்ளன.';
+    }
+
+    if (alert != null && order != null) {
+      final first = _firstName(alert.memberName);
+      return '$count active orders. $due to pay. '
+          '$first is behind by ${alert.behindUnits} ${order.unit}.';
+    }
+    return '$count active orders. $due to pay. All orders on track.';
+  }
 }
 
-class _TileButton extends StatelessWidget {
-  const _TileButton({
+class _StatGrid extends StatelessWidget {
+  const _StatGrid({required this.metrics, required this.isTa});
+
+  final ShgDashboardMetrics metrics;
+  final bool isTa;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: StatTile(
+                  key: const Key('l01_stat_active_orders'),
+                  label: isTa ? 'செயல்பாட்டு ஆர்டர்கள்' : 'Active Orders',
+                  value: '${metrics.activeOrderCount}',
+                  backgroundColor: KuralviColors.tintSky,
+                  onTap: () => context.go('/l/orders'),
+                ),
+              ),
+              const SizedBox(width: KuralviSpacing.cardGap),
+              Expanded(
+                child: StatTile(
+                  key: const Key('l01_stat_members'),
+                  label: isTa ? 'மொத்த உறுப்பினர்கள்' : 'Total Members',
+                  value: '${metrics.memberCount}',
+                  onTap: () => context.go('/l/group'),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: KuralviSpacing.cardGap),
+        IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: StatTile(
+                  key: const Key('l01_stat_pending_payouts'),
+                  label: isTa ? 'நிலுவை சம்பளம்' : 'Pending Payouts',
+                  value: _formatInr(metrics.pendingPayoutsTotal),
+                  backgroundColor: KuralviColors.tintPeach,
+                  isMoneyOwed: true,
+                  numericValue: metrics.pendingPayoutsTotal,
+                  onTap: () => context.go('/l/payments'),
+                ),
+              ),
+              const SizedBox(width: KuralviSpacing.cardGap),
+              Expanded(
+                child: StatTile(
+                  key: const Key('l01_stat_revenue'),
+                  label: isTa ? 'இந்த மாத வருமானம்' : "This Month's Revenue",
+                  value: _formatInr(metrics.thisMonthRevenue),
+                  backgroundColor: KuralviColors.tintSand,
+                  onTap: () => context.go('/l/payments'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _NeedsYouSection extends StatelessWidget {
+  const _NeedsYouSection({
+    required this.alert,
+    required this.order,
+    required this.isTa,
+  });
+
+  final OrderDelayAlert? alert;
+  final Order? order;
+  final bool isTa;
+
+  @override
+  Widget build(BuildContext context) {
+    if (alert == null || order == null) {
+      return Container(
+        key: const Key('l01_all_on_track'),
+        padding: const EdgeInsets.symmetric(
+          horizontal: KuralviSpacing.s16,
+          vertical: KuralviSpacing.s12,
+        ),
+        decoration: BoxDecoration(
+          color: KuralviColors.tintMint,
+          borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
+          border: Border.all(color: KuralviColors.border),
+        ),
+        child: Row(
+          children: [
+            const Icon(
+              Icons.check_circle_rounded,
+              color: KuralviColors.success,
+              size: 20,
+            ),
+            const SizedBox(width: KuralviSpacing.s8),
+            Expanded(
+              child: Text(
+                isTa
+                    ? 'அனைத்து ஆர்டர்களும் சரியான வேகத்தில் ✓'
+                    : 'All orders on track ✓',
+                style: KuralviTypography.subtitle.copyWith(
+                  color: KuralviColors.success,
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    final shortMember = _shortMemberName(alert!.memberName);
+    final shortProduct = isTa
+        ? order!.productTa
+        : _shortProductName(order!.product);
+    final title = isTa
+        ? '$shortMember $shortProduct ஆர்டரில் ${alert!.behindUnits} '
+              'பின்தங்கியுள்ளார்'
+        : '$shortMember is behind by ${alert!.behindUnits} ${order!.unit} '
+              'on $shortProduct';
+
+    return SectionCard(
+      title: isTa ? 'உங்கள் கவனம் தேவை' : 'Needs you',
+      child: AlertCard(
+        key: const Key('l01_needs_you_alert'),
+        title: title,
+        body: alert!.suggestionText,
+        actionLabel: isTa ? 'பரிந்துரை பார்க்க' : 'View suggestion',
+        onAction: () =>
+            context.push('/l/orders/${alert!.orderId}?tab=progress'),
+      ),
+    );
+  }
+}
+
+class _VoiceHeroCard extends StatelessWidget {
+  const _VoiceHeroCard({required this.isTa, required this.onTap});
+
+  final bool isTa;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      key: const Key('l01_voice_hero_card'),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(KuralviSpacing.radiusHeaderBottom),
+        boxShadow: KuralviSpacing.cardShadow,
+      ),
+      child: Material(
+        color: KuralviColors.tintPeach,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(
+            KuralviSpacing.radiusHeaderBottom,
+          ),
+          side: const BorderSide(color: KuralviColors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(KuralviSpacing.s16),
+            child: Row(
+              children: [
+                VoiceOrb(
+                  size: 80,
+                  useAccentColor: true,
+                  showLabel: false,
+                  semanticLabel: isTa
+                      ? 'குழு உதவியாளரிடம் பேசுங்கள்'
+                      : 'Speak to your SHG Assistant',
+                  onPressed: onTap,
+                ),
+                const SizedBox(width: KuralviSpacing.s16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        isTa
+                            ? 'குழு உதவியாளரிடம் பேசுங்கள்'
+                            : 'Speak to your SHG Assistant',
+                        style: KuralviTypography.title,
+                      ),
+                      const SizedBox(height: KuralviSpacing.s4),
+                      Text(
+                        isTa
+                            ? 'ஆர்டர் உருவாக்க, வேலை பிரிக்க, '
+                                  'முன்னேற்றம் பார்க்க…'
+                            : 'Create an order, assign work, check progress…',
+                        style: KuralviTypography.caption,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ActiveOrdersSection extends StatelessWidget {
+  const _ActiveOrdersSection({
+    required this.orders,
+    required this.now,
+    required this.isTa,
+  });
+
+  final List<Order> orders;
+  final DateTime now;
+  final bool isTa;
+
+  @override
+  Widget build(BuildContext context) {
+    return SectionCard(
+      title: isTa ? 'செயல்பாட்டு ஆர்டர்கள்' : 'Active orders',
+      actionLabel: isTa ? 'அனைத்தும்' : 'See all',
+      onActionTap: () => context.go('/l/orders'),
+      child: Column(
+        children: [
+          for (var i = 0; i < orders.length; i++) ...[
+            if (i > 0) const Divider(height: KuralviSpacing.s20),
+            _ActiveOrderRow(order: orders[i], now: now, isTa: isTa),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ActiveOrderRow extends StatelessWidget {
+  const _ActiveOrderRow({
+    required this.order,
+    required this.now,
+    required this.isTa,
+  });
+
+  final Order order;
+  final DateTime now;
+  final bool isTa;
+
+  @override
+  Widget build(BuildContext context) {
+    final daysLeft = math.max(0, order.deadline.difference(now).inDays);
+    final fraction = order.quantity > 0
+        ? (order.totalCompleted / order.quantity).clamp(0.0, 1.0)
+        : 0.0;
+    final tint = order.id.endsWith('9')
+        ? KuralviColors.tintSand
+        : KuralviColors.tintMint;
+    final icon = order.id.endsWith('9')
+        ? Icons.shopping_basket_outlined
+        : Icons.shopping_bag_outlined;
+
+    return Semantics(
+      button: true,
+      label: '${order.product} ${order.id}',
+      child: InkWell(
+        key: Key('l01_order_${order.id}'),
+        borderRadius: BorderRadius.circular(KuralviSpacing.radiusInput),
+        onTap: () => context.push('/l/orders/${order.id}'),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: KuralviSpacing.s4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      color: tint,
+                      borderRadius: BorderRadius.circular(
+                        KuralviSpacing.radiusInput,
+                      ),
+                    ),
+                    child: Icon(icon, color: KuralviColors.primary),
+                  ),
+                  const SizedBox(width: KuralviSpacing.s12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          isTa ? order.productTa : order.product,
+                          style: KuralviTypography.subtitle,
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${order.id} · ${order.totalCompleted} / '
+                          '${order.quantity} · ${order.completionPercent}%',
+                          style: KuralviTypography.caption.copyWith(
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: KuralviSpacing.s8),
+                  StatusPill(
+                    variant: StatusPillVariant.pending,
+                    label: isTa ? '$daysLeftநாள்' : '${daysLeft}d left',
+                  ),
+                ],
+              ),
+              const SizedBox(height: KuralviSpacing.s8),
+              KProgressBar(value: fraction),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _QuickActionsGrid extends StatelessWidget {
+  const _QuickActionsGrid({
+    required this.isTa,
+    required this.firstActiveOrderId,
+  });
+
+  final bool isTa;
+  final String? firstActiveOrderId;
+
+  @override
+  Widget build(BuildContext context) {
+    final allocateRoute = firstActiveOrderId == null
+        ? '/l/orders'
+        : '/l/orders/$firstActiveOrderId/allocation';
+
+    return SectionCard(
+      title: isTa ? 'விரைவு செயல்கள்' : 'Quick actions',
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: _QuickActionItem(
+              key: const Key('l01_qa_new_order'),
+              icon: Icons.mic_rounded,
+              tint: KuralviColors.tintPeach,
+              label: isTa ? 'புதிய ஆர்டர்' : 'New Order',
+              onTap: () => context.push('/l/intake'),
+            ),
+          ),
+          Expanded(
+            child: _QuickActionItem(
+              key: const Key('l01_qa_allocate'),
+              icon: Icons.assignment_ind_outlined,
+              tint: KuralviColors.tintSky,
+              label: isTa ? 'வேலை பிரி' : 'Allocate Work',
+              onTap: () => context.push(allocateRoute),
+            ),
+          ),
+          Expanded(
+            child: _QuickActionItem(
+              key: const Key('l01_qa_payment'),
+              icon: Icons.payments_outlined,
+              tint: KuralviColors.tintMint,
+              label: isTa ? 'பணம் செலுத்து' : 'Record Payment',
+              onTap: () => context.go('/l/payments'),
+            ),
+          ),
+          Expanded(
+            child: _QuickActionItem(
+              key: const Key('l01_qa_announce'),
+              icon: Icons.campaign_outlined,
+              tint: KuralviColors.tintLilac,
+              label: isTa ? 'அறிவிப்பு' : 'Announcement',
+              onTap: () => context.push('/l/announce'),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QuickActionItem extends StatelessWidget {
+  const _QuickActionItem({
     required this.icon,
+    required this.tint,
     required this.label,
     required this.onTap,
+    super.key,
   });
 
   final IconData icon;
+  final Color tint;
   final String label;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return ActionChip(
-      avatar: Icon(icon, color: KuralviColors.primary, size: 18),
-      label: Text(label),
-      backgroundColor: KuralviColors.primaryLight,
-      side: const BorderSide(color: KuralviColors.border),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(KuralviSpacing.radiusPill),
+    return Semantics(
+      button: true,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(KuralviSpacing.radiusInput),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minWidth: KuralviSpacing.minTouchTarget,
+            minHeight: KuralviSpacing.minTouchTarget,
+          ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: KuralviSpacing.s4,
+              vertical: KuralviSpacing.s4,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    color: tint,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(icon, color: KuralviColors.primary),
+                ),
+                const SizedBox(height: KuralviSpacing.s8),
+                Text(
+                  label,
+                  style: KuralviTypography.caption.copyWith(
+                    color: KuralviColors.textPrimary,
+                    fontWeight: FontWeight.w500,
+                  ),
+                  textAlign: TextAlign.center,
+                  maxLines: 3,
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
-      onPressed: onTap,
     );
   }
+}
+
+class _RecentActivitySection extends StatelessWidget {
+  const _RecentActivitySection({
+    required this.items,
+    required this.now,
+    required this.isTa,
+  });
+
+  final List<ActivityItem> items;
+  final DateTime now;
+  final bool isTa;
+
+  @override
+  Widget build(BuildContext context) {
+    return SectionCard(
+      title: isTa ? 'சமீபத்திய செயல்பாடு' : 'Recent activity',
+      actionLabel: isTa ? 'அனைத்தும்' : 'See all',
+      onActionTap: () => context.push('/l/activity'),
+      child: Column(
+        children: [
+          for (var i = 0; i < items.length; i++) ...[
+            if (i > 0) const Divider(height: KuralviSpacing.s16),
+            _ActivityRow(item: items[i], now: now, isTa: isTa),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _ActivityRow extends StatelessWidget {
+  const _ActivityRow({
+    required this.item,
+    required this.now,
+    required this.isTa,
+  });
+
+  final ActivityItem item;
+  final DateTime now;
+  final bool isTa;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, bg, fg) = switch (item.kind) {
+      ActivityKind.payment => (
+        Icons.currency_rupee_rounded,
+        KuralviColors.tintMint,
+        KuralviColors.success,
+      ),
+      ActivityKind.progress => (
+        Icons.inventory_2_outlined,
+        KuralviColors.tintSky,
+        KuralviColors.primary,
+      ),
+      ActivityKind.orderCreated => (
+        Icons.mic_none_rounded,
+        KuralviColors.tintPeach,
+        KuralviColors.warning500,
+      ),
+      ActivityKind.allocation => (
+        Icons.group_outlined,
+        KuralviColors.tintLilac,
+        KuralviColors.primary,
+      ),
+      ActivityKind.alert => (
+        Icons.warning_amber_rounded,
+        KuralviColors.accentLight,
+        KuralviColors.warning500,
+      ),
+    };
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: 36,
+          height: 36,
+          decoration: BoxDecoration(color: bg, shape: BoxShape.circle),
+          child: Icon(icon, size: 18, color: fg),
+        ),
+        const SizedBox(width: KuralviSpacing.s12),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(item.title, style: KuralviTypography.body),
+              const SizedBox(height: 2),
+              Text(item.subtitle, style: KuralviTypography.caption),
+            ],
+          ),
+        ),
+        const SizedBox(width: KuralviSpacing.s8),
+        Text(
+          _formatRelativeTime(item.occurredAt, now, isTa: isTa),
+          style: KuralviTypography.caption,
+        ),
+      ],
+    );
+  }
+}
+
+class _ThreeWomenIllustration extends StatelessWidget {
+  const _ThreeWomenIllustration();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 68,
+      height: 56,
+      padding: const EdgeInsets.symmetric(
+        horizontal: KuralviSpacing.s4,
+        vertical: KuralviSpacing.s4,
+      ),
+      decoration: BoxDecoration(
+        color: KuralviColors.tintMint,
+        borderRadius: BorderRadius.circular(KuralviSpacing.radiusInput),
+      ),
+      child: const FittedBox(
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Icon(Icons.person_rounded, color: KuralviColors.accent, size: 22),
+            Icon(
+              Icons.person_rounded,
+              color: KuralviColors.primary,
+              size: 28,
+            ),
+            Icon(Icons.person_rounded, color: KuralviColors.danger, size: 22),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+String _firstName(String fullName) {
+  final parts = fullName.trim().split(RegExp(r'\s+'));
+  return parts.isEmpty || parts.first.isEmpty ? fullName : parts.first;
+}
+
+String _shortMemberName(String fullName) {
+  final parts = fullName.trim().split(RegExp(r'\s+'));
+  if (parts.length < 2) return fullName;
+  final last = parts[1];
+  return last.endsWith('.') ? '${parts[0]} $last' : '${parts[0]} $last.';
+}
+
+String _shortProductName(String product) {
+  final parenIdx = product.indexOf('(');
+  if (parenIdx <= 0) return product.trim();
+  return product.substring(0, parenIdx).trim();
+}
+
+String _formatInr(int amount) {
+  final sign = amount < 0 ? '-' : '';
+  final s = amount.abs().toString();
+  if (s.length <= 3) return '$sign₹$s';
+  final tail = s.substring(s.length - 3);
+  var head = s.substring(0, s.length - 3);
+  final buf = <String>[];
+  while (head.length > 2) {
+    buf.insert(0, head.substring(head.length - 2));
+    head = head.substring(0, head.length - 2);
+  }
+  if (head.isNotEmpty) buf.insert(0, head);
+  return '$sign₹${buf.join(',')},$tail';
+}
+
+String _formatRelativeTime(
+  DateTime occurredAt,
+  DateTime now, {
+  required bool isTa,
+}) {
+  final diff = now.difference(occurredAt);
+  if (diff.inMinutes < 60) {
+    final m = math.max(1, diff.inMinutes);
+    return isTa ? '$mநி' : '${m}m ago';
+  }
+  if (diff.inHours < 24) {
+    return isTa ? '${diff.inHours}ம' : '${diff.inHours}h ago';
+  }
+  return isTa ? '${diff.inDays}நா' : '${diff.inDays}d ago';
 }

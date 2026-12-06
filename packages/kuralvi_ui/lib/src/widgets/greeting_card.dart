@@ -3,12 +3,14 @@ import 'package:kuralvi_ui/src/tokens/kuralvi_colors.dart';
 import 'package:kuralvi_ui/src/tokens/kuralvi_spacing.dart';
 import 'package:kuralvi_ui/src/tokens/kuralvi_typography.dart';
 
-/// Home greeting card showing member/leader name, SHG name & village, and optional illustration.
+/// Home greeting card showing member/leader name, SHG details, and optional illustration.
 class GreetingCard extends StatelessWidget {
   const GreetingCard({
     required this.name,
     required this.shgName,
     this.village,
+    this.subtitle,
+    this.caption,
     this.greetingOverride,
     this.illustration,
     super.key,
@@ -17,6 +19,8 @@ class GreetingCard extends StatelessWidget {
   final String name;
   final String shgName;
   final String? village;
+  final String? subtitle;
+  final String? caption;
   final String? greetingOverride;
   final Widget? illustration;
 
@@ -47,10 +51,25 @@ class GreetingCard extends StatelessWidget {
                   style: KuralviTypography.title,
                 ),
                 const SizedBox(height: KuralviSpacing.s4),
-                Text(
-                  locationLabel,
-                  style: KuralviTypography.caption,
-                ),
+                if (subtitle != null && subtitle!.trim().isNotEmpty) ...[
+                  Text(
+                    subtitle!,
+                    style: KuralviTypography.label.copyWith(
+                      color: KuralviColors.textPrimary,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  if (caption != null && caption!.trim().isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(caption!, style: KuralviTypography.caption),
+                  ],
+                ] else
+                  Text(
+                    (caption?.trim().isNotEmpty ?? false)
+                        ? caption!
+                        : locationLabel,
+                    style: KuralviTypography.caption,
+                  ),
               ],
             ),
           ),

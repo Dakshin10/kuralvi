@@ -19,6 +19,7 @@ class VoiceOrb extends StatefulWidget {
     this.audioLevel = 0.0,
     this.semanticLabel,
     this.showLabel = true,
+    this.useAccentColor = false,
     super.key,
   });
 
@@ -28,6 +29,7 @@ class VoiceOrb extends StatefulWidget {
   final double audioLevel;
   final String? semanticLabel;
   final bool showLabel;
+  final bool useAccentColor;
 
   @override
   State<VoiceOrb> createState() => _VoiceOrbState();
@@ -115,18 +117,31 @@ class _VoiceOrbState extends State<VoiceOrb>
               padding: EdgeInsets.all(outerPad),
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: KuralviColors.primary.withValues(alpha: 0.12),
+                color: widget.useAccentColor
+                    ? KuralviColors.accent.withValues(alpha: 0.18)
+                    : KuralviColors.primary.withValues(alpha: 0.12),
               ),
               child: Container(
                 padding: EdgeInsets.all(innerPad),
                 decoration: BoxDecoration(
                   shape: BoxShape.circle,
-                  color: KuralviColors.primary.withValues(alpha: 0.22),
+                  color: widget.useAccentColor
+                      ? KuralviColors.accent.withValues(alpha: 0.30)
+                      : KuralviColors.primary.withValues(alpha: 0.22),
                 ),
                 child: DecoratedBox(
-                  decoration: const BoxDecoration(
+                  decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    gradient: KuralviColors.headerGradient,
+                    gradient: widget.useAccentColor
+                        ? const LinearGradient(
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                            colors: [
+                              KuralviColors.accent,
+                              KuralviColors.danger,
+                            ],
+                          )
+                        : KuralviColors.headerGradient,
                     boxShadow: KuralviSpacing.cardShadow,
                   ),
                   child: Material(

@@ -8,12 +8,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_mobile/app/bootstrap.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
-import 'package:kuralvi_mobile/features/leader/l01_leader_home_screen.dart';
-import 'package:kuralvi_mobile/features/leader/l04_feasibility_costing_screen.dart';
-import 'package:kuralvi_mobile/features/leader/l05_allocation_screen.dart';
-import 'package:kuralvi_mobile/features/leader/l07_delay_reassignment_screen.dart';
-import 'package:kuralvi_mobile/features/leader/l09_payout_approval_screen.dart';
-import 'package:kuralvi_mobile/features/leader/l18_activity_feed_screen.dart';
 import 'package:kuralvi_mobile/core/auth/argon2id.dart';
 import 'package:kuralvi_mobile/core/consent/consent_service.dart';
 import 'package:kuralvi_mobile/core/db/kuralvi_database.dart';
@@ -21,6 +15,13 @@ import 'package:kuralvi_mobile/core/demo/demo_scenario_generator.dart';
 import 'package:kuralvi_mobile/core/oplog/op_writer.dart';
 import 'package:kuralvi_mobile/core/sync/conflict_handler.dart';
 import 'package:kuralvi_mobile/core/voice/tts/tts_engine.dart';
+import 'package:kuralvi_mobile/features/leader/l01_leader_home_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l04_feasibility_costing_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l05_allocation_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l06_order_detail_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l07_delay_reassignment_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l09_payout_approval_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l18_activity_feed_screen.dart';
 import 'package:kuralvi_ui/kuralvi_ui.dart';
 
 final class _RecordingTtsDriver implements TtsDriver {
@@ -431,18 +432,33 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // L01 KPI cards, "Soon" labels, Needs You card for Jaya behind
+        // L01 KPI cards & Needs You delay alert (no legacy Roadmap/Debug pills)
         expect(find.byType(L01LeaderHomeScreen), findsOneWidget);
-        expect(find.textContaining('Soon'), findsAtLeastNWidgets(1));
-        expect(find.textContaining('Jaya'), findsAtLeastNWidgets(1));
+        expect(find.textContaining('Roadmap Modules'), findsNothing);
+        expect(find.text('Demo Simulation Menu (Debug)'), findsNothing);
+        expect(find.byKey(const Key('l01_needs_you_alert')), findsOneWidget);
+        expect(find.textContaining('Selvi P.'), findsAtLeastNWidgets(1));
 
-        // Tap Needs You card -> opens L07 Delay & Reassignment
-        await tester.scrollUntilVisible(
-          find.byKey(const Key('l01_inbox_item_0')),
-          200,
-          scrollable: find.byType(Scrollable).first,
+        // Tap View suggestion -> opens Order Detail, then navigate to L07
+        await Scrollable.ensureVisible(
+          tester.element(find.text('View suggestion')),
+          alignment: 0.3,
         );
-        await tester.tap(find.byKey(const Key('l01_inbox_item_0')));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('View suggestion'));
+        await tester.pumpAndSettle();
+        expect(find.byType(L06OrderDetailScreen), findsOneWidget);
+
+        await tester.pumpWidget(
+          UncontrolledProviderScope(
+            key: const ValueKey('f4_l07_scope'),
+            container: container,
+            child: const KuralviMobileApp(
+              key: ValueKey('f4_l07_app'),
+              initialLocation: '/l/orders/ord_mullai_001/delay',
+            ),
+          ),
+        );
         await tester.pumpAndSettle();
         expect(find.byType(L07DelayReassignmentScreen), findsOneWidget);
         expect(find.byType(ProposalCard), findsOneWidget);
