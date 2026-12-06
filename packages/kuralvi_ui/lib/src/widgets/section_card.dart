@@ -1,0 +1,70 @@
+import 'package:flutter/material.dart';
+import 'package:kuralvi_ui/src/tokens/kuralvi_colors.dart';
+import 'package:kuralvi_ui/src/tokens/kuralvi_spacing.dart';
+import 'package:kuralvi_ui/src/tokens/kuralvi_typography.dart';
+
+/// White card with optional title row and trailing action text.
+class SectionCard extends StatelessWidget {
+  const SectionCard({
+    required this.child,
+    this.title,
+    this.actionLabel,
+    this.onActionTap,
+    this.padding = const EdgeInsets.all(KuralviSpacing.s16),
+    super.key,
+  });
+
+  final Widget child;
+  final String? title;
+  final String? actionLabel;
+  final VoidCallback? onActionTap;
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: padding,
+      decoration: BoxDecoration(
+        color: KuralviColors.surface,
+        borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
+        border: Border.all(color: KuralviColors.border),
+        boxShadow: KuralviSpacing.cardShadow,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (title != null || actionLabel != null) ...[
+            Row(
+              children: [
+                if (title != null)
+                  Expanded(
+                    child: Text(title!, style: KuralviTypography.subtitle),
+                  )
+                else
+                  const Spacer(),
+                if (actionLabel != null && onActionTap != null)
+                  TextButton(
+                    onPressed: onActionTap,
+                    style: TextButton.styleFrom(
+                      minimumSize: const Size(
+                        KuralviSpacing.minTouchTarget,
+                        KuralviSpacing.minTouchTarget,
+                      ),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: KuralviSpacing.s8,
+                      ),
+                    ),
+                    child: Text(actionLabel!),
+                  ),
+              ],
+            ),
+            const SizedBox(height: KuralviSpacing.s8),
+          ],
+          child,
+        ],
+      ),
+    );
+  }
+}

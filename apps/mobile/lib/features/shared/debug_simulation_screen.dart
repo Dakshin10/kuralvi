@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:kuralvi_mobile/app/demo_config.dart';
+import 'package:kuralvi_mobile/widgets/kuralvi_widgets.dart';
 import 'package:kuralvi_ui/kuralvi_ui.dart';
 
 /// Debug-only simulation menu (`docs/20` step 4, Phase 6 #6) supporting
@@ -41,9 +43,15 @@ class _DebugSimulationScreenState extends State<DebugSimulationScreen> {
 
   @override
   Widget build(BuildContext context) {
-    assert(kDebugMode, 'DebugSimulationScreen must only run in debug builds.');
+    assert(
+      kDemoMode || kDebugMode,
+      'DebugSimulationScreen must only run in demo or debug builds.',
+    );
     return Scaffold(
-      appBar: AppBar(title: const Text('Demo Simulation Menu')),
+      appBar: const KuralviHeader(
+        title: 'Demo Simulation Menu',
+        showBack: true,
+      ),
       body: ListView(
         padding: const EdgeInsets.all(KuralviSpacing.s16),
         children: [

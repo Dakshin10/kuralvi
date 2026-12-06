@@ -28,17 +28,17 @@ class PlaceholderScreen extends ConsumerWidget {
     final profile = ref.watch(activeProfileProvider);
 
     return KuralviPageScaffold(
-      title: '$screenId · $title',
+      title: title,
       spokenSummary: '$title. ${subtitle ?? ''}',
       isTabRoot: isTabRoot,
       isHomeTab: isHomeTab,
       body: ListView(
-        padding: const EdgeInsets.all(KuralviSpacing.s16),
+        padding: kuralviScreenPadding(context),
         children: [
           Text(title, style: KuralviTypography.headline),
           const SizedBox(height: KuralviSpacing.s8),
           Text(
-            'Screen $screenId · ${profile.name} (${profile.role.name})',
+            '${profile.name} (${profile.role.name})',
             style: KuralviTypography.body.copyWith(
               color: KuralviColors.textSecondary,
             ),

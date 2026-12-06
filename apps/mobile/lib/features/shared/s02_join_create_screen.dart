@@ -155,31 +155,20 @@ class _S02JoinCreateScreenState extends ConsumerState<S02JoinCreateScreen> {
   Widget build(BuildContext context) {
     final l10n = KuralviLocalizations.of(context);
     return KuralviPageScaffold(
-      title: 'S02 · ${l10n.s02Title}',
+      title: l10n.s02Title,
       spokenSummary: l10n.s02Title,
       body: ListView(
-        padding: const EdgeInsets.all(KuralviSpacing.s16),
+        padding: kuralviScreenPadding(context),
         children: [
-          Wrap(
-            spacing: KuralviSpacing.s8,
-            runSpacing: KuralviSpacing.s8,
-            children: [
-              ChoiceChip(
-                label: Text(l10n.s02JoinCardTitle),
-                selected: !_creatingMode,
-                onSelected: (_) => setState(() {
-                  _creatingMode = false;
-                  _errorText = null;
-                }),
-              ),
-              ChoiceChip(
-                label: Text(l10n.s02CreateCardTitle),
-                selected: _creatingMode,
-                onSelected: (_) => setState(() {
-                  _creatingMode = true;
-                  _errorText = null;
-                }),
-              ),
+          SegmentedTabs<bool>(
+            selected: _creatingMode,
+            onChanged: (creating) => setState(() {
+              _creatingMode = creating;
+              _errorText = null;
+            }),
+            items: [
+              SegmentedTabItem(value: false, label: l10n.s02JoinCardTitle),
+              SegmentedTabItem(value: true, label: l10n.s02CreateCardTitle),
             ],
           ),
           const SizedBox(height: KuralviSpacing.s16),
@@ -307,7 +296,7 @@ class _S02JoinCreateScreenState extends ConsumerState<S02JoinCreateScreen> {
             OutlinedButton.icon(
               onPressed: () => context.go('/l00'),
               icon: const Icon(Icons.tune_rounded),
-              label: const Text('Full Leader Setup (L00)'),
+              label: Text(l10n.l00Title),
             ),
             const SizedBox(height: KuralviSpacing.s8),
           ],

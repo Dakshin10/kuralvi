@@ -6,7 +6,9 @@ import 'package:go_router/go_router.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_l10n/kuralvi_l10n.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
-import 'package:kuralvi_ui/kuralvi_ui.dart';
+import 'package:kuralvi_mobile/theme/kuralvi_theme.dart';
+import 'package:kuralvi_mobile/widgets/kuralvi_drawer.dart';
+import 'package:kuralvi_mobile/widgets/kuralvi_widgets.dart';
 
 String _syncStateWord(KuralviLocalizations l10n, SyncVisualState state) {
   return switch (state) {
@@ -17,8 +19,59 @@ String _syncStateWord(KuralviLocalizations l10n, SyncVisualState state) {
   };
 }
 
+/// Exposes shell drawer key and bottom-nav height to descendant screens so
+/// scrollable content always clears the centre mic FAB.
+class KuralviShellScope extends InheritedWidget {
+  const KuralviShellScope({
+    required this.scaffoldKey,
+    required this.navBarHeight,
+    required this.isInsideShell,
+    required super.child,
+    super.key,
+  });
+
+  final GlobalKey<ScaffoldState>? scaffoldKey;
+  final double navBarHeight;
+  final bool isInsideShell;
+
+  static KuralviShellScope? of(BuildContext context) {
+    return context.dependOnInheritedWidgetOfExactType<KuralviShellScope>();
+  }
+
+  static void openDrawer(BuildContext context) {
+    final scope = context.getInheritedWidgetOfExactType<KuralviShellScope>();
+    final state = scope?.scaffoldKey?.currentState;
+    if (state != null) {
+      state.openDrawer();
+      return;
+    }
+    Scaffold.maybeOf(context)?.openDrawer();
+  }
+
+  @override
+  bool updateShouldNotify(covariant KuralviShellScope oldWidget) {
+    return scaffoldKey != oldWidget.scaffoldKey ||
+        navBarHeight != oldWidget.navBarHeight ||
+        isInsideShell != oldWidget.isInsideShell;
+  }
+}
+
+/// Standard screen padding with bottom clearance = nav height + 40 inside shell.
+EdgeInsets kuralviScreenPadding(BuildContext context) {
+  final scope = KuralviShellScope.of(context);
+  final bottom = scope != null && scope.isInsideShell
+      ? scope.navBarHeight + KuralviSpacing.s40
+      : KuralviSpacing.s40;
+  return EdgeInsets.fromLTRB(
+    KuralviSpacing.screenPadding,
+    KuralviSpacing.screenPadding,
+    KuralviSpacing.screenPadding,
+    bottom,
+  );
+}
+
 /// Opens a PIN re-prompt bottom sheet before approvals, disputes, or switching
-/// shared-phone profiles (`docs/11` §1, `docs/16` §2).
+/// shared-phone profiles.
 Future<bool> showPinRepromptSheet(
   BuildContext context,
   WidgetRef ref, {
@@ -97,7 +150,7 @@ Future<bool> showPinRepromptSheet(
   return result ?? false;
 }
 
-/// Opens profile switcher modal sheet (`docs/11` §1, `docs/12` M01).
+/// Opens profile switcher modal sheet.
 Future<void> showProfileSwitcherSheet(
   BuildContext context,
   WidgetRef ref,
@@ -151,16 +204,7 @@ Future<void> showProfileSwitcherSheet(
             for (final p in profiles)
               ListTile(
                 minTileHeight: KuralviSpacing.minTouchMember,
-                leading: CircleAvatar(
-                  backgroundColor: KuralviColors.primary100,
-                  child: Text(
-                    p.name.isEmpty ? '?' : p.name.substring(0, 1),
-                    style: KuralviTypography.body.copyWith(
-                      color: KuralviColors.primary700,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                ),
+                leading: MemberAvatar(name: p.name),
                 title: Text(p.name, style: KuralviTypography.body),
                 subtitle: Text(p.role.name, style: KuralviTypography.caption),
                 onTap: () async {
@@ -187,9 +231,8 @@ Future<void> showProfileSwitcherSheet(
   );
 }
 
-/// Shared scaffold enforcing AppBar contract across all screens (`docs/11` §1,
-/// `docs/12`): profile avatar on root, Tamil TalkBack labels, worst pending
-/// sync badge, and summary `ReadAloudButton`.
+/// Shared scaffold enforcing [KuralviHeader], offline banner, TalkBack labels,
+/// sync badge, and summary read-aloud trigger.
 class KuralviPageScaffold extends ConsumerWidget {
   const KuralviPageScaffold({
     required this.title,
@@ -197,6 +240,10 @@ class KuralviPageScaffold extends ConsumerWidget {
     this.spokenSummary,
     this.isTabRoot = false,
     this.isHomeTab = false,
+    this.showBell = false,
+    this.hasUnreadNotifications = false,
+    this.onBellPressed,
+    this.onTitleLongPress,
     this.extraActions = const <Widget>[],
     super.key,
   });
@@ -206,6 +253,10 @@ class KuralviPageScaffold extends ConsumerWidget {
   final String? spokenSummary;
   final bool isTabRoot;
   final bool isHomeTab;
+  final bool showBell;
+  final bool hasUnreadNotifications;
+  final VoidCallback? onBellPressed;
+  final VoidCallback? onTitleLongPress;
   final List<Widget> extraActions;
 
   @override
@@ -213,6 +264,8 @@ class KuralviPageScaffold extends ConsumerWidget {
     final l10n = KuralviLocalizations.of(context);
     final profile = ref.watch(activeProfileProvider);
     final syncState = ref.watch(syncStateProvider);
+    final isOnline = ref.watch(onlineConnectivityProvider);
+    final insideShell = KuralviShellScope.of(context)?.isInsideShell ?? false;
     final homeRoute =
         (profile.role == Role.leader || profile.role == Role.operator)
         ? '/l/home'
@@ -251,31 +304,23 @@ class KuralviPageScaffold extends ConsumerWidget {
         }
       },
       child: Scaffold(
-        appBar: AppBar(
-          leading: isTabRoot
-              ? Semantics(
-                  button: true,
-                  label: '${l10n.switchProfile} (${profile.name})',
-                  child: IconButton(
-                    tooltip: l10n.switchProfile,
-                    onPressed: () => showProfileSwitcherSheet(context, ref),
-                    icon: CircleAvatar(
-                      backgroundColor: KuralviColors.primary100,
-                      child: Text(
-                        profile.name.isEmpty
-                            ? '?'
-                            : profile.name.substring(0, 1),
-                        style: KuralviTypography.body.copyWith(
-                          color: KuralviColors.primary700,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                    ),
-                  ),
-                )
-              : null,
-          title: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis),
-          actions: [
+        drawer: isTabRoot && !insideShell ? const KuralviDrawer() : null,
+        appBar: KuralviHeader(
+          title: title,
+          showDrawer: isTabRoot,
+          showBack: !isTabRoot,
+          roundedBottom: isHomeTab,
+          showBell: showBell,
+          hasUnreadNotifications: hasUnreadNotifications,
+          onBellPressed: onBellPressed,
+          onTitleLongPress: onTitleLongPress,
+          onMenuPressed: () => KuralviShellScope.openDrawer(context),
+          onBackPressed: () => Navigator.of(context).maybePop(),
+          readAloudSemanticLabel: l10n.readAloud,
+          onReadAloud: () {
+            unawaited(speakUiSummary(ref, spokenSummary ?? title));
+          },
+          extraActions: [
             ...extraActions,
             Semantics(
               label: l10n.talkbackSyncStatus(syncWord),
@@ -283,74 +328,108 @@ class KuralviPageScaffold extends ConsumerWidget {
                 padding: const EdgeInsets.symmetric(
                   horizontal: KuralviSpacing.s4,
                 ),
-                child: SyncStateIcon(state: syncState, showLabel: false),
+                child: Container(
+                  padding: const EdgeInsets.all(6),
+                  decoration: const BoxDecoration(
+                    color: KuralviColors.surface,
+                    shape: BoxShape.circle,
+                  ),
+                  child: SyncStateIcon(state: syncState, showLabel: false),
+                ),
               ),
-            ),
-            ReadAloudButton(
-              semanticLabel: l10n.readAloud,
-              onPressed: () {
-                unawaited(speakUiSummary(ref, spokenSummary ?? title));
-              },
             ),
           ],
         ),
-        body: body,
+        body: Column(
+          children: [
+            if (!isOnline) const OfflineBanner(),
+            Expanded(child: body),
+          ],
+        ),
       ),
     );
   }
 }
 
-class MemberShell extends ConsumerWidget {
+class MemberShell extends ConsumerStatefulWidget {
   const MemberShell({required this.navigationShell, super.key});
 
   final StatefulNavigationShell navigationShell;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MemberShell> createState() => _MemberShellState();
+}
+
+class _MemberShellState extends ConsumerState<MemberShell> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = KuralviLocalizations.of(context);
+    final isTa = ref.watch(localeProvider).languageCode == 'ta';
+    final currentIndex = widget.navigationShell.currentIndex;
+    final uriPath = GoRouterState.of(context).uri.path;
+    final hideCenterFab = currentIndex == 1 || uriPath.startsWith('/m/work');
+
     return _ShellFrame(
-      currentIndex: navigationShell.currentIndex,
-      onTabSelected: (index) => navigationShell.goBranch(
+      scaffoldKey: _scaffoldKey,
+      currentIndex: currentIndex,
+      showCenterFab: !hideCenterFab,
+      onTabSelected: (index) => widget.navigationShell.goBranch(
         index,
-        initialLocation: index == navigationShell.currentIndex,
+        initialLocation: index == currentIndex,
       ),
       onMicPressed: () => context.push('/m/speak?intent=report'),
       micTooltip: l10n.micTapToSpeak,
       destinations: [
         _NavTab(icon: Icons.home_rounded, label: l10n.navHome),
-        _NavTab(icon: Icons.work_outline_rounded, label: l10n.navWork),
+        _NavTab(
+          icon: Icons.work_outline_rounded,
+          label: isTa ? l10n.navWork : 'My Work',
+        ),
         _NavTab(icon: Icons.currency_rupee_rounded, label: l10n.navEarnings),
-        _NavTab(icon: Icons.menu_rounded, label: l10n.navMore),
+        _NavTab(icon: Icons.chat_bubble_outline_rounded, label: l10n.m10Title),
       ],
-      child: navigationShell,
+      child: widget.navigationShell,
     );
   }
 }
 
-class LeaderShell extends ConsumerWidget {
+class LeaderShell extends ConsumerStatefulWidget {
   const LeaderShell({required this.navigationShell, super.key});
 
   final StatefulNavigationShell navigationShell;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<LeaderShell> createState() => _LeaderShellState();
+}
+
+class _LeaderShellState extends ConsumerState<LeaderShell> {
+  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+
+  @override
+  Widget build(BuildContext context) {
     final l10n = KuralviLocalizations.of(context);
+    final isTa = ref.watch(localeProvider).languageCode == 'ta';
     final role = ref.watch(activeProfileProvider).role;
     final isOperator = role == Role.operator;
+    final currentIndex = widget.navigationShell.currentIndex;
 
     if (isOperator) {
       return _ShellFrame(
-        currentIndex: navigationShell.currentIndex,
+        scaffoldKey: _scaffoldKey,
+        currentIndex: currentIndex,
+        showCenterFab: true,
         onTabSelected: (index) {
           switch (index) {
             case 0:
-              navigationShell.goBranch(0, initialLocation: true);
+              widget.navigationShell.goBranch(0, initialLocation: true);
             case 1:
               context.go('/l/group/assist');
             case 2:
               context.go('/l/sync');
             case 3:
-              navigationShell.goBranch(3, initialLocation: true);
+              context.push('/settings');
           }
         },
         onMicPressed: () => context.push('/l/group/assist'),
@@ -359,27 +438,35 @@ class LeaderShell extends ConsumerWidget {
           _NavTab(icon: Icons.home_rounded, label: l10n.navHome),
           _NavTab(icon: Icons.edit_note_rounded, label: l10n.navAssist),
           _NavTab(icon: Icons.sync_rounded, label: l10n.navSync),
-          _NavTab(icon: Icons.menu_rounded, label: l10n.navMore),
+          _NavTab(icon: Icons.settings_outlined, label: l10n.settingsTitle),
         ],
-        child: navigationShell,
+        child: widget.navigationShell,
       );
     }
 
     return _ShellFrame(
-      currentIndex: navigationShell.currentIndex,
-      onTabSelected: (index) => navigationShell.goBranch(
+      scaffoldKey: _scaffoldKey,
+      currentIndex: currentIndex,
+      showCenterFab: true,
+      onTabSelected: (index) => widget.navigationShell.goBranch(
         index,
-        initialLocation: index == navigationShell.currentIndex,
+        initialLocation: index == currentIndex,
       ),
       onMicPressed: () => context.push('/l/intake'),
       micTooltip: l10n.micTapToSpeak,
       destinations: [
         _NavTab(icon: Icons.home_rounded, label: l10n.navHome),
         _NavTab(icon: Icons.inventory_2_outlined, label: l10n.navOrders),
-        _NavTab(icon: Icons.group_outlined, label: l10n.navGroup),
-        _NavTab(icon: Icons.menu_rounded, label: l10n.navMore),
+        _NavTab(
+          icon: Icons.group_outlined,
+          label: isTa ? 'உறுப்பினர்கள்' : 'Members',
+        ),
+        _NavTab(
+          icon: Icons.payments_outlined,
+          label: isTa ? 'பட்டுவாடா' : 'Payments',
+        ),
       ],
-      child: navigationShell,
+      child: widget.navigationShell,
     );
   }
 }
@@ -392,7 +479,9 @@ final class _NavTab {
 
 class _ShellFrame extends StatelessWidget {
   const _ShellFrame({
+    required this.scaffoldKey,
     required this.currentIndex,
+    required this.showCenterFab,
     required this.onTabSelected,
     required this.onMicPressed,
     required this.micTooltip,
@@ -400,7 +489,9 @@ class _ShellFrame extends StatelessWidget {
     required this.child,
   });
 
+  final GlobalKey<ScaffoldState> scaffoldKey;
   final int currentIndex;
+  final bool showCenterFab;
   final ValueChanged<int> onTabSelected;
   final VoidCallback onMicPressed;
   final String micTooltip;
@@ -410,24 +501,38 @@ class _ShellFrame extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textScale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
+    final navHeight = 64 + 18 * textScale;
+
     return Scaffold(
-      body: child,
-      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
-      floatingActionButton: MicButton(
-        size: KuralviSpacing.micFabSize,
-        semanticLabel: micTooltip,
-        onPressed: onMicPressed,
+      key: scaffoldKey,
+      drawer: const KuralviDrawer(),
+      extendBody: true,
+      body: KuralviShellScope(
+        scaffoldKey: scaffoldKey,
+        navBarHeight: navHeight,
+        isInsideShell: true,
+        child: child,
       ),
+      floatingActionButtonLocation: FloatingActionButtonLocation.centerDocked,
+      floatingActionButton: showCenterFab
+          ? VoiceOrb(
+              size: KuralviSpacing.micFabSize,
+              state: VoiceOrbState.idle,
+              showLabel: false,
+              semanticLabel: micTooltip,
+              onPressed: onMicPressed,
+            )
+          : null,
       bottomNavigationBar: BottomAppBar(
-        height: 64 + 20 * textScale,
+        height: navHeight,
         padding: const EdgeInsets.symmetric(
-          vertical: KuralviSpacing.s8,
-          horizontal: KuralviSpacing.s12,
+          vertical: KuralviSpacing.s4,
+          horizontal: KuralviSpacing.s8,
         ),
         color: KuralviColors.surface,
-        elevation: 4,
-        notchMargin: 6,
-        shape: const CircularNotchedRectangle(),
+        elevation: 6,
+        notchMargin: 8,
+        shape: showCenterFab ? const CircularNotchedRectangle() : null,
         child: Row(
           children: [
             Expanded(
@@ -444,7 +549,8 @@ class _ShellFrame extends StatelessWidget {
                 onTap: () => onTabSelected(1),
               ),
             ),
-            const SizedBox(width: KuralviSpacing.micFabSize + 8),
+            if (showCenterFab)
+              const SizedBox(width: KuralviSpacing.micFabSize + 8),
             Expanded(
               child: _TabItem(
                 tab: destinations[2],
@@ -480,7 +586,7 @@ class _TabItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = selected
-        ? KuralviColors.primary500
+        ? KuralviColors.primary
         : KuralviColors.textSecondary;
 
     return Semantics(
@@ -489,10 +595,10 @@ class _TabItem extends StatelessWidget {
       label: tab.label,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(KuralviSpacing.radiusChip),
+        borderRadius: BorderRadius.circular(KuralviSpacing.radiusInput),
         child: ConstrainedBox(
           constraints: const BoxConstraints(
-            minHeight: KuralviSpacing.minTouchMember,
+            minHeight: KuralviSpacing.minTouchTarget,
           ),
           child: Padding(
             padding: const EdgeInsets.symmetric(vertical: KuralviSpacing.s4),

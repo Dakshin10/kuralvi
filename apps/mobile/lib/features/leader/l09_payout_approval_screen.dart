@@ -266,7 +266,7 @@ class _L09PayoutApprovalScreenState
             !_busy;
 
         return KuralviPageScaffold(
-          title: 'L09 · ${l10n.quorumTitle} (₹$totalRupees)',
+          title: '${l10n.quorumTitle} (₹$totalRupees)',
           spokenSummary: snap == null
               ? l10n.quorumTitle
               : isApprover
@@ -277,7 +277,7 @@ class _L09PayoutApprovalScreenState
           body: snap == null
               ? const Center(child: Text('No ledger found for this order.'))
               : SingleChildScrollView(
-                  padding: const EdgeInsets.all(KuralviSpacing.s16),
+                  padding: kuralviScreenPadding(context),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

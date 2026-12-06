@@ -21,8 +21,11 @@ erDiagram
     LEDGER ||--o{ LEDGER_LINE : contains
     LEDGER_LINE ||--o{ DISPUTE : "may have"
     LEDGER ||--o{ APPROVAL : "needs"
-    LEDGER ||--o| PAYOUT_BATCH : releases
-    PAYOUT_BATCH ||--o{ PAYOUT_TXN : contains
+    LEDGER ||--o{ PAYOUT_TXN : "paid via"
+    CLIENT ||--o{ ORDER : places
+    ORDER ||--o{ BUYER_PAYMENT : receives
+    GROUP ||--o{ CHAT_CHANNEL : has
+    CHAT_CHANNEL ||--o{ CHAT_MESSAGE : contains
     MEMBER ||--o{ ALLOCATION_LINE : assigned
     MEMBER ||--o{ PROGRESS_ENTRY : reports
     MEMBER ||--o{ LEDGER_LINE : earns
@@ -44,6 +47,8 @@ TABLE members
 ├── daily_rate_units INT   -- self-reported/leader-set capacity per product type (default)
 ├── pin_hash TEXT          -- argon2id, device-side profile unlock
 ├── voice_name_audio_ref NULL  -- optional recorded name for TTS of rare names
+├── upi_id NULL            -- member-confirmed VPA (read back); change needs member PIN + leader approval + 24 h
+├── display_name_initials, avatar_color
 └── active BOOL
 
 TABLE availability         -- blocked dates (festival, harvest, illness, family)
@@ -53,10 +58,19 @@ TABLE consents
 ├── member_id, purpose ('core_records'|'cloud_ai'|'share_with_lender'), granted BOOL,
 ├── method ('voice'|'tap'|'assisted'), witness_profile_id NULL, transcript_hash, granted_at, revoked_at NULL
 
+TABLE clients
+├── id, group_id, name, city, phone NULL, email NULL, notes NULL, gstin NULL
+
+TABLE products            -- templates with default BOM + image
+├── id, group_id, name, name_ta, category, image_ref NULL, default_bom_json, default_rate_paise
+
+TABLE buyer_payments
+├── order_id, amount_paise, kind ('advance'|'balance'), method, reference, received_at, recorded_by
+
 TABLE orders
-├── id, group_id, product_name, product_name_ta, quantity INT CHECK (quantity > 0)
+├── id, group_id, order_code ('ORD-0108', unique per group), client_id NULL, product_id NULL, product_name, product_name_ta, quantity INT CHECK (quantity > 0)
 ├── order_value_paise BIGINT, rate_paise_per_unit BIGINT NULL
-├── buyer_name, buyer_phone NULL, deadline DATE, status (03 §3)
+├── description NULL, client_notes NULL, deadline DATE, status (03 §3), buyer_payment_status, payout_status
 ├── intake_channel ('voice'|'form'|'assisted'), intake_transcript TEXT NULL, intake_confidence REAL NULL
 └── costing_snapshot_json     -- result of costing at confirmation (for audit)
 
@@ -103,11 +117,22 @@ TABLE approvals
 ├── pin_verified BOOL, decided_at
 └── UNIQUE (ledger_id, profile_id, role_at_approval)
 
-TABLE payout_batches   (server-authoritative)
-├── ledger_id UNIQUE, status ('queued'|'processing'|'partial'|'done'|'failed'), provider ('SIMULATED_UPI'), idempotency_key UNIQUE
+TABLE payout_txns      (member payments; created only after ledger approved)
+├── id, ledger_id, member_id, amount_paise, kind ('full'|'partial'|'balance'|'advance'),
+├── method ('upi_intent'|'upi_qr'|'cash'|'bank'|'simulated'), upi_app NULL ('gpay'|'phonepe'|'paytm'|'other'),
+├── txn_ref NULL (UTR / intent txnRef), intent_status NULL, status ('recorded'|'confirmed_by_member'|'disputed'),
+├── recorded_by_profile_id, recorded_at, idempotency_key UNIQUE, receipt_ref NULL, receipt_spoken_at NULL
+└── CHECK Σ amount per (ledger, member) ≤ net owed (enforced in service + trigger)
 
-TABLE payout_txns
-├── batch_id, member_id, amount_paise, status, provider_ref, attempts, last_error, receipt_spoken_at NULL
+TABLE chat_channels
+├── group_id, kind ('group'|'order'|'leaders'), order_id NULL, title
+
+TABLE chat_messages
+├── channel_id, author_profile_id, kind ('text'|'voice'|'announcement'|'system'), text NULL, audio_ref NULL,
+├── transcript NULL, pinned BOOL, created_at   -- voice notes kept 30 days, then transcript only
+
+TABLE goals
+├── group_id, month DATE, target_units INT
 
 TABLE announcements
 ├── group_id, author_profile_id, text_ta, text_en, audio_ref NULL, created_at
@@ -157,7 +182,7 @@ TABLE ai_calls     id, group_id, kind, provider, model, latency_ms, tokens_in, t
 ## 4. Uniqueness, idempotency, consistency
 - **Idempotency key for every write = `op_id`.** Server `INSERT … ON CONFLICT (op_id) DO NOTHING` then returns previous result → safe retries.
 - **Optimistic concurrency:** op carries `base_version`; server applies only if `current.version == base_version` (or op is commutative, e.g. new progress entry); else `STALE_VERSION`.
-- **Payout idempotency:** `payout_batches.idempotency_key = ledger_id + ':' + rule_version`.
+- **Payment idempotency:** `payout_txns.idempotency_key` = client UUID per Pay action (double-tap and retry safe).
 - **Consistency model:** device = read-your-writes immediately; cross-device = eventual (seconds after connectivity). Money release = **strong** (server-only, single transaction, after verification).
 
 ## 5. Derived / read models (server)
@@ -174,4 +199,4 @@ TABLE ai_calls     id, group_id, kind, provider, model, latency_ms, tokens_in, t
 | Deleted member | PII nulled; ledger amounts retained pseudonymously for group accounting integrity |
 
 ## 7. Seed data (demo)
-`Mullai SHG`, 15 members in three capacity tiers (5 × 40, 5 × 35, 5 × 25 bags over 20 days) — reproduces the reconciled ₹35,000 example. Named members used in screens: **Kavitha** (leader), **Meena**, **Revathi**, **Jaya** (behind schedule in demo), **Selvi** (second approver).
+**Thendral Women SHG, Ariyalur** (matches the new mockups). 15 members in three capacity tiers (5 × 40, 5 × 35, 5 × 25 units over 20 days) — reproduces the reconciled ₹35,000 example. Leader **Meena R.**; members incl. **Meena K., Lakshmi S., Revathi V., Kalyani A., Selvi P.** (second approver), **Kavitha** (behind schedule in demo), Kamatchi, Dhanalakshmi. 5 clients (TN Handicrafts Emporium, Poompuhar Retail, Kalanjiyam Exports, Tamil Nadu Textiles Corp., Namma Oor Crafts), 8 orders incl. **ORD-0108 Jute Bags (Handicraft), 500 units, ₹70/unit to members, deadline 20 Dec**, 6 months of history for analytics charts.

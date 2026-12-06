@@ -24,26 +24,26 @@ class StatusChip extends StatelessWidget {
       StatusChipKind.onTrack => (
           Icons.check_circle_outline_rounded,
           l10n.statusOnTrack,
-          KuralviColors.success500,
-          KuralviColors.success100,
+          KuralviColors.primary,
+          KuralviColors.tintMint,
         ),
       StatusChipKind.behind => (
           Icons.warning_amber_rounded,
           l10n.statusBehind,
-          KuralviColors.danger500,
-          KuralviColors.danger100,
+          KuralviColors.warning500,
+          KuralviColors.accentLight,
         ),
       StatusChipKind.paidSimulated => (
           Icons.payments_outlined,
           l10n.statusPaidSimulated,
-          KuralviColors.success500,
-          KuralviColors.success100,
+          KuralviColors.primary,
+          KuralviColors.tintMint,
         ),
       StatusChipKind.waiting => (
           Icons.schedule_rounded,
           l10n.statusWaiting,
-          KuralviColors.warning500,
-          KuralviColors.warning100,
+          KuralviColors.textSecondary,
+          KuralviColors.background,
         ),
     };
 
@@ -58,8 +58,8 @@ class StatusChip extends StatelessWidget {
         ),
         decoration: BoxDecoration(
           color: bg,
-          borderRadius: BorderRadius.circular(KuralviSpacing.radiusChip),
-          border: Border.all(color: fg.withValues(alpha: 0.25)),
+          borderRadius: BorderRadius.circular(KuralviSpacing.radiusPill),
+          border: Border.all(color: KuralviColors.border),
         ),
         child: Text.rich(
           TextSpan(

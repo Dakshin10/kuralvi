@@ -79,15 +79,25 @@ at the end of docs/12 must pass (golden widget tests at 200% text scale).
 
 ### P9 — Leader app screens
 ```
-Read docs/11 (leader shell), docs/13, docs/15. Build L00–L18 incl. agent inbox on L01, costing/loss warning L04,
-allocation L05, delay L07, ledger L08, quorum L09, assisted entry L13, sync center L14. Wire to tools from P7.
+Read docs/11 (leader shell), docs/13, docs/15. Build L01–L19 matching the green mockup: dashboard with voice hero card,
+listening screen, AI understanding & approval, order tabs (Allocation / Progress / Details), delay alert + suggestion,
+Payments (This Order / All Payments / Ledger) with approval strip and Pay via UPI sheet, offline screen, sync center.
+Wire to tools from P7.
 ```
 
 ### P10 — Ledger, disputes, quorum, simulated payout (server)
 ```
-Read docs/03 §6, docs/05 §4.4, docs/16 §5. Implement /v1/ledgers/{id}/verify, /release with quorum checks
-in one transaction, SIMULATED_UPI adapter (fake refs, configurable failure rate), payout batch idempotency.
-Tests: T-Q-1,2, T-SEC-2, T-PAY-1.
+Read docs/03 §6, docs/05 §4.4, docs/16 §5, docs/13 L09/L09a, docs/14 W05. Implement /v1/ledgers/{id}/verify, /approve,
+/payable, /v1/payments/upi-request (upi:// URI + QR), POST /v1/payments (full/partial/balance, idempotency key,
+quorum + overpayment checks in one transaction), transaction ledger listing, receipt PDF. App: UPI intent launcher +
+result parsing + "mark paid + UTR" fallback. Tests: T-Q-1,2, T-SEC-2, T-PAY-1..4.
+```
+
+### P10b — Clients, analytics, chat, search (server)
+```
+Read docs/04 (clients, products, buyer_payments, chat, goals), docs/05 §3. Implement CRUD + analytics endpoints
+(summary with deltas, revenue by product/client, weekly production by member, contributions leader-only, fulfilment),
+report generation (PDF/CSV), search, chat. Tests: T-AN-1, RBAC per endpoint.
 ```
 
 ### P11 — Cloud AI module
@@ -100,13 +110,17 @@ Lyzr backend behind LYZR_ENABLED flag). Log ai_calls without content.
 
 ### P12 — Web dashboard
 ```
-Read docs/14 and docs/15 §9. Build W01–W11 in apps/dashboard_web (Flutter Web) reusing kuralvi_ui + kuralvi_api, with the sidebar/rail layout from the mockup;
+Read docs/14, docs/15, docs/26. Build the website in apps/dashboard_web (Flutter Web) reusing kuralvi_ui + kuralvi_api +
+kuralvi_domain: shell (sidebar, top bar, search, sync chip), W02 Home, W03 Clients & Orders + Order Details panel +
+Create order dialog, W05 Payments & Ledger + Pay via UPI panel (QR) + success modal, then W07 Analytics, W08 AI
+Assistant, W04, W06; roadmap pages with RoadmapBanner;
 roadmap pages with RoadmapBanner; 15 s polling of /v1/dashboard/summary; English|தமிழ் toggle.
 ```
 
 ### P13 — Demo seed + hardening
 ```
 Read docs/04 §7 and docs/20. Create server/scripts/seed_demo.py and a mobile debug menu "Reset demo":
-Mullai SHG, 15 members (5×40, 5×35, 5×25), Jaya behind schedule, Selvi as second approver,
+Thendral Women SHG (Ariyalur), leader Meena R., 15 members (5×40, 5×35, 5×25), Kavitha behind schedule, Selvi as second approver,
+5 clients, 8 orders incl. ORD-0108, 6 months of history for analytics,
 dispute window 2 minutes. Run E2E-1 and fix issues.
 ```

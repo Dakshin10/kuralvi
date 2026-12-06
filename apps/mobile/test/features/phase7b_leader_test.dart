@@ -8,6 +8,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_mobile/app/bootstrap.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
+import 'package:kuralvi_mobile/features/leader/l01_leader_home_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l04_feasibility_costing_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l05_allocation_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l07_delay_reassignment_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l09_payout_approval_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l18_activity_feed_screen.dart';
 import 'package:kuralvi_mobile/core/auth/argon2id.dart';
 import 'package:kuralvi_mobile/core/consent/consent_service.dart';
 import 'package:kuralvi_mobile/core/db/kuralvi_database.dart';
@@ -143,6 +149,7 @@ void main() {
         '/l/group',
         '/l/group/mem_meena',
         '/l/group/assist',
+        '/l/payments',
         '/l/more',
         '/l/sync',
         '/l/announce',
@@ -288,7 +295,7 @@ void main() {
         await tester.tap(find.byKey(const Key('confirm_ok_btn')).last);
         await tester.pump(const Duration(milliseconds: 150));
         await tester.pumpAndSettle();
-        expect(find.textContaining('L04'), findsOneWidget);
+        expect(find.byType(L04FeasibilityCostingScreen), findsOneWidget);
 
         // Default costing: ₹100/bag offered vs ₹100/bag cost -> THIN
         expect(find.textContaining('THIN'), findsOneWidget);
@@ -339,7 +346,7 @@ void main() {
         await _enterPin1234(tester);
         await tester.pump(const Duration(milliseconds: 150));
         await tester.pumpAndSettle();
-        expect(find.textContaining('L05'), findsOneWidget);
+        expect(find.byType(L05AllocationScreen), findsOneWidget);
 
         // 2. L05 Allocation: fairness hint, total mismatch blocks approval
         expect(find.textContaining('500'), findsAtLeastNWidgets(1));
@@ -419,14 +426,14 @@ void main() {
         await tester.pumpAndSettle();
 
         // L01 KPI cards, "Soon" labels, Needs You card for Jaya behind
-        expect(find.textContaining('L01'), findsOneWidget);
+        expect(find.byType(L01LeaderHomeScreen), findsOneWidget);
         expect(find.textContaining('Soon'), findsAtLeastNWidgets(1));
         expect(find.textContaining('Jaya'), findsAtLeastNWidgets(1));
 
         // Tap Needs You card -> opens L07 Delay & Reassignment
         await tester.tap(find.byKey(const Key('l01_inbox_item_0')));
         await tester.pumpAndSettle();
-        expect(find.textContaining('L07'), findsOneWidget);
+        expect(find.byType(L07DelayReassignmentScreen), findsOneWidget);
         expect(find.byType(ProposalCard), findsOneWidget);
         expect(find.textContaining('Ask buyer +3 days'), findsOneWidget);
 
@@ -718,7 +725,7 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        expect(find.textContaining('L18'), findsOneWidget);
+        expect(find.byType(L18ActivityFeedScreen), findsOneWidget);
         expect(find.byType(FilterChip), findsAtLeastNWidgets(3));
       },
     );
@@ -812,7 +819,7 @@ void main() {
       expect(find.byKey(const Key('m03_approver_card')), findsOneWidget);
       await tester.tap(find.byKey(const Key('m03_approver_card')));
       await tester.pumpAndSettle();
-      expect(find.textContaining('L09'), findsAtLeastNWidgets(1));
+      expect(find.byType(L09PayoutApprovalScreen), findsOneWidget);
       expect(
         find.textContaining('Approver Mode (Second Approver)'),
         findsOneWidget,

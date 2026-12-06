@@ -13,10 +13,10 @@ class M11RecordsScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = KuralviLocalizations.of(context);
     return KuralviPageScaffold(
-      title: 'M11 · ${l10n.m11Title}',
+      title: l10n.m11Title,
       spokenSummary: l10n.m11RoadmapCopy,
       body: ListView(
-        padding: const EdgeInsets.all(KuralviSpacing.s16),
+        padding: kuralviScreenPadding(context),
         children: [
           RoadmapBanner(
             title: l10n.roadmapBanner,

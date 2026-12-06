@@ -332,11 +332,11 @@ class _M04ReportProgressScreenState
             : ((data.completedUnits * 100) ~/ data.assignedUnits).clamp(0, 100);
 
         return KuralviPageScaffold(
-          title: 'M04 · ${l10n.m04Title}',
+          title: l10n.m04Title,
           isTabRoot: widget.orderId == null,
           spokenSummary: '${data.completedUnits} / ${data.assignedUnits}',
           body: ListView(
-            padding: const EdgeInsets.all(KuralviSpacing.s16),
+            padding: kuralviScreenPadding(context),
             children: [
               if (data.assignedUnits > 0) ...[
                 ProgressCard(
@@ -360,66 +360,67 @@ class _M04ReportProgressScreenState
                   !ref.watch(appSettingsProvider).cloudAiConsented) ...[
                 Align(
                   alignment: Alignment.centerLeft,
-                  child: Chip(
+                  child: StatusPill(
                     key: const Key('offline_voice_still_works_chip'),
-                    avatar: const Icon(Icons.wifi_off_rounded, size: 16),
-                    label: Text(l10n.offlineVoiceChip),
-                  ),
-                ),
-                const SizedBox(height: KuralviSpacing.s8),
-              ],
-              if (_savedBannerText != null) ...[
-                Card(
-                  color: KuralviColors.success100,
-                  child: Padding(
-                    padding: const EdgeInsets.all(KuralviSpacing.s12),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (_savedBannerSyncState case final s?) ...[
-                          SyncStateIcon(state: s),
-                          const SizedBox(height: KuralviSpacing.s4),
-                        ],
-                        Text(_savedBannerText!, style: KuralviTypography.body),
-                      ],
-                    ),
+                    variant: StatusPillVariant.pending,
+                    label: l10n.offlineVoiceChip,
                   ),
                 ),
                 const SizedBox(height: KuralviSpacing.s12),
               ],
-              SegmentedButton<bool>(
-                segments: [
-                  ButtonSegment(
-                    value: true,
-                    icon: const Icon(Icons.mic_rounded),
-                    label: Text(l10n.m04TabVoice),
+              if (_savedBannerText != null) ...[
+                SectionCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (_savedBannerSyncState case final s?) ...[
+                        SyncStateIcon(state: s),
+                        const SizedBox(height: KuralviSpacing.s4),
+                      ],
+                      Text(_savedBannerText!, style: KuralviTypography.body),
+                    ],
                   ),
-                  ButtonSegment(
+                ),
+                const SizedBox(height: KuralviSpacing.s12),
+              ],
+              SegmentedTabs<bool>(
+                selected: _voiceTab,
+                onChanged: (val) => setState(() => _voiceTab = val),
+                items: [
+                  SegmentedTabItem(
+                    value: true,
+                    icon: Icons.mic_rounded,
+                    label: l10n.m04TabVoice,
+                  ),
+                  SegmentedTabItem(
                     value: false,
-                    icon: const Icon(Icons.dialpad_rounded),
-                    label: Text(l10n.m04TabType),
+                    icon: Icons.dialpad_rounded,
+                    label: l10n.m04TabType,
                   ),
                 ],
-                selected: {_voiceTab},
-                onSelectionChanged: (sel) =>
-                    setState(() => _voiceTab = sel.first),
               ),
               const SizedBox(height: KuralviSpacing.s16),
               if (_voiceTab) ...[
                 Center(
-                  child: MicButton(
+                  child: VoiceOrb(
                     key: const Key('m04_voice_mic_btn'),
                     onPressed: () =>
                         unawaited(_parseTranscript(_voiceInputController.text)),
                   ),
                 ),
                 const SizedBox(height: KuralviSpacing.s12),
+                const Center(child: WaveformBar()),
+                const SizedBox(height: KuralviSpacing.s12),
                 Text(
                   l10n.m04SpeakPrompt,
-                  style: KuralviTypography.body,
+                  style: KuralviTypography.subtitle,
                   textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: KuralviSpacing.s8),
+                if (_parsedTranscript != null) ...[
+                  const SizedBox(height: KuralviSpacing.s12),
+                  TranscriptBubble(text: _parsedTranscript!),
+                ],
+                const SizedBox(height: KuralviSpacing.s12),
                 TextField(
                   key: const Key('m04_voice_transcript_field'),
                   controller: _voiceInputController,
@@ -481,18 +482,17 @@ class _M04ReportProgressScreenState
                     onChanged: (val) => setState(() => _selectedOrderId = val),
                   ),
                 const SizedBox(height: KuralviSpacing.s12),
-                Wrap(
-                  spacing: KuralviSpacing.s8,
-                  children: [
-                    ChoiceChip(
-                      label: Text(l10n.m04DateToday),
-                      selected: !_useYesterday,
-                      onSelected: (_) => setState(() => _useYesterday = false),
+                SegmentedTabs<bool>(
+                  selected: _useYesterday,
+                  onChanged: (v) => setState(() => _useYesterday = v),
+                  items: [
+                    SegmentedTabItem(
+                      value: false,
+                      label: l10n.m04DateToday,
                     ),
-                    ChoiceChip(
-                      label: Text(l10n.m04DateYesterday),
-                      selected: _useYesterday,
-                      onSelected: (_) => setState(() => _useYesterday = true),
+                    SegmentedTabItem(
+                      value: true,
+                      label: l10n.m04DateYesterday,
                     ),
                   ],
                 ),
@@ -501,8 +501,8 @@ class _M04ReportProgressScreenState
                   child: Text(
                     '$_stepperUnits',
                     key: const Key('m04_stepper_value'),
-                    style: KuralviTypography.moneyXl.copyWith(
-                      color: KuralviColors.primary700,
+                    style: KuralviTypography.moneyDisplay.copyWith(
+                      color: KuralviColors.primary,
                     ),
                   ),
                 ),
@@ -530,8 +530,9 @@ class _M04ReportProgressScreenState
                   ],
                 ),
                 const SizedBox(height: KuralviSpacing.s16),
-                FilledButton(
+                PrimaryButton(
                   key: const Key('m04_save_typed_btn'),
+                  label: l10n.m04SaveProgress,
                   onPressed: _saving
                       ? null
                       : () => unawaited(
@@ -541,14 +542,14 @@ class _M04ReportProgressScreenState
                             channel: 'tap',
                           ),
                         ),
-                  child: Text(l10n.m04SaveProgress),
                 ),
               ],
               const SizedBox(height: KuralviSpacing.s24),
-              Text(l10n.m04HistoryTitle, style: KuralviTypography.title),
+              Text(l10n.m04HistoryTitle, style: KuralviTypography.subtitle),
               const SizedBox(height: KuralviSpacing.s8),
-              for (final entry in data.entries)
-                Card(
+              for (final entry in data.entries) ...[
+                SectionCard(
+                  padding: EdgeInsets.zero,
                   child: ListTile(
                     onLongPress: () => unawaited(_correctEntry(entry)),
                     title: Text(
@@ -577,6 +578,8 @@ class _M04ReportProgressScreenState
                     ),
                   ),
                 ),
+                const SizedBox(height: KuralviSpacing.s12),
+              ],
             ],
           ),
         );

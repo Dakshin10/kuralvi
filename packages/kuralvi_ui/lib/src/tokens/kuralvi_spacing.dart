@@ -1,7 +1,7 @@
 import 'package:flutter/widgets.dart';
 import 'package:kuralvi_ui/src/tokens/kuralvi_colors.dart';
 
-/// Spacing, radii, touch targets, elevations, and motion (`docs/15` §3-4, §7).
+/// Spacing, radii, touch targets, elevations, and motion.
 abstract final class KuralviSpacing {
   static const double s4 = 4;
   static const double s8 = 8;
@@ -12,20 +12,30 @@ abstract final class KuralviSpacing {
   static const double s32 = 32;
   static const double s40 = 40;
 
-  static const double radiusChip = 8;
-  static const double radiusCard = 16;
-  static const double radiusSheet = 24;
-  static const double radiusFull = 999;
+  static const double screenPadding = s16;
+  static const double cardGap = s12;
 
-  // Touch targets
+  // Radii
+  static const double radiusCard = 16;
+  static const double radiusButton = 14;
+  static const double radiusPill = 999;
+  static const double radiusInput = 12;
+  static const double radiusHeaderBottom = 20;
+  static const double radiusChip = radiusPill;
+  static const double radiusSheet = 24;
+  static const double radiusFull = radiusPill;
+
+  // Touch targets & component dimensions
+  static const double minTouchTarget = 48;
   static const double minTouchMember = 56;
   static const double minTouchLeaderWeb = 48;
+  static const double primaryButtonHeight = 52;
   static const double micCaptureSize = 120;
   static const double micFabSize = 64;
   static const double pinKeySize = 64;
   static const double languageCardHeight = 72;
 
-  // Elevations (no backdrop blur)
+  // Elevations (1px border + soft shadow, black 6%)
   static const List<BoxShadow> cardShadow = [
     BoxShadow(
       color: KuralviColors.cardShadowColor,

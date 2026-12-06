@@ -33,27 +33,27 @@ class KuralviThemeExtension extends ThemeExtension<KuralviThemeExtension> {
 
   factory KuralviThemeExtension.standard({bool isLeaderOrWeb = false}) {
     return KuralviThemeExtension(
-      bg: KuralviColors.bg,
+      bg: KuralviColors.background,
       surface: KuralviColors.surface,
       border: KuralviColors.border,
-      primary50: KuralviColors.primary50,
-      primary100: KuralviColors.primary100,
-      primary500: KuralviColors.primary500,
-      primary700: KuralviColors.primary700,
-      primary900: KuralviColors.primary900,
-      accent100: KuralviColors.accent100,
-      accent500: KuralviColors.accent500,
-      success100: KuralviColors.success100,
-      success500: KuralviColors.success500,
-      warning100: KuralviColors.warning100,
+      primary50: KuralviColors.primaryLight,
+      primary100: KuralviColors.primaryLight,
+      primary500: KuralviColors.primary,
+      primary700: KuralviColors.primaryDark,
+      primary900: KuralviColors.primaryDark,
+      accent100: KuralviColors.accentLight,
+      accent500: KuralviColors.accent,
+      success100: KuralviColors.tintMint,
+      success500: KuralviColors.success,
+      warning100: KuralviColors.accentLight,
       warning500: KuralviColors.warning500,
-      danger100: KuralviColors.danger100,
-      danger500: KuralviColors.danger500,
-      info100: KuralviColors.info100,
-      info500: KuralviColors.info500,
-      moneyDue: KuralviColors.moneyDue,
-      moneyPaid: KuralviColors.moneyPaid,
-      earnGradient: KuralviColors.gradientEarn,
+      danger100: KuralviColors.tintPeach,
+      danger500: KuralviColors.danger,
+      info100: KuralviColors.tintSky,
+      info500: KuralviColors.primaryDark,
+      moneyDue: KuralviColors.danger,
+      moneyPaid: KuralviColors.success,
+      earnGradient: KuralviColors.headerGradient,
       minTouchTarget: isLeaderOrWeb
           ? KuralviSpacing.minTouchLeaderWeb
           : KuralviSpacing.minTouchMember,
@@ -167,53 +167,58 @@ class KuralviThemeExtension extends ThemeExtension<KuralviThemeExtension> {
   }
 }
 
-/// Shared light ThemeData for both mobile and web (`docs/15` §9).
+/// Shared light ThemeData for Kuralvi.
 abstract final class KuralviTheme {
   static ThemeData light({bool isLeaderOrWeb = false}) {
     final minTouch = isLeaderOrWeb
         ? KuralviSpacing.minTouchLeaderWeb
         : KuralviSpacing.minTouchMember;
     final ext = KuralviThemeExtension.standard(isLeaderOrWeb: isLeaderOrWeb);
+    final textTheme = KuralviTypography.buildTextTheme();
 
     const colorScheme = ColorScheme.light(
-      primary: KuralviColors.primary500,
-      primaryContainer: KuralviColors.primary100,
-      onPrimaryContainer: KuralviColors.primary800,
-      secondary: KuralviColors.accent500,
+      primary: KuralviColors.primary,
+      primaryContainer: KuralviColors.primaryLight,
+      onPrimaryContainer: KuralviColors.primaryDark,
+      secondary: KuralviColors.accent,
       onSecondary: KuralviColors.textPrimary,
-      secondaryContainer: KuralviColors.accent100,
+      secondaryContainer: KuralviColors.accentLight,
       onSecondaryContainer: KuralviColors.textPrimary,
-      error: KuralviColors.danger500,
-      errorContainer: KuralviColors.danger100,
-      onErrorContainer: KuralviColors.danger500,
+      error: KuralviColors.danger,
+      errorContainer: KuralviColors.tintPeach,
+      onErrorContainer: KuralviColors.danger,
       onSurface: KuralviColors.textPrimary,
       onSurfaceVariant: KuralviColors.textSecondary,
       outline: KuralviColors.border,
+      outlineVariant: KuralviColors.border,
     );
 
     return ThemeData(
       useMaterial3: true,
       colorScheme: colorScheme,
-      scaffoldBackgroundColor: KuralviColors.bg,
-      fontFamily: KuralviTypography.tamilFontFamily,
+      scaffoldBackgroundColor: KuralviColors.background,
+      fontFamily: KuralviTypography.latinFontFamily,
+      fontFamilyFallback: KuralviTypography.fallbackFamilies,
       extensions: [ext],
-      textTheme: const TextTheme(
-        headlineMedium: KuralviTypography.headline,
-        titleLarge: KuralviTypography.title,
-        bodyLarge: KuralviTypography.bodyLg,
-        bodyMedium: KuralviTypography.body,
-        bodySmall: KuralviTypography.caption,
-      ),
+      textTheme: textTheme,
       appBarTheme: const AppBarTheme(
-        backgroundColor: KuralviColors.bg,
-        foregroundColor: KuralviColors.textPrimary,
+        backgroundColor: KuralviColors.primary,
+        foregroundColor: KuralviColors.surface,
         elevation: 0,
         scrolledUnderElevation: 0,
-        titleTextStyle: KuralviTypography.title,
+        titleTextStyle: TextStyle(
+          fontFamily: KuralviTypography.latinFontFamily,
+          package: KuralviTypography.package,
+          fontFamilyFallback: KuralviTypography.fallbackFamilies,
+          fontSize: 20,
+          fontWeight: FontWeight.w700,
+          color: KuralviColors.surface,
+        ),
       ),
       cardTheme: CardThemeData(
         color: KuralviColors.surface,
         elevation: 0,
+        shadowColor: KuralviColors.cardShadowColor,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
           side: const BorderSide(color: KuralviColors.border),
@@ -222,36 +227,49 @@ abstract final class KuralviTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
-          minimumSize: Size(minTouch, minTouch),
-          backgroundColor: KuralviColors.primary500,
-          foregroundColor: KuralviColors.onPrimary,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
+          minimumSize: const Size(
+            KuralviSpacing.minTouchTarget,
+            KuralviSpacing.primaryButtonHeight,
           ),
-          textStyle: KuralviTypography.body.copyWith(
-            fontWeight: FontWeight.w600,
+          backgroundColor: KuralviColors.primary,
+          foregroundColor: KuralviColors.surface,
+          disabledBackgroundColor: KuralviColors.border,
+          disabledForegroundColor: KuralviColors.textSecondary,
+          elevation: 0,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(KuralviSpacing.radiusButton),
+          ),
+          textStyle: KuralviTypography.subtitle.copyWith(
+            color: KuralviColors.surface,
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
-          minimumSize: Size(minTouch, minTouch),
-          foregroundColor: KuralviColors.primary700,
-          side: const BorderSide(color: KuralviColors.border, width: 1.5),
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
+          minimumSize: const Size(
+            KuralviSpacing.minTouchTarget,
+            KuralviSpacing.primaryButtonHeight,
           ),
-          textStyle: KuralviTypography.body.copyWith(
-            fontWeight: FontWeight.w600,
+          foregroundColor: KuralviColors.primary,
+          backgroundColor: KuralviColors.surface,
+          side: const BorderSide(color: KuralviColors.primary, width: 1.5),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(KuralviSpacing.radiusButton),
+          ),
+          textStyle: KuralviTypography.subtitle.copyWith(
+            color: KuralviColors.primary,
           ),
         ),
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
-          minimumSize: Size(minTouch, minTouch),
-          foregroundColor: KuralviColors.primary700,
-          textStyle: KuralviTypography.body.copyWith(
-            fontWeight: FontWeight.w600,
+          minimumSize: const Size(
+            KuralviSpacing.minTouchTarget,
+            KuralviSpacing.minTouchTarget,
+          ),
+          foregroundColor: KuralviColors.primary,
+          textStyle: KuralviTypography.subtitle.copyWith(
+            color: KuralviColors.primary,
           ),
         ),
       ),
@@ -259,6 +277,153 @@ abstract final class KuralviTheme {
         style: IconButton.styleFrom(
           minimumSize: Size(minTouch, minTouch),
         ),
+      ),
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: KuralviColors.surface,
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: KuralviSpacing.s16,
+          vertical: KuralviSpacing.s12,
+        ),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(KuralviSpacing.radiusInput),
+          borderSide: const BorderSide(color: KuralviColors.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(KuralviSpacing.radiusInput),
+          borderSide: const BorderSide(color: KuralviColors.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(KuralviSpacing.radiusInput),
+          borderSide: const BorderSide(
+            color: KuralviColors.primary,
+            width: 1.5,
+          ),
+        ),
+        errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(KuralviSpacing.radiusInput),
+          borderSide: const BorderSide(
+            color: KuralviColors.danger,
+            width: 1.5,
+          ),
+        ),
+        focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(KuralviSpacing.radiusInput),
+          borderSide: const BorderSide(
+            color: KuralviColors.danger,
+            width: 1.5,
+          ),
+        ),
+        labelStyle: KuralviTypography.label,
+        hintStyle: KuralviTypography.body.copyWith(
+          color: KuralviColors.textSecondary,
+        ),
+      ),
+      chipTheme: ChipThemeData(
+        backgroundColor: KuralviColors.surface,
+        selectedColor: KuralviColors.primaryLight,
+        secondarySelectedColor: KuralviColors.primaryLight,
+        disabledColor: KuralviColors.background,
+        elevation: 0,
+        pressElevation: 0,
+        showCheckmark: false,
+        padding: const EdgeInsets.symmetric(
+          horizontal: KuralviSpacing.s12,
+          vertical: KuralviSpacing.s8,
+        ),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(KuralviSpacing.radiusPill),
+        ),
+        side: WidgetStateBorderSide.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return const BorderSide(color: KuralviColors.primary);
+          }
+          return const BorderSide(color: KuralviColors.border);
+        }),
+        labelStyle: KuralviTypography.label.copyWith(
+          color: KuralviColors.textPrimary,
+        ),
+        secondaryLabelStyle: KuralviTypography.label.copyWith(
+          color: KuralviColors.primary,
+          fontWeight: FontWeight.w600,
+        ),
+        iconTheme: const IconThemeData(
+          color: KuralviColors.primary,
+          size: 18,
+        ),
+      ),
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          minimumSize: const WidgetStatePropertyAll(
+            Size(KuralviSpacing.minTouchTarget, KuralviSpacing.minTouchTarget),
+          ),
+          shape: WidgetStatePropertyAll(
+            RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(KuralviSpacing.radiusPill),
+            ),
+          ),
+          side: const WidgetStatePropertyAll(
+            BorderSide(color: KuralviColors.border),
+          ),
+          backgroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return KuralviColors.primaryLight;
+            }
+            return KuralviColors.surface;
+          }),
+          foregroundColor: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return KuralviColors.primary;
+            }
+            return KuralviColors.textSecondary;
+          }),
+          textStyle: WidgetStatePropertyAll(
+            KuralviTypography.label.copyWith(fontWeight: FontWeight.w600),
+          ),
+        ),
+      ),
+      progressIndicatorTheme: ProgressIndicatorThemeData(
+        color: KuralviColors.primary,
+        linearTrackColor: KuralviColors.border,
+        linearMinHeight: KuralviSpacing.s8,
+        borderRadius: BorderRadius.circular(KuralviSpacing.radiusPill),
+      ),
+      dividerTheme: const DividerThemeData(
+        color: KuralviColors.border,
+        thickness: 1,
+      ),
+      drawerTheme: const DrawerThemeData(
+        backgroundColor: KuralviColors.surface,
+        elevation: 4,
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: KuralviColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(KuralviSpacing.radiusSheet),
+          ),
+        ),
+      ),
+      dialogTheme: DialogThemeData(
+        backgroundColor: KuralviColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
+        ),
+      ),
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return KuralviColors.surface;
+          }
+          return KuralviColors.textSecondary;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.selected)) {
+            return KuralviColors.primary;
+          }
+          return KuralviColors.border;
+        }),
+        trackOutlineColor: const WidgetStatePropertyAll(KuralviColors.border),
       ),
     );
   }

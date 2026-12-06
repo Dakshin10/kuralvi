@@ -48,78 +48,64 @@ class M10MessagesScreen extends ConsumerWidget {
         };
 
         return KuralviPageScaffold(
-          title: 'M10 · ${l10n.m10Title}',
+          title: l10n.m10Title,
+          isTabRoot: true,
           spokenSummary: '${l10n.m10Title}. ${announcements.length}',
           body: announcements.isEmpty
               ? Center(
                   child: Padding(
-                    padding: const EdgeInsets.all(KuralviSpacing.s24),
-                    child: Text(
-                      isTamil
+                    padding: kuralviScreenPadding(context),
+                    child: EmptyState(
+                      icon: Icons.chat_bubble_outline_rounded,
+                      title: l10n.m10Title,
+                      hint: isTamil
                           ? 'புதிய செய்திகள் இல்லை.'
                           : 'No group messages yet.',
-                      style: KuralviTypography.body,
                     ),
                   ),
                 )
               : ListView(
-                  padding: const EdgeInsets.all(KuralviSpacing.s16),
+                  padding: kuralviScreenPadding(context),
                   children: [
                     for (final item in announcements) ...[
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(KuralviSpacing.s16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Icon(
-                                    heardByAnnouncementId.contains(item.id)
-                                        ? Icons.mark_chat_read_rounded
-                                        : Icons.fiber_manual_record_rounded,
-                                    size: 16,
-                                    color:
-                                        heardByAnnouncementId.contains(item.id)
-                                        ? KuralviColors.success500
-                                        : KuralviColors.primary500,
-                                  ),
-                                  const SizedBox(width: KuralviSpacing.s8),
-                                  Text(
-                                    heardByAnnouncementId.contains(item.id)
-                                        ? l10n.m10Heard
-                                        : l10n.m10Unheard,
-                                    style: KuralviTypography.caption,
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: KuralviSpacing.s8),
-                              Text(
-                                isTamil ? item.textTa : item.textEn,
-                                style: KuralviTypography.body,
-                              ),
-                              const SizedBox(height: KuralviSpacing.s12),
-                              FilledButton.icon(
-                                key: ValueKey<String>('m10_play_${item.id}'),
-                                onPressed: () async {
-                                  final text = isTamil
-                                      ? item.textTa
-                                      : item.textEn;
-                                  unawaited(speakUiSummary(ref, text));
-                                  await ref
-                                      .read(opWriterProvider)
-                                      .markAnnouncementHeard(
-                                        profileId: profile.id,
-                                        groupId: profile.groupId,
-                                        announcementId: item.id,
-                                        memberId: profile.id,
-                                      );
-                                },
-                                icon: const Icon(Icons.play_arrow_rounded),
-                                label: Text(l10n.m10Play),
-                              ),
-                            ],
-                          ),
+                      SectionCard(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            StatusPill(
+                              variant: heardByAnnouncementId.contains(item.id)
+                                  ? StatusPillVariant.done
+                                  : StatusPillVariant.payNow,
+                              label: heardByAnnouncementId.contains(item.id)
+                                  ? l10n.m10Heard
+                                  : l10n.m10Unheard,
+                            ),
+                            const SizedBox(height: KuralviSpacing.s8),
+                            Text(
+                              isTamil ? item.textTa : item.textEn,
+                              style: KuralviTypography.body,
+                            ),
+                            const SizedBox(height: KuralviSpacing.s12),
+                            PrimaryButton(
+                              key: ValueKey<String>('m10_play_${item.id}'),
+                              onPressed: () async {
+                                final text = isTamil
+                                    ? item.textTa
+                                    : item.textEn;
+                                unawaited(speakUiSummary(ref, text));
+                                await ref
+                                    .read(opWriterProvider)
+                                    .markAnnouncementHeard(
+                                      profileId: profile.id,
+                                      groupId: profile.groupId,
+                                      announcementId: item.id,
+                                      memberId: profile.id,
+                                    );
+                              },
+                              icon: Icons.play_arrow_rounded,
+                              label: l10n.m10Play,
+                            ),
+                          ],
                         ),
                       ),
                       const SizedBox(height: KuralviSpacing.s12),

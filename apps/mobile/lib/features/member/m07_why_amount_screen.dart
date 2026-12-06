@@ -122,12 +122,12 @@ class _M07WhyAmountScreenState extends ConsumerState<M07WhyAmountScreen> {
         final mainLine = lines.where((l) => l.kind == 'earning').firstOrNull;
 
         return KuralviPageScaffold(
-          title: 'M07 · ${l10n.whyQuestion}',
+          title: l10n.whyQuestion,
           spokenSummary: mainLine == null
               ? l10n.whyQuestion
               : (isTa ? mainLine.explanationTa : mainLine.explanationEn),
           body: SingleChildScrollView(
-            padding: const EdgeInsets.all(KuralviSpacing.s16),
+            padding: kuralviScreenPadding(context),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -201,24 +201,18 @@ class _M07WhyAmountScreenState extends ConsumerState<M07WhyAmountScreen> {
                               runSpacing: KuralviSpacing.s4,
                               children: [
                                 if (_isAiExplanation)
-                                  const Chip(
+                                  const StatusPill(
                                     key: Key('m07_ai_explanation_badge'),
-                                    avatar: Icon(
-                                      Icons.auto_awesome_rounded,
-                                      size: 16,
-                                    ),
-                                    label: Text('AI explanation'),
+                                    variant: StatusPillVariant.done,
+                                    label: 'AI explanation',
                                   ),
                                 if (_usedOfflineFallback)
-                                  Chip(
+                                  StatusPill(
                                     key: const Key(
                                       'offline_voice_still_works_chip',
                                     ),
-                                    avatar: const Icon(
-                                      Icons.wifi_off_rounded,
-                                      size: 16,
-                                    ),
-                                    label: Text(l10n.offlineVoiceChip),
+                                    variant: StatusPillVariant.pending,
+                                    label: l10n.offlineVoiceChip,
                                   ),
                               ],
                             ),

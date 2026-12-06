@@ -81,31 +81,29 @@ class _S06MicTestScreenState extends ConsumerState<S06MicTestScreen> {
     final avail = _ttsAvailability;
 
     return KuralviPageScaffold(
-      title: 'S06 · ${l10n.s06Title}',
+      title: l10n.s06Title,
       spokenSummary: l10n.s06SayVanakkam,
       body: ListView(
-        padding: const EdgeInsets.all(KuralviSpacing.s20),
+        padding: kuralviScreenPadding(context),
         children: [
           Center(
             child: Text(
               l10n.s06SayVanakkam,
-              style: KuralviTypography.headline,
+              style: KuralviTypography.title,
               textAlign: TextAlign.center,
             ),
           ),
           const SizedBox(height: KuralviSpacing.s20),
           Center(
-            child: MicButton(
-              state: _passed
-                  ? MicButtonState.idle
-                  : (_failures > 0
-                        ? MicButtonState.error
-                        : MicButtonState.idle),
+            child: VoiceOrb(
+              state: VoiceOrbState.idle,
               onPressed: () => _runMicTest(
                 forcePass: _failures == 0 && (_platformSttReady ?? false),
               ),
             ),
           ),
+          const SizedBox(height: KuralviSpacing.s12),
+          const Center(child: WaveformBar()),
           const SizedBox(height: KuralviSpacing.s16),
           Text(
             'Android SpeechRecognizer ta-IN: '

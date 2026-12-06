@@ -128,10 +128,10 @@ class _S03AddProfileScreenState extends ConsumerState<S03AddProfileScreen> {
   Widget build(BuildContext context) {
     final l10n = KuralviLocalizations.of(context);
     return KuralviPageScaffold(
-      title: 'S03 · ${l10n.s03Title}',
+      title: l10n.s03Title,
       spokenSummary: l10n.s03Title,
       body: ListView(
-        padding: const EdgeInsets.all(KuralviSpacing.s16),
+        padding: kuralviScreenPadding(context),
         children: [
           Row(
             children: [

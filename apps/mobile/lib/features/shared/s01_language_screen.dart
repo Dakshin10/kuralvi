@@ -1,15 +1,16 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_l10n/kuralvi_l10n.dart';
+import 'package:kuralvi_mobile/app/demo_config.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
-import 'package:kuralvi_ui/kuralvi_ui.dart';
+import 'package:kuralvi_mobile/theme/kuralvi_theme.dart';
+import 'package:kuralvi_mobile/widgets/kuralvi_widgets.dart';
 
-/// S01 — Language selection screen (`docs/12` S01).
+/// Language selection screen.
 class S01LanguageScreen extends ConsumerStatefulWidget {
   const S01LanguageScreen({super.key});
 
@@ -43,25 +44,29 @@ class _S01LanguageScreenState extends ConsumerState<S01LanguageScreen> {
     final l10n = KuralviLocalizations.of(context);
     final currentLocale = ref.watch(localeProvider);
     final syncState = ref.watch(syncStateProvider);
+    final demoMode = ref.watch(demoModeProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(l10n.appTitle),
-        actions: [
+      appBar: KuralviHeader(
+        title: l10n.appTitle,
+        roundedBottom: true,
+        onTitleLongPress: () => showKuralviDemoSheet(context, ref),
+        onReadAloud: () => unawaited(speakUiSummary(ref, l10n.chooseLanguageTitle)),
+        readAloudSemanticLabel: l10n.readAloud,
+        extraActions: [
           Semantics(
             label: l10n.talkbackSyncStatus(l10n.syncSavedLocally),
             child: Padding(
-              padding: const EdgeInsets.symmetric(
-                horizontal: KuralviSpacing.s8,
+              padding: const EdgeInsets.symmetric(horizontal: KuralviSpacing.s4),
+              child: Container(
+                padding: const EdgeInsets.all(6),
+                decoration: const BoxDecoration(
+                  color: KuralviColors.surface,
+                  shape: BoxShape.circle,
+                ),
+                child: SyncStateIcon(state: syncState, showLabel: false),
               ),
-              child: SyncStateIcon(state: syncState, showLabel: false),
             ),
-          ),
-          ReadAloudButton(
-            semanticLabel: l10n.readAloud,
-            onPressed: () {
-              unawaited(speakUiSummary(ref, l10n.chooseLanguageTitle));
-            },
           ),
         ],
       ),
@@ -70,23 +75,33 @@ class _S01LanguageScreenState extends ConsumerState<S01LanguageScreen> {
           padding: const EdgeInsets.all(KuralviSpacing.s24),
           children: [
             const SizedBox(height: KuralviSpacing.s12),
-            const Center(
-              child: CircleAvatar(
-                radius: 32,
-                backgroundColor: KuralviColors.primary100,
-                child: Icon(
-                  Icons.graphic_eq_rounded,
-                  color: KuralviColors.primary500,
-                  size: 32,
+            Center(
+              child: GestureDetector(
+                onLongPress: () => showKuralviDemoSheet(context, ref),
+                child: Container(
+                  width: 72,
+                  height: 72,
+                  decoration: const BoxDecoration(
+                    color: KuralviColors.primaryLight,
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(
+                    Icons.graphic_eq_rounded,
+                    color: KuralviColors.primary,
+                    size: 36,
+                  ),
                 ),
               ),
             ),
             const SizedBox(height: KuralviSpacing.s12),
             Center(
-              child: Text(
-                l10n.appTitle,
-                style: KuralviTypography.moneyLg.copyWith(
-                  color: KuralviColors.primary500,
+              child: GestureDetector(
+                onLongPress: () => showKuralviDemoSheet(context, ref),
+                child: Text(
+                  l10n.appTitle,
+                  style: KuralviTypography.display.copyWith(
+                    color: KuralviColors.primary,
+                  ),
                 ),
               ),
             ),
@@ -121,16 +136,16 @@ class _S01LanguageScreenState extends ConsumerState<S01LanguageScreen> {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: KuralviSpacing.s24),
-            FilledButton.icon(
+            PrimaryButton(
               onPressed: _continueOnboarding,
-              icon: const Icon(Icons.arrow_forward_rounded),
-              label: Text(l10n.s01Continue),
+              icon: Icons.arrow_forward_rounded,
+              label: l10n.s01Continue,
             ),
             const SizedBox(height: KuralviSpacing.s12),
             Row(
               children: [
                 Expanded(
-                  child: OutlinedButton(
+                  child: SecondaryButton(
                     onPressed: () {
                       ref
                           .read(activeProfileProvider.notifier)
@@ -141,12 +156,12 @@ class _S01LanguageScreenState extends ConsumerState<S01LanguageScreen> {
                       );
                       context.go('/m/home');
                     },
-                    child: Text(l10n.roleMember),
+                    label: l10n.roleMember,
                   ),
                 ),
-                const SizedBox(width: KuralviSpacing.s8),
+                const SizedBox(width: KuralviSpacing.s12),
                 Expanded(
-                  child: OutlinedButton(
+                  child: SecondaryButton(
                     onPressed: () {
                       ref
                           .read(activeProfileProvider.notifier)
@@ -157,19 +172,19 @@ class _S01LanguageScreenState extends ConsumerState<S01LanguageScreen> {
                       );
                       context.go('/l/home');
                     },
-                    child: Text(l10n.roleLeader),
+                    label: l10n.roleLeader,
                   ),
                 ),
               ],
             ),
-            if (kDebugMode) ...[
-              const SizedBox(height: KuralviSpacing.s8),
+            if (demoMode) ...[
+              const SizedBox(height: KuralviSpacing.s12),
               Wrap(
                 alignment: WrapAlignment.center,
                 spacing: KuralviSpacing.s8,
                 children: [
                   TextButton(
-                    onPressed: () => context.push('/debug/gallery'),
+                    onPressed: () => context.push('/gallery'),
                     child: Text(l10n.componentGalleryTitle),
                   ),
                   TextButton(
@@ -207,7 +222,9 @@ class _LanguageCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 72),
+          constraints: const BoxConstraints(
+            minHeight: KuralviSpacing.languageCardHeight,
+          ),
           child: Container(
             width: double.infinity,
             padding: const EdgeInsets.symmetric(
@@ -215,13 +232,13 @@ class _LanguageCard extends StatelessWidget {
               vertical: KuralviSpacing.s16,
             ),
             decoration: BoxDecoration(
-              color: selected ? KuralviColors.primary50 : KuralviColors.surface,
+              color: selected
+                  ? KuralviColors.primaryLight
+                  : KuralviColors.surface,
               borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
               border: Border.all(
-                color: selected
-                    ? KuralviColors.primary500
-                    : KuralviColors.border,
-                width: selected ? 2.5 : 1,
+                color: selected ? KuralviColors.primary : KuralviColors.border,
+                width: selected ? 2 : 1,
               ),
               boxShadow: KuralviSpacing.cardShadow,
             ),
@@ -232,11 +249,11 @@ class _LanguageCard extends StatelessWidget {
                       ? Icons.radio_button_checked_rounded
                       : Icons.radio_button_off_rounded,
                   color: selected
-                      ? KuralviColors.primary500
+                      ? KuralviColors.primary
                       : KuralviColors.textSecondary,
                 ),
                 const SizedBox(width: KuralviSpacing.s16),
-                Expanded(child: Text(label, style: KuralviTypography.headline)),
+                Expanded(child: Text(label, style: KuralviTypography.title)),
               ],
             ),
           ),

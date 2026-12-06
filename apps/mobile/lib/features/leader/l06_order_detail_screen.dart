@@ -166,63 +166,51 @@ class _L06OrderDetailScreenState extends ConsumerState<L06OrderDetailScreen> {
         final order = data?.order;
 
         return KuralviPageScaffold(
-          title: 'L06 · ${order?.productName ?? l10n.l06Title}',
+          title: order?.productName ?? l10n.l06Title,
           spokenSummary: order == null
               ? l10n.l06Title
               : '${order.productName}, ${data!.totalDone} of '
                     '${order.quantity} done',
           body: ListView(
-            padding: const EdgeInsets.all(KuralviSpacing.s16),
+            padding: kuralviScreenPadding(context),
             children: [
               if (order == null)
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(KuralviSpacing.s16),
-                    child: Text(
-                      'Order not found.',
-                      style: KuralviTypography.body,
-                    ),
-                  ),
+                const SectionCard(
+                  child: Text('Order not found.', style: KuralviTypography.body),
                 )
               else ...[
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(KuralviSpacing.s16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Wrap(
-                          spacing: KuralviSpacing.s8,
-                          runSpacing: KuralviSpacing.s4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
+                SectionCard(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
                               '${order.productName} · ${order.quantity} units',
                               style: KuralviTypography.title,
                             ),
-                            StatusChip(
-                              kind: StatusChipKind.onTrack,
-                              labelOverride: order.status,
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: KuralviSpacing.s8),
-                        Text(
-                          '${data!.totalDone} / ${order.quantity} · '
-                          'Due ${order.deadline} (${data.daysLeft}d left)',
-                          style: KuralviTypography.body,
-                        ),
-                        const SizedBox(height: KuralviSpacing.s8),
-                        LinearProgressIndicator(
-                          value: order.quantity > 0
-                              ? (data.totalDone / order.quantity).clamp(
-                                  0.0,
-                                  1.0,
-                                )
-                              : 0,
-                        ),
-                      ],
-                    ),
+                          ),
+                          const SizedBox(width: KuralviSpacing.s8),
+                          StatusPill(
+                            variant: StatusPillVariant.done,
+                            label: order.status,
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: KuralviSpacing.s8),
+                      Text(
+                        '${data!.totalDone} / ${order.quantity} · '
+                        'Due ${order.deadline} (${data.daysLeft}d left)',
+                        style: KuralviTypography.body,
+                      ),
+                      const SizedBox(height: KuralviSpacing.s8),
+                      KProgressBar(
+                        value: order.quantity > 0
+                            ? (data.totalDone / order.quantity).clamp(0.0, 1.0)
+                            : 0,
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: KuralviSpacing.s12),
@@ -233,17 +221,17 @@ class _L06OrderDetailScreenState extends ConsumerState<L06OrderDetailScreen> {
                     OutlinedButton(
                       onPressed: () =>
                           context.push('/l/orders/${order.id}/allocation'),
-                      child: const Text('Allocation (L05)'),
+                      child: Text(l10n.l05Title),
                     ),
                     OutlinedButton(
                       onPressed: () =>
                           context.push('/l/orders/${order.id}/delay'),
-                      child: const Text('Delay (L07)'),
+                      child: Text(l10n.l07Title),
                     ),
                     OutlinedButton(
                       onPressed: () =>
                           context.push('/l/orders/${order.id}/ledger'),
-                      child: const Text('Ledger (L08)'),
+                      child: const Text('Ledger'),
                     ),
                     if (order.status != OrderStatus.completed.name)
                       FilledButton.tonal(
@@ -264,55 +252,50 @@ class _L06OrderDetailScreenState extends ConsumerState<L06OrderDetailScreen> {
                   ],
                 ),
                 const SizedBox(height: KuralviSpacing.s16),
-                Wrap(
-                  spacing: KuralviSpacing.s8,
-                  runSpacing: KuralviSpacing.s8,
-                  children: [
-                    ChoiceChip(
-                      label: const Text('Behind first'),
-                      selected: _sortMode == _MemberSortMode.behindFirst,
-                      onSelected: (_) => setState(
-                        () => _sortMode = _MemberSortMode.behindFirst,
-                      ),
+                SegmentedTabs<_MemberSortMode>(
+                  selected: _sortMode,
+                  onChanged: (mode) => setState(() => _sortMode = mode),
+                  items: const [
+                    SegmentedTabItem(
+                      value: _MemberSortMode.behindFirst,
+                      label: 'Behind first',
                     ),
-                    ChoiceChip(
-                      label: const Text('Name'),
-                      selected: _sortMode == _MemberSortMode.nameAsc,
-                      onSelected: (_) =>
-                          setState(() => _sortMode = _MemberSortMode.nameAsc),
+                    SegmentedTabItem(
+                      value: _MemberSortMode.nameAsc,
+                      label: 'Name',
                     ),
-                    ChoiceChip(
-                      label: const Text('Most done'),
-                      selected: _sortMode == _MemberSortMode.mostDone,
-                      onSelected: (_) =>
-                          setState(() => _sortMode = _MemberSortMode.mostDone),
+                    SegmentedTabItem(
+                      value: _MemberSortMode.mostDone,
+                      label: 'Most done',
                     ),
                   ],
                 ),
-                const SizedBox(height: KuralviSpacing.s8),
-                for (final r in data.rows)
-                  Card(
-                    child: ListTile(
-                      minTileHeight: KuralviSpacing.minTouchLeaderWeb,
-                      title: Text(
-                        '${r.name} · ${r.done} / ${r.assigned} '
-                        '(${r.assigned > 0 ? (r.done * 100) ~/ r.assigned : 0}'
-                        '%)',
-                        style: KuralviTypography.body,
-                      ),
-                      subtitle: Text(
-                        r.atRisk ? 'Forecast +${r.daysLate} days' : 'On track',
-                        style: KuralviTypography.caption,
-                      ),
-                      trailing: StatusChip(
-                        kind: r.atRisk
-                            ? StatusChipKind.behind
-                            : StatusChipKind.onTrack,
+                const SizedBox(height: KuralviSpacing.s12),
+                for (final r in data.rows) ...[
+                  SectionCard(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: KuralviSpacing.s16,
+                      vertical: KuralviSpacing.s8,
+                    ),
+                    child: MemberProgressRow(
+                      name: r.name,
+                      done: r.done,
+                      assigned: r.assigned,
+                      isBehind: r.atRisk,
+                      subtitle: r.atRisk
+                          ? 'Forecast +${r.daysLate} days'
+                          : 'On track',
+                      trailing: StatusPill(
+                        variant: r.atRisk
+                            ? StatusPillVariant.behind
+                            : StatusPillVariant.done,
                       ),
                     ),
                   ),
-                const SizedBox(height: KuralviSpacing.s16),
-                const Text('Timeline', style: KuralviTypography.title),
+                  const SizedBox(height: KuralviSpacing.s12),
+                ],
+                const SizedBox(height: KuralviSpacing.s8),
+                const Text('Timeline', style: KuralviTypography.subtitle),
                 const SizedBox(height: KuralviSpacing.s8),
                 for (final ev in data.timeline)
                   ListTile(

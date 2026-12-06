@@ -3,9 +3,49 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_mobile/app/bootstrap.dart';
+import 'package:kuralvi_mobile/app/demo_config.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/router.dart';
+import 'package:kuralvi_mobile/features/leader/l01_leader_home_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l02_voice_intake_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l03_understood_order_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l04_feasibility_costing_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l05_allocation_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l06_order_detail_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l07_delay_reassignment_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l08_ledger_disputes_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l09_payout_approval_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l10_group_list_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l11_member_detail_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l12_orders_list_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l13_assisted_entry_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l14_sync_center_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l15_announcements_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l16_more_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l17_rules_approvers_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l18_activity_feed_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l19_payments_screen.dart';
+import 'package:kuralvi_mobile/features/member/m01_profile_picker_screen.dart';
+import 'package:kuralvi_mobile/features/member/m03_home_screen.dart';
+import 'package:kuralvi_mobile/features/member/m04_report_progress_screen.dart';
+import 'package:kuralvi_mobile/features/member/m06_my_earnings_screen.dart';
+import 'package:kuralvi_mobile/features/member/m07_why_amount_screen.dart';
+import 'package:kuralvi_mobile/features/member/m08_dispute_screen.dart';
+import 'package:kuralvi_mobile/features/member/m09_agree_payout_screen.dart';
+import 'package:kuralvi_mobile/features/member/m10_messages_screen.dart';
+import 'package:kuralvi_mobile/features/member/m11_records_screen.dart';
+import 'package:kuralvi_mobile/features/member/m12_more_screen.dart';
 import 'package:kuralvi_mobile/features/shared/component_gallery_screen.dart';
+import 'package:kuralvi_mobile/features/shared/m05_voice_capture_modal.dart';
+import 'package:kuralvi_mobile/features/shared/s01_language_screen.dart';
+import 'package:kuralvi_mobile/features/shared/s02_join_create_screen.dart';
+import 'package:kuralvi_mobile/features/shared/s03_add_profile_screen.dart';
+import 'package:kuralvi_mobile/features/shared/s04_voice_consent_screen.dart';
+import 'package:kuralvi_mobile/features/shared/s05_model_download_screen.dart';
+import 'package:kuralvi_mobile/features/shared/s06_mic_test_screen.dart';
+import 'package:kuralvi_mobile/features/shared/s07_settings_screen.dart';
+import 'package:kuralvi_mobile/features/shared/s08_help_screen.dart';
+import 'package:kuralvi_mobile/widgets/kuralvi_widgets.dart';
 
 void main() {
   group('S01 Language & ta/en switching', () {
@@ -26,7 +66,7 @@ void main() {
     });
   });
 
-  group('Role guard & deep-link normalization (docs/11)', () {
+  group('Role guard & deep-link normalization', () {
     test('member cannot open any /l/* route', () {
       expect(roleGuardRedirect('/l/home', Role.member), equals('/m/home'));
       expect(
@@ -84,7 +124,7 @@ void main() {
       );
     });
 
-    test('voice navigation global intents (docs/11 §8)', () {
+    test('voice navigation global intents', () {
       expect(
         resolveVoiceNavigationIntent('வீடு', Role.member).route,
         equals('/m/home'),
@@ -119,37 +159,37 @@ void main() {
     });
   });
 
-  group('All doc 11 routes resolve in widget tree', () {
-    testWidgets('all doc 11 member, shared, and leader routes resolve', (
+  group('All routes resolve cleanly without screen ID title prefixes', () {
+    testWidgets('all member, shared, and leader routes resolve', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(360, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      final memberRoutes = <(String, String)>[
-        ('/s01', 'தமிழ்'),
-        ('/s02', 'S02'),
-        ('/s03', 'S03'),
-        ('/s04', 'S04'),
-        ('/s05', 'S05'),
-        ('/s06', 'S06'),
-        ('/settings', 'S07'),
-        ('/help', 'S08'),
-        ('/m01', 'M01'),
-        ('/m/home', 'M03'),
-        ('/m/work', 'M04'),
-        ('/m/work/ord_1/report', 'M04'),
-        ('/m/speak?intent=report', 'M05'),
-        ('/m/earnings', 'M06'),
-        ('/m/earnings/ln_1', 'M07'),
-        ('/m/earnings/ln_1/dispute', 'M08'),
-        ('/m/earnings/led_1/agree', 'M09'),
-        ('/m/messages', 'M10'),
-        ('/m/records', 'M11'),
-        ('/m/more', 'M12'),
+      final memberRoutes = <(String, Type)>[
+        ('/s01', S01LanguageScreen),
+        ('/s02', S02JoinCreateScreen),
+        ('/s03', S03AddProfileScreen),
+        ('/s04', S04VoiceConsentScreen),
+        ('/s05', S05ModelDownloadScreen),
+        ('/s06', S06MicTestScreen),
+        ('/settings', S07SettingsScreen),
+        ('/help', S08HelpScreen),
+        ('/m01', M01ProfilePickerScreen),
+        ('/m/home', M03HomeScreen),
+        ('/m/work', M04ReportProgressScreen),
+        ('/m/work/ord_1/report', M04ReportProgressScreen),
+        ('/m/speak?intent=report', M05VoiceCaptureScreen),
+        ('/m/earnings', M06MyEarningsScreen),
+        ('/m/earnings/ln_1', M07WhyAmountScreen),
+        ('/m/earnings/ln_1/dispute', M08DisputeScreen),
+        ('/m/earnings/led_1/agree', M09AgreePayoutScreen),
+        ('/m/messages', M10MessagesScreen),
+        ('/m/records', M11RecordsScreen),
+        ('/m/more', M12MoreScreen),
       ];
 
-      for (final (route, expectedId) in memberRoutes) {
+      for (final (route, expectedType) in memberRoutes) {
         await tester.pumpWidget(
           ProviderScope(
             key: ValueKey('scope_$route'),
@@ -161,34 +201,35 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(
-          find.textContaining(expectedId),
-          findsAtLeastNWidgets(1),
-          reason: 'Member/shared route $route did not render $expectedId',
+          find.byType(expectedType),
+          findsOneWidget,
+          reason: 'Member/shared route $route did not render $expectedType',
         );
       }
 
-      final leaderRoutes = <(String, String)>[
-        ('/l/home', 'L01'),
-        ('/l/intake', 'L02'),
-        ('/l/intake/confirm', 'L03'),
-        ('/l/orders', 'L12'),
-        ('/l/orders/ord_1', 'L06'),
-        ('/l/orders/ord_1/costing', 'L04'),
-        ('/l/orders/ord_1/allocation', 'L05'),
-        ('/l/orders/ord_1/delay', 'L07'),
-        ('/l/orders/ord_1/ledger', 'L08'),
-        ('/l/orders/ord_1/payout', 'L09'),
-        ('/l/group', 'L10'),
-        ('/l/group/mem_1', 'L11'),
-        ('/l/group/assist', 'L13'),
-        ('/l/more', 'L16'),
-        ('/l/sync', 'L14'),
-        ('/l/announce', 'L15'),
-        ('/l/rules', 'L17'),
-        ('/l/activity', 'L18'),
+      final leaderRoutes = <(String, Type)>[
+        ('/l/home', L01LeaderHomeScreen),
+        ('/l/intake', L02VoiceIntakeScreen),
+        ('/l/intake/confirm', L03UnderstoodOrderScreen),
+        ('/l/orders', L12OrdersListScreen),
+        ('/l/orders/ord_1', L06OrderDetailScreen),
+        ('/l/orders/ord_1/costing', L04FeasibilityCostingScreen),
+        ('/l/orders/ord_1/allocation', L05AllocationScreen),
+        ('/l/orders/ord_1/delay', L07DelayReassignmentScreen),
+        ('/l/orders/ord_1/ledger', L08LedgerDisputesScreen),
+        ('/l/orders/ord_1/payout', L09PayoutApprovalScreen),
+        ('/l/group', L10GroupListScreen),
+        ('/l/group/mem_1', L11MemberDetailScreen),
+        ('/l/group/assist', L13AssistedEntryScreen),
+        ('/l/payments', L19PaymentsScreen),
+        ('/l/more', L16MoreScreen),
+        ('/l/sync', L14SyncCenterScreen),
+        ('/l/announce', L15AnnouncementsScreen),
+        ('/l/rules', L17RulesApproversScreen),
+        ('/l/activity', L18ActivityFeedScreen),
       ];
 
-      for (final (route, expectedId) in leaderRoutes) {
+      for (final (route, expectedType) in leaderRoutes) {
         final container = ProviderContainer(
           overrides: [
             activeProfileProvider.overrideWith(
@@ -212,15 +253,15 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(
-          find.textContaining(expectedId),
-          findsAtLeastNWidgets(1),
-          reason: 'Leader route $route did not render $expectedId',
+          find.byType(expectedType),
+          findsOneWidget,
+          reason: 'Leader route $route did not render $expectedType',
         );
         container.dispose();
       }
     });
 
-    testWidgets('debug component gallery has no overflow at 200% text scale', (
+    testWidgets('/gallery renders all widgets with no overflow at 200% scale', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(360, 800));
@@ -236,7 +277,7 @@ void main() {
             ),
             child: KuralviMobileApp(
               key: ValueKey('gallery_app'),
-              initialLocation: '/debug/gallery',
+              initialLocation: '/gallery',
             ),
           ),
         ),
@@ -244,6 +285,60 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(tester.takeException(), isNull);
       expect(find.byType(ComponentGalleryScreen), findsOneWidget);
+      expect(find.byType(GreetingCard), findsOneWidget);
+      expect(find.byType(StatTile), findsAtLeastNWidgets(4));
+      expect(find.byType(StatusPill), findsAtLeastNWidgets(5));
+    });
+
+    testWidgets('kDemoMode gates demo links and centre FAB hides on /m/work', (
+      tester,
+    ) async {
+      expect(kDemoMode, isFalse);
+
+      // With default kDemoMode = false, S01 hides Demo Sim button
+      await tester.pumpWidget(
+        const ProviderScope(
+          child: KuralviMobileApp(initialLocation: '/s01'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Demo Sim'), findsNothing);
+
+      // With demoModeProvider = true, S01 shows Demo Sim button
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [demoModeProvider.overrideWith((ref) => true)],
+          child: const KuralviMobileApp(initialLocation: '/s01'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Demo Sim'), findsOneWidget);
+
+      // Centre VoiceOrb FAB visible on /m/home, hidden on /m/work
+      await tester.pumpWidget(
+        const ProviderScope(
+          key: ValueKey('fab_home_scope'),
+          child: KuralviMobileApp(
+            key: ValueKey('fab_home_app'),
+            initialLocation: '/m/home',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byType(VoiceOrb), findsOneWidget);
+
+      await tester.pumpWidget(
+        const ProviderScope(
+          key: ValueKey('fab_work_scope'),
+          child: KuralviMobileApp(
+            key: ValueKey('fab_work_app'),
+            initialLocation: '/m/work',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      // Only the screen's own VoiceOrb is present (not a second centre FAB)
+      expect(find.byType(VoiceOrb), findsOneWidget);
     });
   });
 }

@@ -6,11 +6,12 @@ import 'package:kuralvi_l10n/kuralvi_l10n.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/shells.dart';
 import 'package:kuralvi_mobile/core/db/kuralvi_database.dart';
-import 'package:kuralvi_ui/kuralvi_ui.dart';
+import 'package:kuralvi_mobile/theme/kuralvi_theme.dart';
+import 'package:kuralvi_mobile/widgets/kuralvi_widgets.dart';
 
 enum _OrdersTab { active, completed, drafts }
 
-/// L12 — Orders List (`docs/13` L12): Active | Completed | Drafts.
+/// Orders List screen: Active | Completed | Drafts.
 class L12OrdersListScreen extends ConsumerStatefulWidget {
   const L12OrdersListScreen({super.key});
 
@@ -69,102 +70,99 @@ class _L12OrdersListScreenState extends ConsumerState<L12OrdersListScreen> {
         }).toList();
 
         return KuralviPageScaffold(
-          title: 'L12 · ${l10n.l12Title}',
+          title: l10n.l12Title,
           spokenSummary: '${filtered.length} orders',
           isTabRoot: true,
           body: ListView(
-            padding: const EdgeInsets.all(KuralviSpacing.s16),
+            padding: kuralviScreenPadding(context),
             children: [
-              Wrap(
-                spacing: KuralviSpacing.s8,
-                runSpacing: KuralviSpacing.s8,
-                children: [
-                  ChoiceChip(
-                    label: const Text('Active'),
-                    selected: _tab == _OrdersTab.active,
-                    onSelected: (_) => setState(() => _tab = _OrdersTab.active),
+              SegmentedTabs<_OrdersTab>(
+                selected: _tab,
+                onChanged: (tab) => setState(() => _tab = tab),
+                items: const [
+                  SegmentedTabItem(value: _OrdersTab.active, label: 'Active'),
+                  SegmentedTabItem(
+                    value: _OrdersTab.completed,
+                    label: 'Completed',
                   ),
-                  ChoiceChip(
-                    label: const Text('Completed'),
-                    selected: _tab == _OrdersTab.completed,
-                    onSelected: (_) =>
-                        setState(() => _tab = _OrdersTab.completed),
-                  ),
-                  ChoiceChip(
-                    label: const Text('Drafts'),
-                    selected: _tab == _OrdersTab.drafts,
-                    onSelected: (_) => setState(() => _tab = _OrdersTab.drafts),
-                  ),
+                  SegmentedTabItem(value: _OrdersTab.drafts, label: 'Drafts'),
                 ],
               ),
               const SizedBox(height: KuralviSpacing.s12),
               if (filtered.isEmpty)
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(KuralviSpacing.s16),
-                    child: Text(
-                      'No orders in this category yet.',
-                      style: KuralviTypography.body,
-                    ),
-                  ),
+                EmptyState(
+                  icon: Icons.inventory_2_outlined,
+                  title: l10n.l12Title,
+                  hint: 'No orders in this category yet.',
                 )
               else
                 for (final o in filtered)
                   () {
                     final done = data!.doneByOrder[o.id] ?? 0;
                     final risk = data.ordersAtRisk.contains(o.id);
-                    return Card(
-                      child: InkWell(
-                        onTap: () => o.status == OrderStatus.draft.name
-                            ? context.push('/l/orders/${o.id}/costing')
-                            : context.push('/l/orders/${o.id}'),
-                        borderRadius: BorderRadius.circular(
-                          KuralviSpacing.radiusCard,
-                        ),
-                        child: Padding(
-                          padding: const EdgeInsets.all(KuralviSpacing.s16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Wrap(
-                                spacing: KuralviSpacing.s8,
-                                runSpacing: KuralviSpacing.s4,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  Text(
-                                    '${o.productName} · ${o.quantity}',
-                                    style: KuralviTypography.title,
-                                  ),
-                                  StatusChip(
-                                    kind: risk
-                                        ? StatusChipKind.behind
-                                        : StatusChipKind.onTrack,
-                                    labelOverride: o.status,
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: KuralviSpacing.s4),
-                              Text(
-                                '$done / ${o.quantity} · Due ${o.deadline}',
-                                style: KuralviTypography.caption,
-                              ),
-                              const SizedBox(height: KuralviSpacing.s8),
-                              LinearProgressIndicator(
-                                value: o.quantity > 0
-                                    ? (done / o.quantity).clamp(0.0, 1.0)
-                                    : 0,
-                              ),
-                            ],
+                    final frac = o.quantity > 0
+                        ? (done / o.quantity).clamp(0.0, 1.0)
+                        : 0.0;
+                    return Padding(
+                      padding: const EdgeInsets.only(
+                        bottom: KuralviSpacing.s12,
+                      ),
+                      child: SectionCard(
+                        padding: EdgeInsets.zero,
+                        child: InkWell(
+                          onTap: () => o.status == OrderStatus.draft.name
+                              ? context.push('/l/orders/${o.id}/costing')
+                              : context.push('/l/orders/${o.id}'),
+                          borderRadius: BorderRadius.circular(
+                            KuralviSpacing.radiusCard,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.all(KuralviSpacing.s16),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Expanded(
+                                      child: Text(
+                                        '${o.productName} · ${o.quantity}',
+                                        style: KuralviTypography.subtitle,
+                                      ),
+                                    ),
+                                    const SizedBox(width: KuralviSpacing.s8),
+                                    StatusPill(
+                                      variant: risk
+                                          ? StatusPillVariant.behind
+                                          : (o.status == OrderStatus.paid.name
+                                                ? StatusPillVariant.paid
+                                                : o.status ==
+                                                      OrderStatus.completed.name
+                                                ? StatusPillVariant.done
+                                                : StatusPillVariant.pending),
+                                      label: o.status,
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: KuralviSpacing.s4),
+                                Text(
+                                  '$done / ${o.quantity} · Due ${o.deadline}',
+                                  style: KuralviTypography.caption,
+                                ),
+                                const SizedBox(height: KuralviSpacing.s8),
+                                KProgressBar(value: frac, isBehind: risk),
+                              ],
+                            ),
                           ),
                         ),
                       ),
                     );
                   }(),
-              const SizedBox(height: KuralviSpacing.s16),
-              FilledButton.icon(
+              const SizedBox(height: KuralviSpacing.s8),
+              PrimaryButton(
                 onPressed: () => context.push('/l/intake'),
-                icon: const Icon(Icons.mic_rounded),
-                label: const Text('+ New Order'),
+                icon: Icons.mic_rounded,
+                label: '+ New Order',
               ),
             ],
           ),

@@ -212,7 +212,7 @@ class _M06MyEarningsScreenState extends ConsumerState<M06MyEarningsScreen> {
         }
 
         return KuralviPageScaffold(
-          title: 'M06 · ${l10n.m03TileEarnings}',
+          title: l10n.m03TileEarnings,
           isTabRoot: true,
           spokenSummary: snap == null
               ? l10n.m03TileEarnings
@@ -222,7 +222,7 @@ class _M06MyEarningsScreenState extends ConsumerState<M06MyEarningsScreen> {
                     ? const Center(child: CircularProgressIndicator())
                     : const Center(child: Text('No earnings data available.')))
               : SingleChildScrollView(
-                  padding: const EdgeInsets.all(KuralviSpacing.s16),
+                  padding: kuralviScreenPadding(context),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

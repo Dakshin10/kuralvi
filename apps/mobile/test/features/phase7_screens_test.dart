@@ -6,7 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_l10n/kuralvi_l10n.dart';
 import 'package:kuralvi_mobile/app/bootstrap.dart';
+import 'package:kuralvi_mobile/app/demo_config.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
+import 'package:kuralvi_mobile/features/member/m03_home_screen.dart';
 import 'package:kuralvi_mobile/core/auth/argon2id.dart';
 import 'package:kuralvi_mobile/core/auth/offline_join_bundle.dart';
 import 'package:kuralvi_mobile/core/db/kuralvi_database.dart';
@@ -284,6 +286,7 @@ void main() {
             ttsEngineProvider.overrideWith(
               (ref) => DeviceTtsEngine(driver: tts),
             ),
+            demoModeProvider.overrideWith((ref) => true),
           ],
         );
         addTearDown(container.dispose);
@@ -386,6 +389,7 @@ void main() {
             ttsEngineProvider.overrideWith(
               (ref) => DeviceTtsEngine(driver: tts),
             ),
+            demoModeProvider.overrideWith((ref) => true),
           ],
         );
         addTearDown(container.dispose);
@@ -426,9 +430,7 @@ void main() {
         expect(container.read(lastSpokenTextProvider), contains('15 / 40'));
         expect(find.textContaining('15 / 40'), findsAtLeastNWidgets(1));
 
-        // Navigate via More -> M10 Messages cleanly inside the active app
-        await tester.tap(find.text('மேலும்'));
-        await tester.pumpAndSettle();
+        // Navigate via Messages bottom tab -> M10 Messages cleanly inside app
         await tester.tap(find.text('செய்திகள்').last);
         await tester.pumpAndSettle();
         await tester.tap(find.text('▶ கேட்க').first);
@@ -437,8 +439,8 @@ void main() {
         expect(receipts, hasLength(1));
         expect(receipts.first.heardAt, isNotNull);
 
-        // 3. Navigate Back -> Settings (S07): disclosures & F7 sync animation
-        await tester.tap(find.byType(BackButton));
+        // 3. Navigate via Drawer -> Settings (S07): disclosures & F7 sync animation
+        await tester.tap(find.byIcon(Icons.menu_rounded));
         await tester.pumpAndSettle();
         await tester.tap(find.text('அமைப்புகள் & ஒத்திசைவு').last);
         await tester.pumpAndSettle();
@@ -482,6 +484,7 @@ void main() {
             ttsEngineProvider.overrideWith(
               (ref) => DeviceTtsEngine(driver: tts),
             ),
+            demoModeProvider.overrideWith((ref) => true),
           ],
         );
         addTearDown(container.dispose);
@@ -522,7 +525,7 @@ void main() {
         }
         await tester.pumpAndSettle();
         expect(container.read(activeProfileProvider).id, 'mem_meena');
-        expect(find.textContaining('M03'), findsAtLeastNWidgets(1));
+        expect(find.byType(M03HomeScreen), findsOneWidget);
       },
     );
 

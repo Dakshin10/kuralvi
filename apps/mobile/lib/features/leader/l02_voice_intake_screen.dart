@@ -315,7 +315,7 @@ class _L02VoiceIntakeScreenState extends ConsumerState<L02VoiceIntakeScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('L03 · ${l10n.l03Title}', style: KuralviTypography.title),
+                Text(l10n.l03Title, style: KuralviTypography.title),
                 const SizedBox(height: KuralviSpacing.s8),
                 ConfirmCard(
                   transcript: draft.transcript.isEmpty
@@ -432,25 +432,31 @@ class _L02VoiceIntakeScreenState extends ConsumerState<L02VoiceIntakeScreen> {
         ref.watch(appSettingsProvider).cloudAiConsented;
 
     return KuralviPageScaffold(
-      title: 'L02 · ${l10n.l02Title}',
+      title: l10n.l02Title,
       spokenSummary: l10n.l02Prompt,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(KuralviSpacing.s16),
+        padding: kuralviScreenPadding(context),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Wrap(
-              spacing: KuralviSpacing.s8,
-              runSpacing: KuralviSpacing.s8,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                if (!cloudOnline) Chip(label: Text(l10n.offlineVoiceChip)),
-              ],
-            ),
-            const SizedBox(height: KuralviSpacing.s12),
+            if (!cloudOnline)
+              Padding(
+                padding: const EdgeInsets.only(bottom: KuralviSpacing.s12),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: StatusPill(
+                    variant: StatusPillVariant.pending,
+                    label: l10n.offlineVoiceChip,
+                  ),
+                ),
+              ),
             Center(
-              child: MicButton(
-                state: _micState,
+              child: VoiceOrb(
+                state: switch (_micState) {
+                  MicButtonState.listening => VoiceOrbState.listening,
+                  MicButtonState.processing => VoiceOrbState.processing,
+                  _ => VoiceOrbState.idle,
+                },
                 semanticLabel: l10n.micTapToSpeak,
                 onPressed: () {
                   setState(() {
@@ -468,9 +474,15 @@ class _L02VoiceIntakeScreenState extends ConsumerState<L02VoiceIntakeScreen> {
               ),
             ),
             const SizedBox(height: KuralviSpacing.s8),
+            Center(
+              child: WaveformBar(
+                isListening: _micState == MicButtonState.listening,
+              ),
+            ),
+            const SizedBox(height: KuralviSpacing.s12),
             Text(
               l10n.l02Prompt,
-              style: KuralviTypography.title,
+              style: KuralviTypography.subtitle,
               textAlign: TextAlign.center,
             ),
             Text(
@@ -478,6 +490,10 @@ class _L02VoiceIntakeScreenState extends ConsumerState<L02VoiceIntakeScreen> {
               style: KuralviTypography.caption,
               textAlign: TextAlign.center,
             ),
+            if (_transcriptCtrl.text.trim().isNotEmpty) ...[
+              const SizedBox(height: KuralviSpacing.s12),
+              TranscriptBubble(text: _transcriptCtrl.text),
+            ],
             const SizedBox(height: KuralviSpacing.s12),
             TextField(
               key: const Key('l02_transcript_field'),
@@ -619,10 +635,10 @@ class _L02VoiceIntakeScreenState extends ConsumerState<L02VoiceIntakeScreen> {
               ),
             ],
             const SizedBox(height: KuralviSpacing.s16),
-            FilledButton(
+            PrimaryButton(
               key: const Key('l02_create_order_btn'),
               onPressed: _openConfirmSheet,
-              child: const Text('Create Order'),
+              label: 'Create Order',
             ),
           ],
         ),

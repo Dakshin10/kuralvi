@@ -129,10 +129,10 @@ class _L15AnnouncementsScreenState
         final receipts = data?.receipts ?? const <AnnouncementReceiptData>[];
 
         return KuralviPageScaffold(
-          title: 'L15 · ${l10n.l15Title}',
+          title: l10n.l15Title,
           spokenSummary: l10n.l15Title,
           body: ListView(
-            padding: const EdgeInsets.all(KuralviSpacing.s16),
+            padding: kuralviScreenPadding(context),
             children: [
               Card(
                 child: Padding(

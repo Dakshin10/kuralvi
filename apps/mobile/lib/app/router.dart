@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
+import 'package:kuralvi_mobile/app/demo_config.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/shells.dart';
 import 'package:kuralvi_mobile/features/leader/l00_leader_setup_screen.dart';
@@ -24,6 +25,7 @@ import 'package:kuralvi_mobile/features/leader/l15_announcements_screen.dart';
 import 'package:kuralvi_mobile/features/leader/l16_more_screen.dart';
 import 'package:kuralvi_mobile/features/leader/l17_rules_approvers_screen.dart';
 import 'package:kuralvi_mobile/features/leader/l18_activity_feed_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l19_payments_screen.dart';
 import 'package:kuralvi_mobile/features/member/m01_profile_picker_screen.dart';
 import 'package:kuralvi_mobile/features/member/m03_home_screen.dart';
 import 'package:kuralvi_mobile/features/member/m04_report_progress_screen.dart';
@@ -46,7 +48,7 @@ import 'package:kuralvi_mobile/features/shared/s06_mic_test_screen.dart';
 import 'package:kuralvi_mobile/features/shared/s07_settings_screen.dart';
 import 'package:kuralvi_mobile/features/shared/s08_help_screen.dart';
 
-/// Normalizes incoming `kuralvi://` deep links (`docs/11` §7) to GoRouter paths.
+/// Normalizes incoming `kuralvi://` deep links to GoRouter paths.
 String normalizeKuralviDeepLink(Uri uri) {
   if (uri.scheme != 'kuralvi') {
     final path = uri.path.isEmpty ? '/s01' : uri.path;
@@ -58,7 +60,7 @@ String normalizeKuralviDeepLink(Uri uri) {
   ];
   if (segments.isEmpty) return '/s01';
 
-  // `kuralvi://m/work/:orderId` -> `/m/work/:orderId/report` (`docs/11` §7)
+  // `kuralvi://m/work/:orderId` -> `/m/work/:orderId/report`
   if (segments.length == 3 && segments[0] == 'm' && segments[1] == 'work') {
     final target = '/m/work/${segments[2]}/report';
     return uri.hasQuery ? '$target?${uri.query}' : target;
@@ -68,7 +70,7 @@ String normalizeKuralviDeepLink(Uri uri) {
   return uri.hasQuery ? '$target?${uri.query}' : target;
 }
 
-/// Role guard redirect (`docs/11` §1-5). Returns null when allowed.
+/// Role guard redirect. Returns null when allowed.
 String? roleGuardRedirect(String path, Role role) {
   if (path.startsWith('/l/')) {
     if (role == Role.member) {
@@ -115,7 +117,11 @@ GoRouter createKuralviRouter(WidgetRef ref, {String initialLocation = '/s01'}) {
       GoRoute(path: '/help', builder: (_, __) => const S08HelpScreen()),
       GoRoute(path: '/m01', builder: (_, __) => const M01ProfilePickerScreen()),
       GoRoute(path: '/l00', builder: (_, __) => const L00LeaderSetupScreen()),
-      if (kDebugMode) ...[
+      GoRoute(
+        path: '/gallery',
+        builder: (_, __) => const ComponentGalleryScreen(),
+      ),
+      if (kDemoMode || kDebugMode) ...[
         GoRoute(
           path: '/debug/gallery',
           builder: (_, __) => const ComponentGalleryScreen(),
@@ -159,26 +165,23 @@ GoRouter createKuralviRouter(WidgetRef ref, {String initialLocation = '/s01'}) {
                     .read(orderMonitorProvider)
                     .runOnAppOpen(groupId: profile.groupId);
               }
-              return 'Jaya marked behind; L07 proposal queued';
+              return 'Jaya marked behind; reassignment proposal queued';
             },
           ),
         ),
       ],
 
-      // Member fullscreen voice capture & modal routes (`docs/11` §2)
+      // Member fullscreen voice capture & standalone routes
       GoRoute(
         path: '/m/speak',
         builder: (_, state) => M05VoiceCaptureScreen(
           intentHint: state.uri.queryParameters['intent'] ?? 'general',
         ),
       ),
-      GoRoute(
-        path: '/m/messages',
-        builder: (_, __) => const M10MessagesScreen(),
-      ),
       GoRoute(path: '/m/records', builder: (_, __) => const M11RecordsScreen()),
+      GoRoute(path: '/m/more', builder: (_, __) => const M12MoreScreen()),
 
-      // Member shell (`docs/11` §2)
+      // Member shell: Home, My Work, [mic], Earnings, Messages
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
             MemberShell(navigationShell: navigationShell),
@@ -240,15 +243,15 @@ GoRouter createKuralviRouter(WidgetRef ref, {String initialLocation = '/s01'}) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: '/m/more',
-                builder: (_, __) => const M12MoreScreen(),
+                path: '/m/messages',
+                builder: (_, __) => const M10MessagesScreen(),
               ),
             ],
           ),
         ],
       ),
 
-      // Leader fullscreen intake & sub-routes (`docs/11` §3)
+      // Leader fullscreen intake & standalone routes
       GoRoute(
         path: '/l/intake',
         builder: (_, __) => const L02VoiceIntakeScreen(),
@@ -272,8 +275,9 @@ GoRouter createKuralviRouter(WidgetRef ref, {String initialLocation = '/s01'}) {
         path: '/l/activity',
         builder: (_, __) => const L18ActivityFeedScreen(),
       ),
+      GoRoute(path: '/l/more', builder: (_, __) => const L16MoreScreen()),
 
-      // Leader shell (`docs/11` §3)
+      // Leader shell: Home, Orders, [mic], Members, Payments
       StatefulShellRoute.indexedStack(
         builder: (context, state, navigationShell) =>
             LeaderShell(navigationShell: navigationShell),
@@ -357,8 +361,8 @@ GoRouter createKuralviRouter(WidgetRef ref, {String initialLocation = '/s01'}) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: '/l/more',
-                builder: (_, __) => const L16MoreScreen(),
+                path: '/l/payments',
+                builder: (_, __) => const L19PaymentsScreen(),
               ),
             ],
           ),

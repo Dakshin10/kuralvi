@@ -130,18 +130,21 @@ class _L10GroupListScreenState extends ConsumerState<L10GroupListScreen> {
         );
 
         return KuralviPageScaffold(
-          title: 'L10 · ${l10n.l10Title}',
+          title: l10n.l10Title,
           spokenSummary: '${filtered.length} members',
           isTabRoot: true,
           extraActions: [
             IconButton(
               tooltip: l10n.l13Title,
               onPressed: () => context.push('/l/group/assist'),
-              icon: const Icon(Icons.edit_note_rounded),
+              icon: const Icon(
+                Icons.edit_note_rounded,
+                color: KuralviColors.onPrimary,
+              ),
             ),
           ],
           body: ListView(
-            padding: const EdgeInsets.all(KuralviSpacing.s16),
+            padding: kuralviScreenPadding(context),
             children: [
               TextField(
                 controller: _searchCtrl,
@@ -152,41 +155,28 @@ class _L10GroupListScreenState extends ConsumerState<L10GroupListScreen> {
                 onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: KuralviSpacing.s12),
-              if (data != null && data.workers.isEmpty)
-                Card(
-                  color: KuralviColors.primary50,
-                  child: Padding(
-                    padding: const EdgeInsets.all(KuralviSpacing.s16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        const Text(
-                          'No members yet — Add your first member',
-                          style: KuralviTypography.title,
-                        ),
-                        const SizedBox(height: KuralviSpacing.s8),
-                        SelectableText(
-                          'Offline Invite QR: $qrBundle',
-                          style: KuralviTypography.caption,
-                        ),
-                        const SizedBox(height: KuralviSpacing.s12),
-                        FilledButton.icon(
-                          onPressed: () => context.push('/s03'),
-                          icon: const Icon(Icons.person_add_alt_1_rounded),
-                          label: const Text('+ Add member'),
-                        ),
-                      ],
-                    ),
+              if (data != null && data.workers.isEmpty) ...[
+                EmptyState(
+                  icon: Icons.group_add_outlined,
+                  title: 'No members yet — Add your first member',
+                  hint: 'Share the offline invite QR below or add directly.',
+                  actionLabel: '+ Add member',
+                  actionIcon: Icons.person_add_alt_1_rounded,
+                  onAction: () => context.push('/s03'),
+                ),
+                const SizedBox(height: KuralviSpacing.s12),
+                SectionCard(
+                  title: 'Offline Invite QR',
+                  child: SelectableText(
+                    'Offline Invite QR: $qrBundle',
+                    style: KuralviTypography.caption,
                   ),
-                )
-              else
+                ),
+              ] else
                 for (final m in filtered)
                   () {
                     final assigned = data!.assignedByMember[m.id] ?? 0;
                     final done = data.doneByMember[m.id] ?? 0;
-                    final frac = assigned > 0
-                        ? (done / assigned).clamp(0.0, 1.0)
-                        : 0.0;
                     final sync = data.pendingMemberIds.contains(m.id)
                         ? SyncVisualState.savedLocally
                         : SyncVisualState.synced;
@@ -197,68 +187,54 @@ class _L10GroupListScreenState extends ConsumerState<L10GroupListScreen> {
                           .toList();
                     } on FormatException catch (_) {}
 
-                    return Card(
-                      child: ListTile(
-                        minTileHeight: KuralviSpacing.minTouchLeaderWeb,
-                        leading: CircleAvatar(
-                          backgroundColor: KuralviColors.primary100,
-                          child: Text(
-                            m.displayName.isEmpty ? '?' : m.displayName[0],
+                    return Padding(
+                      padding: const EdgeInsets.only(
+                        bottom: KuralviSpacing.s12,
+                      ),
+                      child: SectionCard(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: KuralviSpacing.s16,
+                          vertical: KuralviSpacing.s8,
+                        ),
+                        child: MemberProgressRow(
+                          name: m.displayName,
+                          done: done,
+                          assigned: assigned,
+                          subtitle: skills.isNotEmpty
+                              ? '${skills.join(", ")} · Last report: ${data.lastReportLabel[m.id]}'
+                              : 'Last report: ${data.lastReportLabel[m.id]}',
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SyncStateIcon(state: sync, showLabel: false),
+                              if (!isOperator) ...[
+                                const SizedBox(width: KuralviSpacing.s4),
+                                const Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: KuralviColors.textSecondary,
+                                ),
+                              ],
+                            ],
                           ),
+                          onTap: isOperator
+                              ? () => context.push('/l/group/assist')
+                              : () => context.push('/l/group/${m.id}'),
                         ),
-                        title: Wrap(
-                          spacing: KuralviSpacing.s8,
-                          runSpacing: KuralviSpacing.s4,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          children: [
-                            Text(
-                              m.displayName,
-                              style: KuralviTypography.body.copyWith(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                            SyncStateIcon(state: sync, showLabel: false),
-                          ],
-                        ),
-                        subtitle: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            if (skills.isNotEmpty)
-                              Text(
-                                '${skills.join(", ")} · '
-                                'Last report: ${data.lastReportLabel[m.id]}',
-                                style: KuralviTypography.caption,
-                              ),
-                            const SizedBox(height: KuralviSpacing.s4),
-                            LinearProgressIndicator(value: frac),
-                          ],
-                        ),
-                        trailing: isOperator
-                            ? null
-                            : const Icon(Icons.chevron_right_rounded),
-                        onTap: isOperator
-                            ? () => context.push('/l/group/assist')
-                            : () => context.push('/l/group/${m.id}'),
                       ),
                     );
                   }(),
               if (!isOperator && data != null && data.workers.isNotEmpty) ...[
+                const SizedBox(height: KuralviSpacing.s8),
+                PrimaryButton(
+                  onPressed: () => context.push('/s03'),
+                  icon: Icons.person_add_alt_1_rounded,
+                  label: '+ Add member',
+                ),
                 const SizedBox(height: KuralviSpacing.s12),
-                Wrap(
-                  spacing: KuralviSpacing.s8,
-                  runSpacing: KuralviSpacing.s8,
-                  children: [
-                    FilledButton.icon(
-                      onPressed: () => context.push('/s03'),
-                      icon: const Icon(Icons.person_add_alt_1_rounded),
-                      label: const Text('+ Add member'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => context.push('/l/group/assist'),
-                      icon: const Icon(Icons.edit_note_rounded),
-                      label: Text(l10n.l13Title),
-                    ),
-                  ],
+                SecondaryButton(
+                  onPressed: () => context.push('/l/group/assist'),
+                  icon: Icons.edit_note_rounded,
+                  label: l10n.l13Title,
                 ),
               ],
             ],

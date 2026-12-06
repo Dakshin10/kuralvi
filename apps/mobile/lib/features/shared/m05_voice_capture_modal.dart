@@ -69,32 +69,34 @@ class M05VoiceCaptureModal extends StatelessWidget {
                   alignment: WrapAlignment.spaceBetween,
                   children: [
                     Text(
-                      'M05 · ${l10n.micListening}',
+                      l10n.micListening,
                       style: KuralviTypography.caption.copyWith(
                         color: KuralviColors.surface,
                       ),
                     ),
                     if (showOfflineVoiceChip)
-                      Chip(
+                      StatusPill(
                         key: const Key('offline_voice_still_works_chip'),
-                        avatar: const Icon(Icons.wifi_off_rounded, size: 16),
-                        label: Text(l10n.offlineVoiceChip),
+                        variant: StatusPillVariant.pending,
+                        label: l10n.offlineVoiceChip,
                       ),
                   ],
                 ),
               ),
               const Spacer(),
-              MicButton(
-                state: errorText != null
-                    ? MicButtonState.error
-                    : (isListening
-                          ? MicButtonState.listening
-                          : MicButtonState.idle),
+              VoiceOrb(
+                state: isListening
+                    ? VoiceOrbState.listening
+                    : VoiceOrbState.idle,
                 audioLevel: audioLevel,
                 onPressed: isListening ? onStopPressed : onStartPressed,
               ),
               const SizedBox(height: KuralviSpacing.s20),
-              _LevelMeterBars(key: levelMeterKey, level: audioLevel),
+              WaveformBar(
+                key: levelMeterKey,
+                isListening: isListening,
+                audioLevel: audioLevel,
+              ),
               const SizedBox(height: KuralviSpacing.s16),
               Text(
                 example,
@@ -105,17 +107,7 @@ class M05VoiceCaptureModal extends StatelessWidget {
               ),
               if (partialTranscript.isNotEmpty) ...[
                 const SizedBox(height: KuralviSpacing.s16),
-                Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.all(KuralviSpacing.s16),
-                  decoration: BoxDecoration(
-                    color: KuralviColors.surface,
-                    borderRadius: BorderRadius.circular(
-                      KuralviSpacing.radiusCard,
-                    ),
-                  ),
-                  child: Text(partialTranscript, style: KuralviTypography.body),
-                ),
+                TranscriptBubble(text: partialTranscript),
               ],
               if (errorText != null) ...[
                 const SizedBox(height: KuralviSpacing.s12),
@@ -171,34 +163,6 @@ class M05VoiceCaptureModal extends StatelessWidget {
   }
 }
 
-class _LevelMeterBars extends StatelessWidget {
-  const _LevelMeterBars({required this.level, super.key});
-
-  final double level;
-
-  @override
-  Widget build(BuildContext context) {
-    final clamped = level.clamp(0.05, 1.0);
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        for (var i = 0; i < 7; i += 1) ...[
-          Container(
-            width: 8,
-            height: 14 + (clamped * 34 * (1 - ((i - 3).abs() * 0.16))),
-            margin: const EdgeInsets.symmetric(horizontal: 3),
-            decoration: BoxDecoration(
-              color: KuralviColors.primary200,
-              borderRadius: BorderRadius.circular(KuralviSpacing.radiusChip),
-            ),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-/// Interactive voice capture & rules NLU confirmation screen backing `/m/speak`.
 class M05VoiceCaptureScreen extends ConsumerStatefulWidget {
   const M05VoiceCaptureScreen({
     this.intentHint = 'general',
@@ -388,7 +352,10 @@ class _M05VoiceCaptureScreenState extends ConsumerState<M05VoiceCaptureScreen> {
           .toList(growable: false);
 
       return Scaffold(
-        appBar: AppBar(title: const Text('M05')),
+        appBar: KuralviHeader(
+          title: l10n.micTapToSpeak,
+          showBack: true,
+        ),
         body: Padding(
           padding: const EdgeInsets.all(KuralviSpacing.s16),
           child: Column(
@@ -434,7 +401,10 @@ class _M05VoiceCaptureScreenState extends ConsumerState<M05VoiceCaptureScreen> {
 
     if (_showKeypad) {
       return Scaffold(
-        appBar: AppBar(title: const Text('M05 · Type')),
+        appBar: KuralviHeader(
+          title: l10n.m04TabType,
+          showBack: true,
+        ),
         body: Padding(
           padding: const EdgeInsets.all(KuralviSpacing.s20),
           child: Column(

@@ -9,7 +9,8 @@ import 'package:kuralvi_l10n/kuralvi_l10n.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/shells.dart';
 import 'package:kuralvi_mobile/core/repositories/role_scoped_repository.dart';
-import 'package:kuralvi_ui/kuralvi_ui.dart';
+import 'package:kuralvi_mobile/theme/kuralvi_theme.dart';
+import 'package:kuralvi_mobile/widgets/kuralvi_widgets.dart';
 
 final class _MemberOrderSummary {
   const _MemberOrderSummary({
@@ -35,21 +36,21 @@ final class _MemberOrderSummary {
 
 final class _MemberHomeSnapshot {
   const _MemberHomeSnapshot({
+    required this.village,
     required this.orders,
     required this.ownEarnedPaise,
     required this.unreadMessagesCount,
     required this.publishedLedgerId,
   });
 
+  final String? village;
   final List<_MemberOrderSummary> orders;
   final int ownEarnedPaise;
   final int unreadMessagesCount;
   final String? publishedLedgerId;
 }
 
-/// M03 — Member Home ("My Work Today", `docs/12` M03, `docs/10` F3).
-/// Strictly role-scoped to the active profile; never renders or speaks another
-/// member's records or earnings (`docs/15` §6, `T-SEC-1`).
+/// Member Home ("My Work Today"). Strictly role-scoped to the active profile.
 class M03HomeScreen extends ConsumerStatefulWidget {
   const M03HomeScreen({super.key});
 
@@ -69,6 +70,7 @@ class _M03HomeScreenState extends ConsumerState<M03HomeScreen> {
       role: profile.role == Role.leader ? Role.member : profile.role,
     );
 
+    final group = await db.getGroupById(profile.groupId);
     final allOrders = await db.getOrdersForGroup(profile.groupId);
     final isTamil = ref.read(localeProvider).languageCode == 'ta';
     final summaries = <_MemberOrderSummary>[];
@@ -130,7 +132,6 @@ class _M03HomeScreenState extends ConsumerState<M03HomeScreen> {
       );
     }
 
-    // Own earnings across published/approved ledgers only via RoleScopedRepo
     var ownEarnedPaise = 0;
     String? publishedLedgerId;
     final ledgers = await db.getLedgersForGroup(profile.groupId);
@@ -150,7 +151,6 @@ class _M03HomeScreenState extends ConsumerState<M03HomeScreen> {
       }
     }
 
-    // Estimate from accepted work when no published ledger yet
     if (ownEarnedPaise == 0 && allOrders.isNotEmpty) {
       final firstRate = allOrders.first.ratePaisePerUnit ?? 7000;
       final totalDone = summaries.fold<int>(0, (s, e) => s + e.completedUnits);
@@ -168,6 +168,7 @@ class _M03HomeScreenState extends ConsumerState<M03HomeScreen> {
         .length;
 
     return _MemberHomeSnapshot(
+      village: group?.village,
       orders: summaries,
       ownEarnedPaise: ownEarnedPaise,
       unreadMessagesCount: unreadCount,
@@ -202,7 +203,6 @@ class _M03HomeScreenState extends ConsumerState<M03HomeScreen> {
   Widget build(BuildContext context) {
     final l10n = KuralviLocalizations.of(context);
     final profile = ref.watch(activeProfileProvider);
-    final syncState = ref.watch(syncStateProvider);
     ref.watch(dataRevisionProvider);
 
     return FutureBuilder<_MemberHomeSnapshot>(
@@ -222,44 +222,30 @@ class _M03HomeScreenState extends ConsumerState<M03HomeScreen> {
             : '${l10n.m03Greeting(profile.name)}. ${l10n.m03EmptyWork}';
 
         return KuralviPageScaffold(
-          title: 'M03 · ${l10n.m03Greeting(profile.name)}',
+          title: l10n.m03Greeting(profile.name),
           spokenSummary: summarySpeech,
           isTabRoot: true,
           isHomeTab: true,
-          extraActions: [
-            IconButton(
-              tooltip: l10n.m10Title,
-              onPressed: () => context.push('/m/messages'),
-              icon: Badge.count(
-                isLabelVisible: (data?.unreadMessagesCount ?? 0) > 0,
-                count: data?.unreadMessagesCount ?? 0,
-                child: const Icon(Icons.notifications_none_rounded),
-              ),
-            ),
-          ],
+          showBell: true,
+          hasUnreadNotifications: (data?.unreadMessagesCount ?? 0) > 0,
+          onBellPressed: () => context.go('/m/messages'),
           body: ListView(
-            padding: const EdgeInsets.all(KuralviSpacing.s16),
+            padding: kuralviScreenPadding(context),
             children: [
-              Wrap(
-                spacing: KuralviSpacing.s8,
-                runSpacing: KuralviSpacing.s4,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  Text(
-                    '${l10n.roleMember} · ${profile.groupName}',
-                    style: KuralviTypography.caption,
-                  ),
-                  if (syncState == SyncVisualState.savedLocally)
-                    SyncStateIcon(state: syncState),
-                ],
+              GreetingCard(
+                name: profile.name,
+                shgName: '${l10n.roleMember} · ${profile.groupName}',
+                village: data?.village,
+                greetingOverride: l10n.m03Greeting(profile.name),
+                illustration: MemberAvatar(name: profile.name, size: 48),
               ),
-              const SizedBox(height: KuralviSpacing.s12),
+              const SizedBox(height: KuralviSpacing.s16),
               Row(
                 children: [
                   Expanded(
                     child: Text(
                       l10n.m03MyWorkToday,
-                      style: KuralviTypography.title,
+                      style: KuralviTypography.subtitle,
                     ),
                   ),
                   if ((data?.orders.length ?? 0) > 2)
@@ -271,25 +257,10 @@ class _M03HomeScreenState extends ConsumerState<M03HomeScreen> {
               ),
               const SizedBox(height: KuralviSpacing.s8),
               if (visibleOrders.isEmpty)
-                Card(
-                  child: Padding(
-                    padding: const EdgeInsets.all(KuralviSpacing.s20),
-                    child: Column(
-                      children: [
-                        const Icon(
-                          Icons.work_outline_rounded,
-                          size: 40,
-                          color: KuralviColors.primary400,
-                        ),
-                        const SizedBox(height: KuralviSpacing.s8),
-                        Text(
-                          l10n.m03EmptyWork,
-                          style: KuralviTypography.body,
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
+                EmptyState(
+                  icon: Icons.work_outline_rounded,
+                  title: l10n.m03MyWorkToday,
+                  hint: l10n.m03EmptyWork,
                 )
               else
                 for (final order in visibleOrders) ...[
@@ -304,64 +275,41 @@ class _M03HomeScreenState extends ConsumerState<M03HomeScreen> {
                   ),
                   if (order.reassignedVersion > 1) ...[
                     const SizedBox(height: KuralviSpacing.s8),
-                    Card(
-                      color: KuralviColors.warning100,
-                      child: ListTile(
-                        leading: const Icon(
-                          Icons.swap_horiz_rounded,
-                          color: KuralviColors.warning500,
-                        ),
-                        title: Text(
-                          l10n.m03TaskChangedCard,
-                          style: KuralviTypography.body,
-                        ),
-                        trailing: const Icon(Icons.chevron_right_rounded),
-                        onTap: () =>
-                            context.push('/m/work/${order.orderId}/report'),
-                      ),
+                    AlertCard(
+                      leadingIcon: Icons.swap_horiz_rounded,
+                      title: l10n.m03TaskChangedCard,
+                      body: l10n.m03TodayTarget(order.todayTarget),
+                      onTap: () =>
+                          context.push('/m/work/${order.orderId}/report'),
                     ),
                   ],
                   const SizedBox(height: KuralviSpacing.s12),
                 ],
               if (data?.publishedLedgerId != null) ...[
-                Card(
-                  color: KuralviColors.primary50,
-                  child: ListTile(
-                    key: const Key('m03_agree_payout_card'),
-                    leading: const Icon(
-                      Icons.thumb_up_alt_outlined,
-                      color: KuralviColors.primary500,
-                    ),
-                    title: Text(
-                      l10n.m03AgreePayoutCard,
-                      style: KuralviTypography.body,
-                    ),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => context.push(
-                      '/m/earnings/${data!.publishedLedgerId}/agree',
-                    ),
+                AlertCard(
+                  key: const Key('m03_agree_payout_card'),
+                  leadingIcon: Icons.thumb_up_alt_outlined,
+                  title: l10n.m03AgreePayoutCard,
+                  body: '₹${data!.ownEarnedPaise ~/ 100}',
+                  actionLabel: l10n.confirm,
+                  onAction: () => context.push(
+                    '/m/earnings/${data.publishedLedgerId}/agree',
+                  ),
+                  onTap: () => context.push(
+                    '/m/earnings/${data.publishedLedgerId}/agree',
                   ),
                 ),
                 const SizedBox(height: KuralviSpacing.s12),
               ],
               if (profile.role == Role.approver &&
                   data?.publishedLedgerId != null) ...[
-                Card(
-                  color: KuralviColors.accent100,
-                  child: ListTile(
-                    key: const Key('m03_approver_card'),
-                    leading: const Icon(
-                      Icons.verified_outlined,
-                      color: KuralviColors.warning500,
-                    ),
-                    title: Text(
-                      'Approvals · ${l10n.quorumTitle}',
-                      style: KuralviTypography.body,
-                    ),
-                    trailing: const Icon(Icons.chevron_right_rounded),
-                    onTap: () => context.push(
-                      '/l/orders/${visibleOrders.firstOrNull?.orderId ?? 'ord_demo'}/payout',
-                    ),
+                AlertCard(
+                  key: const Key('m03_approver_card'),
+                  leadingIcon: Icons.verified_outlined,
+                  title: 'Approvals · ${l10n.quorumTitle}',
+                  body: l10n.m03AgreePayoutCard,
+                  onTap: () => context.push(
+                    '/l/orders/${visibleOrders.firstOrNull?.orderId ?? 'ord_demo'}/payout',
                   ),
                 ),
                 const SizedBox(height: KuralviSpacing.s12),
@@ -369,20 +317,31 @@ class _M03HomeScreenState extends ConsumerState<M03HomeScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: _HomeTile(
-                      icon: Icons.mic_rounded,
+                    child: StatTile(
                       label: l10n.m03TileReport,
+                      value: visibleOrders.isNotEmpty
+                          ? '${visibleOrders.first.todayTarget}'
+                          : '—',
+                      backgroundColor: KuralviColors.tintMint,
+                      trailing: const Icon(
+                        Icons.mic_rounded,
+                        color: KuralviColors.primary,
+                      ),
                       onTap: () => context.go('/m/work'),
                     ),
                   ),
                   const SizedBox(width: KuralviSpacing.s12),
                   Expanded(
-                    child: _HomeTile(
-                      icon: Icons.currency_rupee_rounded,
+                    child: StatTile(
                       label: l10n.m03TileEarnings,
-                      valueLabel: data != null
+                      value: data != null
                           ? '₹${data.ownEarnedPaise ~/ 100}'
-                          : null,
+                          : '₹0',
+                      backgroundColor: KuralviColors.tintSky,
+                      trailing: const Icon(
+                        Icons.currency_rupee_rounded,
+                        color: KuralviColors.primary,
+                      ),
                       onTap: () => context.go('/m/earnings'),
                     ),
                   ),
@@ -392,21 +351,30 @@ class _M03HomeScreenState extends ConsumerState<M03HomeScreen> {
               Row(
                 children: [
                   Expanded(
-                    child: _HomeTile(
-                      icon: Icons.description_outlined,
+                    child: StatTile(
                       label: l10n.m03TileRecords,
+                      value: l10n.l01SoonBadge,
+                      backgroundColor: KuralviColors.tintSand,
+                      trailing: const Icon(
+                        Icons.description_outlined,
+                        color: KuralviColors.primary,
+                      ),
                       onTap: () => context.push('/m/records'),
                     ),
                   ),
                   const SizedBox(width: KuralviSpacing.s12),
                   Expanded(
-                    child: _HomeTile(
-                      icon: Icons.chat_bubble_outline_rounded,
+                    child: StatTile(
                       label: l10n.m03TileMessages,
-                      valueLabel: data != null && data.unreadMessagesCount > 0
+                      value: data != null && data.unreadMessagesCount > 0
                           ? '${data.unreadMessagesCount} ${l10n.m10Unheard}'
-                          : null,
-                      onTap: () => context.push('/m/messages'),
+                          : '0',
+                      backgroundColor: KuralviColors.tintLilac,
+                      trailing: const Icon(
+                        Icons.chat_bubble_outline_rounded,
+                        color: KuralviColors.primary,
+                      ),
+                      onTap: () => context.go('/m/messages'),
                     ),
                   ),
                 ],
@@ -415,63 +383,6 @@ class _M03HomeScreenState extends ConsumerState<M03HomeScreen> {
           ),
         );
       },
-    );
-  }
-}
-
-class _HomeTile extends StatelessWidget {
-  const _HomeTile({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.valueLabel,
-  });
-
-  final IconData icon;
-  final String label;
-  final String? valueLabel;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      label: valueLabel == null ? label : '$label $valueLabel',
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
-        child: Container(
-          constraints: const BoxConstraints(
-            minHeight: KuralviSpacing.minTouchMember + 24,
-          ),
-          padding: const EdgeInsets.all(KuralviSpacing.s16),
-          decoration: BoxDecoration(
-            color: KuralviColors.surface,
-            borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
-            border: Border.all(color: KuralviColors.border),
-            boxShadow: KuralviSpacing.cardShadow,
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, color: KuralviColors.primary500, size: 28),
-              const SizedBox(height: KuralviSpacing.s8),
-              Text(label, style: KuralviTypography.body),
-              if (valueLabel != null) ...[
-                const SizedBox(height: KuralviSpacing.s4),
-                Text(
-                  valueLabel!,
-                  style: KuralviTypography.bodyLg.copyWith(
-                    color: KuralviColors.primary700,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
     );
   }
 }

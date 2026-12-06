@@ -142,7 +142,7 @@ class _M09AgreePayoutScreenState extends ConsumerState<M09AgreePayoutScreen> {
         final netRupees = snap == null ? 0 : snap.netPaise ~/ 100;
 
         return KuralviPageScaffold(
-          title: 'M09 · ${l10n.m03AgreePayoutCard}',
+          title: l10n.m03AgreePayoutCard,
           spokenSummary: snap == null
               ? l10n.m03AgreePayoutCard
               : speakNumbers(snap.netPaise, locale: isTa ? 'ta' : 'en'),
@@ -151,7 +151,7 @@ class _M09AgreePayoutScreenState extends ConsumerState<M09AgreePayoutScreen> {
                     ? const Center(child: CircularProgressIndicator())
                     : const Center(child: Text('No ledger found.')))
               : SingleChildScrollView(
-                  padding: const EdgeInsets.all(KuralviSpacing.s16),
+                  padding: kuralviScreenPadding(context),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [

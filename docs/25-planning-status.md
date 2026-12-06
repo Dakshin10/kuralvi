@@ -1,6 +1,6 @@
 # 25 — Planning Status: What's Done, What Only You Can Do
 
-**Status (2 Dec 2026): design planning is complete.** Remaining items need real-world input (people, phones, organisers), not more documents.
+**Status (2 Dec 2026, v1.2): design planning is complete for both the Android app and the website.** Remaining items need real-world input (people, phones, organisers), not more documents.
 
 ## 1. Completeness check (skill checklists)
 
@@ -32,6 +32,8 @@
 | Free-tier infrastructure | ✅ | 22 |
 | Groq integration | ✅ | 23 |
 | Repo / project structure | ✅ | 24 |
+| App + website scope matrix, mockup mapping | ✅ | 26 |
+| Website pages (Home, Clients & Orders, Payments, Analytics, AI Assistant, Chat) | ✅ | 14 |
 
 ## 2. Not plannable on paper — your actions
 
@@ -46,7 +48,9 @@
 | 7 | **Check model licences** you redistribute (IndicConformer, Gemma terms, any TTS) | Avoid IP issues at demo | 7 Dec |
 | 8 | **Field validation** — 2–3 SHG conversations; write `docs/field-notes.md` | Organisers explicitly expect field work | by 14 Dec |
 | 9 | **Confirm assumptions A1–A10** in `19` | Several defaults (quorum, phone tier) come from them | 3 Dec |
-| 10 | **Fix the mockup's allocation screen** (3 names vs 15 members) | Consistency in the deck | before deck |
+| 10 | **Decide name + colours**: plan uses name *Kuralvi* with the green CollectiveOS look (ADR-15/19) | Deck, app and website must match | 3 Dec |
+| 11 | **Test UPI intent** with GPay / PhonePe / Paytm on a real phone paying a personal UPI ID (₹1) | Some apps restrict intent payments; decides intent vs QR vs simulated for the demo | 6 Dec |
+| 12 | **Fix mockup details for the deck**: purple allocation screen (3 names vs 15 members); "Secure payment via UPI (NPCI)" wording; leaderboard → "Member contributions" | Avoid over-claiming / shaming | before deck |
 
 ## 3. Start building
 Open the repo in Claude Code and run prompt **P0** from `21`, then P1 → P13 in order. Each prompt names the docs it depends on and its acceptance tests.

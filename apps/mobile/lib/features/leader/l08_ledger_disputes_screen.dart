@@ -316,7 +316,7 @@ class _L08LedgerDisputesScreenState
         final grossRupees = ledger == null ? 0 : ledger.totalGrossPaise ~/ 100;
 
         return KuralviPageScaffold(
-          title: 'L08 · Ledger & Disputes',
+          title: 'Ledger & Disputes',
           spokenSummary: ledger == null
               ? 'Compute ledger'
               : 'Pool ₹$poolRupees, Σ members ₹$grossRupees',
@@ -327,7 +327,7 @@ class _L08LedgerDisputesScreenState
                     ? const Center(child: CircularProgressIndicator())
                     : const Center(child: Text('Order not found.')))
               : SingleChildScrollView(
-                  padding: const EdgeInsets.all(KuralviSpacing.s16),
+                  padding: kuralviScreenPadding(context),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -449,7 +449,7 @@ class _L08LedgerDisputesScreenState
                                 '/l/orders/${snap.order.id}/payout',
                               ),
                               icon: const Icon(Icons.how_to_vote_outlined),
-                              label: const Text('Go to L09 Quorum'),
+                              label: Text(l10n.quorumTitle),
                             ),
                           ],
                         ),

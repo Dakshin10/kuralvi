@@ -6,7 +6,7 @@ import 'package:kuralvi_ui/src/widgets/read_aloud_button.dart';
 import 'package:kuralvi_ui/src/widgets/sandbox_badge.dart';
 import 'package:kuralvi_ui/src/widgets/status_chip.dart';
 
-/// Violet gradient earnings card (`docs/15` §5): 40 sp amount, status chip, 🔊.
+/// Green gradient earnings card: display amount, status pill, and read-aloud.
 class MoneyCard extends StatelessWidget {
   const MoneyCard({
     required this.title,

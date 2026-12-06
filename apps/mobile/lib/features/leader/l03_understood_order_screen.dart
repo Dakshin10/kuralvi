@@ -24,10 +24,10 @@ class L03UnderstoodOrderScreen extends ConsumerWidget {
     final memberRupees = (draft.memberRatePaisePerUnit ?? 7000) ~/ 100;
 
     return KuralviPageScaffold(
-      title: 'L03 · ${l10n.l03Title}',
+      title: l10n.l03Title,
       spokenSummary: '${draft.product}, $qty, $days days, ₹$buyerRupees',
       body: ListView(
-        padding: const EdgeInsets.all(KuralviSpacing.s16),
+        padding: kuralviScreenPadding(context),
         children: [
           ConfirmCard(
             transcript: draft.transcript.isEmpty ? null : draft.transcript,

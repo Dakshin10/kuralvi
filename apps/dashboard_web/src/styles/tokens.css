@@ -1,0 +1,50 @@
+:root {
+  /* Primary — Kuralvi forest green (docs/15 v1.2) */
+  --primary-50: #eef7f2;
+  --primary-100: #d6ede1;
+  --primary-200: #addac3;
+  --primary-300: #7cc2a1;
+  --primary-400: #4da57e;
+  --primary-500: #2e8a63;
+  --primary-600: #23714f;
+  --primary-700: #1b5b41;
+  --primary-800: #154734;
+  --primary-900: #0f3426;
+
+  /* Coral — voice & primary create actions */
+  --coral-500: #ee5f57;
+  --coral-100: #fde6e4;
+
+  /* Warm neutrals */
+  --bg: #fbf8f3;
+  --surface: #ffffff;
+  --border: #ece6dc;
+  --text-primary: #1d2420;
+  --text-secondary: #5e6862;
+  --text-disabled: #a7aea9;
+  --focus: #2e8a63;
+
+  /* Pastel KPI tiles */
+  --tile-mint: #e3f4ec;
+  --tile-aqua: #e2f2f4;
+  --tile-peach: #fdede3;
+  --tile-cream: #fff6de;
+  --tile-blush: #fce7ea;
+  --tile-lilac: #eee9fa;
+
+  /* Status (WCAG AA >= 4.5:1 verified; see docs/DEVIATIONS.md) */
+  --success-500: #156e44;
+  --success-100: #e3f5ec;
+  --warning-500: #945700;
+  --warning-100: #fff3dc;
+  --danger-500: #c62e4a;
+  --danger-100: #fde7ec;
+  --info-500: #2458b8;
+  --info-100: #e5eefd;
+
+  --money-pending: #c62e4a;
+  --gradient-voice: linear-gradient(160deg, #2e8a63 0%, #1b5b41 100%);
+
+  --shadow-card: 0 1px 3px rgba(15, 52, 38, 0.06), 0 4px 12px rgba(15, 52, 38, 0.06);
+  --shadow-panel: -8px 0 24px rgba(15, 52, 38, 0.1);
+}

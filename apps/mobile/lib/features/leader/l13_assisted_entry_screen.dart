@@ -230,26 +230,21 @@ class _L13AssistedEntryScreenState
             .firstOrNull;
 
         return KuralviPageScaffold(
-          title: 'L13 · ${l10n.l13Title}',
+          title: l10n.l13Title,
           spokenSummary: l10n.l13Title,
           body: SingleChildScrollView(
-            padding: const EdgeInsets.all(KuralviSpacing.s16),
+            padding: kuralviScreenPadding(context),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Wrap(
-                  spacing: KuralviSpacing.s8,
-                  runSpacing: KuralviSpacing.s8,
-                  children: [
-                    ChoiceChip(
-                      label: const Text('Single Member'),
-                      selected: !_batchMode,
-                      onSelected: (_) => setState(() => _batchMode = false),
-                    ),
-                    ChoiceChip(
-                      label: const Text('Batch Grid (Meeting)'),
-                      selected: _batchMode,
-                      onSelected: (_) => setState(() => _batchMode = true),
+                SegmentedTabs<bool>(
+                  selected: _batchMode,
+                  onChanged: (batch) => setState(() => _batchMode = batch),
+                  items: const [
+                    SegmentedTabItem(value: false, label: 'Single Member'),
+                    SegmentedTabItem(
+                      value: true,
+                      label: 'Batch Grid (Meeting)',
                     ),
                   ],
                 ),

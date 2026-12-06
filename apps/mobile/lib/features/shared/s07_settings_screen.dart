@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kuralvi_l10n/kuralvi_l10n.dart';
+import 'package:kuralvi_mobile/app/demo_config.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/shells.dart';
 import 'package:kuralvi_mobile/core/consent/consent_service.dart';
@@ -111,6 +112,7 @@ class _S07SettingsScreenState extends ConsumerState<S07SettingsScreen> {
     final settings = ref.watch(appSettingsProvider);
     final syncState = ref.watch(syncStateProvider);
     final lastSyncMs = ref.watch(lastSyncedAtMsProvider);
+    final demoMode = ref.watch(demoModeProvider);
     ref.watch(dataRevisionProvider);
 
     final lastSyncedLabel = lastSyncMs == null
@@ -118,10 +120,10 @@ class _S07SettingsScreenState extends ConsumerState<S07SettingsScreen> {
         : DateTime.fromMillisecondsSinceEpoch(lastSyncMs).toLocal().toString();
 
     return KuralviPageScaffold(
-      title: 'S07 · ${l10n.settingsTitle}',
+      title: l10n.settingsTitle,
       spokenSummary: '${l10n.settingsTitle}. $_pendingCount',
       body: ListView(
-        padding: const EdgeInsets.all(KuralviSpacing.s16),
+        padding: kuralviScreenPadding(context),
         children: [
           Card(
             child: Padding(
@@ -168,25 +170,21 @@ class _S07SettingsScreenState extends ConsumerState<S07SettingsScreen> {
                         style: KuralviTypography.body,
                       ),
                       const SizedBox(height: KuralviSpacing.s8),
-                      Wrap(
-                        spacing: KuralviSpacing.s8,
-                        runSpacing: KuralviSpacing.s8,
-                        children: [
-                          ChoiceChip(
-                            label: Text(l10n.languageTamil),
-                            selected: locale.languageCode == 'ta',
-                            onSelected: (_) {
-                              ref.read(localeProvider.notifier).state =
-                                  const Locale('ta');
-                            },
+                      SegmentedTabs<String>(
+                        selected: locale.languageCode,
+                        onChanged: (code) {
+                          ref.read(localeProvider.notifier).state = Locale(
+                            code,
+                          );
+                        },
+                        items: [
+                          SegmentedTabItem(
+                            value: 'ta',
+                            label: l10n.languageTamil,
                           ),
-                          ChoiceChip(
-                            label: Text(l10n.languageEnglish),
-                            selected: locale.languageCode == 'en',
-                            onSelected: (_) {
-                              ref.read(localeProvider.notifier).state =
-                                  const Locale('en');
-                            },
+                          SegmentedTabItem(
+                            value: 'en',
+                            label: l10n.languageEnglish,
                           ),
                         ],
                       ),
@@ -217,19 +215,16 @@ class _S07SettingsScreenState extends ConsumerState<S07SettingsScreen> {
                         style: KuralviTypography.body,
                       ),
                       const SizedBox(height: KuralviSpacing.s8),
-                      Wrap(
-                        spacing: KuralviSpacing.s8,
-                        runSpacing: KuralviSpacing.s8,
-                        children: [
-                          for (final scale in const [1.0, 1.3, 2.0])
-                            ChoiceChip(
-                              label: Text('${(scale * 100).round()}%'),
-                              selected: settings.textScaleFactor == scale,
-                              onSelected: (_) {
-                                ref.read(appSettingsProvider.notifier).state =
-                                    settings.copyWith(textScaleFactor: scale);
-                              },
-                            ),
+                      SegmentedTabs<double>(
+                        selected: settings.textScaleFactor,
+                        onChanged: (scale) {
+                          ref.read(appSettingsProvider.notifier).state =
+                              settings.copyWith(textScaleFactor: scale);
+                        },
+                        items: const [
+                          SegmentedTabItem(value: 1.0, label: '100%'),
+                          SegmentedTabItem(value: 1.3, label: '130%'),
+                          SegmentedTabItem(value: 2.0, label: '200%'),
                         ],
                       ),
                     ],
@@ -260,56 +255,58 @@ class _S07SettingsScreenState extends ConsumerState<S07SettingsScreen> {
               ],
             ),
           ),
-          const SizedBox(height: KuralviSpacing.s16),
-          Card(
-            child: Padding(
-              padding: const EdgeInsets.all(KuralviSpacing.s16),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Wrap(
-                    spacing: KuralviSpacing.s8,
-                    runSpacing: KuralviSpacing.s4,
-                    crossAxisAlignment: WrapCrossAlignment.center,
-                    children: [
-                      Text(
-                        l10n.s07DisclosuresTitle,
-                        style: KuralviTypography.title,
-                      ),
-                      const SandboxBadge(),
-                    ],
-                  ),
-                  const SizedBox(height: KuralviSpacing.s8),
-                  const _DisclosureRow(
-                    'OTP SMS',
-                    'Simulated (fixed demo code 123456)',
-                  ),
-                  const _DisclosureRow(
-                    'UPI Payouts',
-                    'Simulated adapter — no real money moved',
-                  ),
-                  const _DisclosureRow(
-                    'WhatsApp / SMS',
-                    'Sandbox / simulated (in-app notifications are real)',
-                  ),
-                  const _DisclosureRow(
-                    'Groq LLM & Whisper + Lyzr',
-                    'Real free-tier APIs only when online & consented',
-                  ),
-                  const _DisclosureRow(
-                    'LokOS Records',
-                    'Mock / roadmap placeholder',
-                  ),
-                  const _DisclosureRow('ONDC / GeM / eSARAS', 'Roadmap only'),
-                  const SizedBox(height: KuralviSpacing.s8),
-                  Text(
-                    l10n.s07GrievanceContact,
-                    style: KuralviTypography.caption,
-                  ),
-                ],
+          if (demoMode) ...[
+            const SizedBox(height: KuralviSpacing.s16),
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.all(KuralviSpacing.s16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: KuralviSpacing.s8,
+                      runSpacing: KuralviSpacing.s4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(
+                          l10n.s07DisclosuresTitle,
+                          style: KuralviTypography.title,
+                        ),
+                        const SandboxBadge(),
+                      ],
+                    ),
+                    const SizedBox(height: KuralviSpacing.s8),
+                    const _DisclosureRow(
+                      'OTP SMS',
+                      'Simulated (fixed demo code 123456)',
+                    ),
+                    const _DisclosureRow(
+                      'UPI Payouts',
+                      'Simulated adapter — no real money moved',
+                    ),
+                    const _DisclosureRow(
+                      'WhatsApp / SMS',
+                      'Sandbox / simulated (in-app notifications are real)',
+                    ),
+                    const _DisclosureRow(
+                      'Groq LLM & Whisper + Lyzr',
+                      'Real free-tier APIs only when online & consented',
+                    ),
+                    const _DisclosureRow(
+                      'LokOS Records',
+                      'Mock / roadmap placeholder',
+                    ),
+                    const _DisclosureRow('ONDC / GeM / eSARAS', 'Roadmap only'),
+                    const SizedBox(height: KuralviSpacing.s8),
+                    Text(
+                      l10n.s07GrievanceContact,
+                      style: KuralviTypography.caption,
+                    ),
+                  ],
+                ),
               ),
             ),
-          ),
+          ],
         ],
       ),
     );

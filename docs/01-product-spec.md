@@ -12,6 +12,8 @@
 | **Member** | Home-based artisan, often low literacy | Shared or family phone, entry-level | Know today's task, report work, hear what she earned and why |
 | **Second approver** (deputy / bookkeeper / CRP) | Keeps records | Smartphone or tablet | Clean records, co-sign payouts |
 | **Café operator** (JanAI Café) | Village AI-café entrepreneur | Laptop / tablet | Enter data on behalf of members with consent |
+
+**Two products (v1.2):** an **Android app** (leader + member, voice-first, offline) and a **website** (leader / bookkeeper / café: clients, orders, payments, analytics). Scope matrix in `26`.
 | **Federation / NGO viewer** *(roadmap)* | Oversees many groups | Laptop | Aggregate delivery and income reports |
 
 **Success metrics (pilot).** Avg member monthly earnings ↑; % paid on time; on-time order rate ↑; payout disputes per order ↓; orders accepted at a loss → ~0.
@@ -41,18 +43,25 @@ IDs are referenced from screens (`12`–`14`) and tests (`18`).
 | **FR-07** | **Deterministic ledger** from group-agreed rules: accepted units × rate − authorised deductions + optional bonus; pool reconciliation. | Must |
 | **FR-08** | **Member earnings view** + spoken explanation + "Why?" for any number. | Must |
 | **FR-09** | **Dispute** a ledger line within the window; leader resolves; change logged. | Must |
-| **FR-10** | **Group payout approval**: leader + second approver sign; member acknowledgement quorum; no open disputes. Then **simulated UPI** payout + receipt read aloud. | Must |
+| **FR-10** | **Group payout approval**: leader + second approver sign; member acknowledgement quorum; no open disputes. Only then are "Pay" buttons enabled. | Must |
 | **FR-11** | **Offline operation + sync** with four visible states (saved locally / queued / synced / delivered). | Must |
 | **FR-12** | **Shared-phone profiles** with 4-digit PIN; role-based visibility (member sees only her own records). | Must |
 | **FR-13** | **Assisted mode** (bookkeeper / JanAI Café operator) enters data on behalf of a member with recorded consent. | Should |
 | **FR-14** | **Voice consent** capture in Tamil at onboarding; consent log. | Must |
-| **FR-15** | **Web dashboard** (leader/admin): orders, member progress, ledger, approvals, audit log, AI coordinator chat. | Should |
+| **FR-15** | **Website** (leader/bookkeeper/café): dashboard with KPIs + trend chart + due-soon + pending payments + activity; clients & orders with order details panel; members & progress tracker; payments & ledger; AI assistant (`14`). | Must |
 | **FR-16** | **Cloud escalation**: when online and consented, low-confidence extraction or free-form questions go to a cloud LLM. | Should |
 | **FR-17** | **Announcements** from leader to members (queued offline, delivered on sync); read aloud. | Could |
 | **FR-18** | **Audit log** of every proposal, approval, edit, payout — append-only. | Must |
+| **FR-19** | **Clients (buyers)**: client directory (name, city, phone, email, notes), orders per client, buyer price; order pipeline New → In Progress → Completed → Delivered → Paid (buyer). | Must |
+| **FR-20** | **Member payments via UPI handoff**: Pay Now / Pay All Pending / Pay Balance; app opens the leader's UPI app via intent, website shows a UPI QR; leader confirms (+ optional UTR); partial payments; transaction ledger with filters, receipts (PDF) and export; member notified and hears "₹x paid". Kuralvi never holds money. | Must |
+| **FR-21** | **Analytics & reports** (website): revenue over time, weekly production by member, member contributions (leader-only, no ranking), on-time rate, cycle time, monthly goal; Generate report (PDF/CSV). | Should |
+| **FR-22** | **Group chat**: group + per-order threads, text and voice notes, announcements; offline-queued; not real-time (polling/sync). | Should |
+| **FR-23** | **Global search** (website, Ctrl+K) across orders, clients, members, transactions. | Should |
+| **FR-24** | **Monthly goal** (units) with progress and AI forecast insight. | Could |
+| **FR-25** | **Inventory** (materials issued, finished goods). | Won't (roadmap screen) |
 
 ### Deferred to roadmap (pitch slides only)
-QC with photos and defect hints · raw materials & inventory reconciliation · packing/dispatch · invoicing/GST · credit & loans · marketplace (ONDC/GeM/eSARAS) listing and order discovery · IVR / missed-call line · buyer portal · federation multi-group console · learning corner · LokOS sync.
+QC with photos and defect hints · inventory (FR-25) · packing/dispatch · invoicing/GST · credit & loans · marketplace (ONDC/GeM/eSARAS) listing and order discovery · IVR / missed-call line · buyer portal · federation multi-group console · learning corner · LokOS sync.
 
 ## 4. Primary user flow (happy path)
 
@@ -60,9 +69,9 @@ QC with photos and defect hints · raw materials & inventory reconciliation · p
 2. Feasibility: 15 members can finish in ~17 days; cost ₹65/bag; margin OK (or loss warning).
 3. Allocation proposal → leader approves → members get "Your task: 40 bags by 20 Dec" (heard).
 4. Daily: members say how many they finished; phone saves locally, syncs when online.
-5. Day 8: Jaya behind → reassignment proposal → leader approves.
+5. Day 8: Kavitha behind → reassignment proposal → leader approves.
 6. Order complete → ledger computed → each member hears her line.
-7. Dispute window (demo: minutes; real: 48 h) → leader + approver sign → members acknowledge → simulated UPI payout → receipt read aloud.
+7. Dispute window (demo: minutes; real: 48 h) → leader + approver sign → members acknowledge → leader taps **Pay All Pending** → each payment completes in her UPI app → recorded in the ledger → each member hears "₹x paid".
 
 ## 5. Non-functional requirements
 

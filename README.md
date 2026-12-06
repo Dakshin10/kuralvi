@@ -88,7 +88,7 @@ flowchart LR
 - **Leader, Approver & Operator (`L00–L18`):** Group setup, KPI & Needs-You home (`L01`), voice order intake & confirmation (`L02–L03`), BOM costing & Sandbox buyer quote (`L04`), Auto/Manual allocation (`L05`), behind-first order detail & delay reassignment (`L06–L07`), **ledger publish, pace-anomaly badges, single-line dispute resolution & server hash check (`L08`), Approver Mode & online-only `SIMULATED_UPI` quorum payout (`L09`)**, assisted witnessed entry (`L13`), Sync Center (`L14`), announcements (`L15`), versioned rules (`L17`), and hash-chained activity feed (`L18`).
 
 ### Upcoming / Roadmap (Phases 9+)
-- **Flutter Web Dashboard (`W01–W11`)** consuming the Phase 4B/8 server read models (`apps/dashboard_web`).
+- **React + TypeScript Web Dashboard (`W01–W11`)** consuming the Phase 4B/8 server read models (`apps/dashboard_web`).
 - **Cloud AI Integration:** `/v1/ai/extract`, `/v1/ai/explain`, `/v1/speech/stt` (Groq primary→fallback) and optional Lyzr LangGraph coordinator chat.
 - **Hardware & Release:** Physical 4 GB Android Argon2id tuning, 50×3 Tamil WAV voice benchmarks, and APK release build.
 
@@ -98,8 +98,9 @@ flowchart LR
 
 | Tool | Pinned Version | Notes |
 |---|---|---|
-| **Flutter** | `3.38.3` (stable) | Android app + Flutter Web dashboard |
-| **Dart SDK** | `^3.10.0` (verified `3.10.1`) | Pub workspaces require Dart >= 3.5 |
+| **Flutter** | `3.47.8` (stable) | Android app |
+| **Dart SDK** | `^3.10.0` (verified `3.13.7`) | Pub workspaces require Dart >= 3.5 |
+| **Node.js** | `24.x` (React 19 + TypeScript + Vite) | Web dashboard (`apps/dashboard_web`) |
 | **Python** | `3.12.5` (`>=3.12`) | FastAPI backend |
 | **uv** | `0.7.8` | Python package manager & lockfile |
 
@@ -137,9 +138,14 @@ cd apps/mobile && dart run build_runner build -d
 
 # Run mobile app (Android)
 flutter run -d <android-device> -t apps/mobile/lib/main.dart
+```
 
-# Run web dashboard (Chrome)
-cd apps/dashboard_web && flutter run -d chrome
+### Web Dashboard (`apps/dashboard_web/`, React + TypeScript + Vite)
+```bash
+cd apps/dashboard_web
+npm install
+npm run dev
+npm run typecheck && npm run lint && npm test && npm run build
 ```
 
 ### Python Backend (`server/`)

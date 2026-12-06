@@ -143,10 +143,10 @@ class _M01ProfilePickerScreenState
     ref.watch(dataRevisionProvider);
 
     return KuralviPageScaffold(
-      title: 'M01 · ${l10n.m01Title}',
+      title: l10n.m01Title,
       spokenSummary: l10n.m01Title,
       body: ListView(
-        padding: const EdgeInsets.all(KuralviSpacing.s16),
+        padding: kuralviScreenPadding(context),
         children: [
           Wrap(
             spacing: KuralviSpacing.s12,
@@ -258,16 +258,7 @@ class _AvatarTile extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: KuralviColors.primary100,
-                child: Text(
-                  name.isEmpty ? '?' : name.substring(0, 1),
-                  style: KuralviTypography.title.copyWith(
-                    color: KuralviColors.primary700,
-                  ),
-                ),
-              ),
+              MemberAvatar(name: name, size: 44),
               const SizedBox(height: KuralviSpacing.s4),
               Text(name, style: KuralviTypography.body),
             ],

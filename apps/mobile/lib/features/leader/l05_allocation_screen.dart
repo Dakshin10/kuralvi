@@ -392,35 +392,31 @@ class _L05AllocationScreenState extends ConsumerState<L05AllocationScreen> {
         order != null && total == targetQty && _infeasibleShortfall == 0;
 
     return KuralviPageScaffold(
-      title: 'L05 · ${l10n.l05Title} ($targetQty)',
+      title: '${l10n.l05Title} ($targetQty)',
       spokenSummary: '${l10n.l05Title} $total of $targetQty',
       body: FutureBuilder<void>(
         future: _loadFuture,
         builder: (context, snapshot) => SingleChildScrollView(
-          padding: const EdgeInsets.all(KuralviSpacing.s16),
+          padding: kuralviScreenPadding(context),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Wrap(
-                spacing: KuralviSpacing.s8,
-                runSpacing: KuralviSpacing.s8,
-                children: [
-                  ChoiceChip(
-                    label: const Text('Auto Suggestion'),
-                    selected: !_manualMode,
-                    onSelected: (_) {
-                      if (_autoRows.isEmpty) return;
-                      setState(() {
-                        _manualMode = false;
-                        _rows = List<_AllocRow>.from(_autoRows);
-                      });
-                    },
-                  ),
-                  ChoiceChip(
-                    label: const Text('Manual'),
-                    selected: _manualMode,
-                    onSelected: (_) => setState(() => _manualMode = true),
-                  ),
+              SegmentedTabs<bool>(
+                selected: _manualMode,
+                onChanged: (manual) {
+                  if (!manual) {
+                    if (_autoRows.isEmpty) return;
+                    setState(() {
+                      _manualMode = false;
+                      _rows = List<_AllocRow>.from(_autoRows);
+                    });
+                  } else {
+                    setState(() => _manualMode = true);
+                  }
+                },
+                items: const [
+                  SegmentedTabItem(value: false, label: 'Auto Suggestion'),
+                  SegmentedTabItem(value: true, label: 'Manual'),
                 ],
               ),
               if (_infeasibleShortfall > 0 && _errorText != null) ...[

@@ -103,10 +103,10 @@ class _M08DisputeScreenState extends ConsumerState<M08DisputeScreen> {
       builder: (context, snapshot) {
         final disputes = snapshot.data ?? const <DisputeData>[];
         return KuralviPageScaffold(
-          title: 'M08 · Raise a problem',
+          title: 'Raise a problem',
           spokenSummary: 'Select reason and describe your claim',
           body: SingleChildScrollView(
-            padding: const EdgeInsets.all(KuralviSpacing.s16),
+            padding: kuralviScreenPadding(context),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [

@@ -1,16 +1,17 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_l10n/kuralvi_l10n.dart';
+import 'package:kuralvi_mobile/app/demo_config.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/shells.dart';
 import 'package:kuralvi_mobile/core/agent/proposals.dart';
-import 'package:kuralvi_ui/kuralvi_ui.dart';
+import 'package:kuralvi_mobile/theme/kuralvi_theme.dart';
+import 'package:kuralvi_mobile/widgets/kuralvi_widgets.dart';
 
 final class _InboxAlertItem {
   const _InboxAlertItem({
@@ -32,6 +33,7 @@ final class _InboxAlertItem {
 
 final class _LeaderHomeSnapshot {
   const _LeaderHomeSnapshot({
+    required this.village,
     required this.activeOrdersCount,
     required this.groupProgressPct,
     required this.pendingPayoutsPaise,
@@ -40,6 +42,7 @@ final class _LeaderHomeSnapshot {
     required this.inboxItems,
   });
 
+  final String? village;
   final int activeOrdersCount;
   final int groupProgressPct;
   final int pendingPayoutsPaise;
@@ -48,7 +51,7 @@ final class _LeaderHomeSnapshot {
   final List<_InboxAlertItem> inboxItems;
 }
 
-/// L01 — Leader Home (`docs/13` L01, `docs/11` §3 & §5 read-only operator view).
+/// Leader Home screen.
 class L01LeaderHomeScreen extends ConsumerStatefulWidget {
   const L01LeaderHomeScreen({super.key});
 
@@ -64,11 +67,11 @@ class _L01LeaderHomeScreenState extends ConsumerState<L01LeaderHomeScreen> {
     final monitor = ref.read(orderMonitorProvider);
     final isTamil = ref.read(localeProvider).languageCode == 'ta';
 
-    // Evaluate active orders via Phase 6 monitor cleanly on open
     if (profile.role == Role.leader) {
       await monitor.runOnAppOpen(groupId: profile.groupId);
     }
 
+    final group = await db.getGroupById(profile.groupId);
     final orders = await db.getOrdersForGroup(profile.groupId);
     final members = await db.getMembersForGroup(profile.groupId);
     final workerMembers = members
@@ -108,8 +111,8 @@ class _L01LeaderHomeScreenState extends ConsumerState<L01LeaderHomeScreen> {
             route: '/l/orders/${l.orderId}/payout',
             title: 'Payout ready for quorum',
             reason:
-                'Net ${(l.totalNetPaise / 100).toStringAsFixed(0)} '
-                'rupees awaits approval.',
+                'Net ₹${(l.totalNetPaise / 100).toStringAsFixed(0)} '
+                'awaits approval.',
             suggestedByAgent: false,
           ),
         );
@@ -177,7 +180,6 @@ class _L01LeaderHomeScreenState extends ConsumerState<L01LeaderHomeScreen> {
       );
     }
 
-    // Surface open delay alerts that don't yet have a reassignment card
     if (openAlerts.isNotEmpty && !inbox.any((item) => item.urgencyRank == 0)) {
       for (final alert in openAlerts) {
         final who = nameMap[alert.memberId] ?? 'Member';
@@ -186,7 +188,7 @@ class _L01LeaderHomeScreenState extends ConsumerState<L01LeaderHomeScreen> {
             urgencyRank: 0,
             route: '/l/orders/${alert.orderId}/delay',
             title: '$who is ${alert.daysLate} days behind',
-            reason: 'Forecast finish ${alert.forecastFinish} — open L07 plan.',
+            reason: 'Forecast finish ${alert.forecastFinish} — review plan.',
             suggestedByAgent: true,
             isDanger: true,
           ),
@@ -197,6 +199,7 @@ class _L01LeaderHomeScreenState extends ConsumerState<L01LeaderHomeScreen> {
     inbox.sort((a, b) => a.urgencyRank.compareTo(b.urgencyRank));
 
     return _LeaderHomeSnapshot(
+      village: group?.village,
       activeOrdersCount: activeOrders.length,
       groupProgressPct: pct,
       pendingPayoutsPaise: pendingPayoutPaise,
@@ -236,6 +239,7 @@ class _L01LeaderHomeScreenState extends ConsumerState<L01LeaderHomeScreen> {
     final l10n = KuralviLocalizations.of(context);
     final profile = ref.watch(activeProfileProvider);
     final cloudOnline = ref.watch(cloudAiAvailableProvider);
+    final demoMode = ref.watch(demoModeProvider);
     ref.watch(dataRevisionProvider);
     final isOperator = profile.role == Role.operator;
 
@@ -247,241 +251,212 @@ class _L01LeaderHomeScreenState extends ConsumerState<L01LeaderHomeScreen> {
           _speakOpenSummary(snap);
         }
 
-        final payoutDisplay = snap == null
-            ? '₹0'
-            : '₹${snap.pendingPayoutsPaise ~/ 100}';
+        final payoutPaise = snap?.pendingPayoutsPaise ?? 0;
+        final payoutDisplay = '₹${payoutPaise ~/ 100}';
         final activeMembersLabel = snap == null
             ? '—'
-            : '${snap.totalMembers} '
-                  '(${snap.behindMembersCount} behind)';
+            : '${snap.totalMembers} (${snap.behindMembersCount} behind)';
 
         return KuralviPageScaffold(
-          title: 'L01 · ${l10n.l01Title(profile.name)}',
+          title: l10n.l01Title(profile.name),
           spokenSummary: '${snap?.activeOrdersCount ?? 0} orders active',
           isTabRoot: true,
           isHomeTab: true,
-          extraActions: [
-            if (!isOperator)
-              IconButton(
-                tooltip: l10n.l15Title,
-                onPressed: () => context.push('/l/announce'),
-                icon: const Icon(Icons.campaign_outlined),
-              ),
-          ],
+          showBell: !isOperator,
+          hasUnreadNotifications: (snap?.inboxItems.length ?? 0) > 0,
+          onBellPressed: () => context.push('/l/announce'),
           body: SingleChildScrollView(
-            padding: const EdgeInsets.all(KuralviSpacing.s16),
+            padding: kuralviScreenPadding(context),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Wrap(
-                  spacing: KuralviSpacing.s8,
-                  runSpacing: KuralviSpacing.s4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    Text(
-                      isOperator
-                          ? 'Café Operator (Read-only) · ${profile.groupName}'
-                          : 'Group Leader · ${profile.groupName}',
-                      style: KuralviTypography.caption,
-                    ),
-                    if (!cloudOnline)
-                      Chip(
-                        avatar: const Icon(
-                          Icons.offline_bolt_outlined,
-                          size: 16,
-                        ),
-                        label: Text(l10n.offlineVoiceChip),
-                      ),
-                  ],
+                GreetingCard(
+                  name: profile.name,
+                  shgName: isOperator
+                      ? 'Café Operator · ${profile.groupName}'
+                      : profile.groupName,
+                  village: snap?.village,
+                  greetingOverride: l10n.l01Title(profile.name),
+                  illustration: !cloudOnline
+                      ? StatusPill(
+                          variant: StatusPillVariant.pending,
+                          label: l10n.offlineVoiceChip,
+                        )
+                      : null,
                 ),
                 if (isOperator) ...[
                   const SizedBox(height: KuralviSpacing.s12),
-                  Card(
-                    color: KuralviColors.info100,
-                    child: Padding(
-                      padding: const EdgeInsets.all(KuralviSpacing.s12),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const Text(
-                            'Read-only overview — JanAI Café operator has no '
-                            'approvals or payouts access.',
-                            style: KuralviTypography.body,
-                          ),
-                          const SizedBox(height: KuralviSpacing.s8),
-                          Wrap(
-                            spacing: KuralviSpacing.s8,
-                            runSpacing: KuralviSpacing.s8,
-                            children: [
-                              FilledButton.icon(
-                                onPressed: () =>
-                                    context.push('/l/group/assist'),
-                                icon: const Icon(Icons.edit_note_rounded),
-                                label: Text(l10n.l13Title),
-                              ),
-                              OutlinedButton.icon(
-                                onPressed: () => context.push('/l/sync'),
-                                icon: const Icon(Icons.sync_rounded),
-                                label: Text(l10n.l14Title),
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+                  SectionCard(
+                    title: 'Read-only Overview',
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          'JanAI Café operator has no approvals or payouts access.',
+                          style: KuralviTypography.body,
+                        ),
+                        const SizedBox(height: KuralviSpacing.s12),
+                        Wrap(
+                          spacing: KuralviSpacing.s8,
+                          runSpacing: KuralviSpacing.s8,
+                          children: [
+                            PrimaryButton(
+                              label: l10n.l13Title,
+                              icon: Icons.edit_note_rounded,
+                              fullWidth: false,
+                              onPressed: () => context.push('/l/group/assist'),
+                            ),
+                            SecondaryButton(
+                              label: l10n.l14Title,
+                              icon: Icons.sync_rounded,
+                              fullWidth: false,
+                              onPressed: () => context.push('/l/sync'),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ),
                 ],
                 const SizedBox(height: KuralviSpacing.s12),
-                // 4 KPI Cards (`docs/13` L01)
-                Wrap(
-                  spacing: KuralviSpacing.s8,
-                  runSpacing: KuralviSpacing.s8,
+                Row(
                   children: [
-                    _KpiCard(
-                      title: l10n.l01ActiveOrders,
-                      value: '${snap?.activeOrdersCount ?? 0}',
+                    Expanded(
+                      child: StatTile(
+                        label: l10n.l01ActiveOrders,
+                        value: '${snap?.activeOrdersCount ?? 0}',
+                        backgroundColor: KuralviColors.tintMint,
+                        onTap: () => context.go('/l/orders'),
+                      ),
                     ),
-                    _KpiCard(
-                      title: l10n.l01GroupProgress,
-                      value: '${snap?.groupProgressPct ?? 0}%',
-                      progressFraction: (snap?.groupProgressPct ?? 0) / 100.0,
+                    const SizedBox(width: KuralviSpacing.s12),
+                    Expanded(
+                      child: StatTile(
+                        label: l10n.l01GroupProgress,
+                        value: '${snap?.groupProgressPct ?? 0}%',
+                        backgroundColor: KuralviColors.tintSky,
+                        progress: (snap?.groupProgressPct ?? 0) / 100.0,
+                      ),
                     ),
-                    _KpiCard(
-                      title: l10n.l01PendingPayouts,
-                      value: payoutDisplay,
-                      accentColor: KuralviColors.moneyDue,
+                  ],
+                ),
+                const SizedBox(height: KuralviSpacing.s12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: StatTile(
+                        label: l10n.l01PendingPayouts,
+                        value: payoutDisplay,
+                        backgroundColor: KuralviColors.tintPeach,
+                        isMoneyOwed: true,
+                        numericValue: payoutPaise,
+                        onTap: isOperator
+                            ? null
+                            : () => context.go('/l/payments'),
+                      ),
                     ),
-                    _KpiCard(
-                      title: l10n.l01MembersActive,
-                      value: activeMembersLabel,
+                    const SizedBox(width: KuralviSpacing.s12),
+                    Expanded(
+                      child: StatTile(
+                        label: l10n.l01MembersActive,
+                        value: activeMembersLabel,
+                        backgroundColor: KuralviColors.tintLilac,
+                        onTap: () => context.go('/l/group'),
+                      ),
                     ),
                   ],
                 ),
                 const SizedBox(height: KuralviSpacing.s20),
                 if (!isOperator) ...[
-                  Text('⚠ ${l10n.l01NeedsYou}', style: KuralviTypography.title),
-                  const SizedBox(height: KuralviSpacing.s8),
+                  Text(l10n.l01NeedsYou, style: KuralviTypography.subtitle),
+                  const SizedBox(height: KuralviSpacing.s12),
                   if (snap == null || snap.inboxItems.isEmpty)
-                    const Card(
-                      child: Padding(
-                        padding: EdgeInsets.all(KuralviSpacing.s16),
-                        child: Text(
-                          'All orders on track — no urgent items right now.',
-                          style: KuralviTypography.body,
-                        ),
+                    SectionCard(
+                      child: Text(
+                        'All orders on track — no urgent items right now.',
+                        style: KuralviTypography.body,
                       ),
                     )
                   else
                     for (var i = 0; i < snap.inboxItems.length; i += 1)
                       Padding(
                         padding: const EdgeInsets.only(
-                          bottom: KuralviSpacing.s8,
+                          bottom: KuralviSpacing.s12,
                         ),
-                        child: Card(
+                        child: AlertCard(
                           key: ValueKey<String>('l01_inbox_item_$i'),
-                          color: snap.inboxItems[i].isDanger
-                              ? KuralviColors.danger100
-                              : KuralviColors.primary50,
-                          child: ListTile(
-                            minTileHeight: KuralviSpacing.minTouchLeaderWeb,
-                            leading: Icon(
-                              snap.inboxItems[i].isDanger
-                                  ? Icons.warning_amber_rounded
-                                  : Icons.auto_awesome_rounded,
-                              color: snap.inboxItems[i].isDanger
-                                  ? KuralviColors.danger500
-                                  : KuralviColors.primary700,
-                            ),
-                            title: Wrap(
-                              spacing: KuralviSpacing.s8,
-                              runSpacing: KuralviSpacing.s4,
-                              crossAxisAlignment: WrapCrossAlignment.center,
-                              children: [
-                                Text(
-                                  snap.inboxItems[i].title,
-                                  style: KuralviTypography.body.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                  ),
-                                ),
-                                if (snap.inboxItems[i].suggestedByAgent)
-                                  Text(
-                                    l10n.suggestedByKuralvi,
-                                    style: KuralviTypography.caption.copyWith(
-                                      color: KuralviColors.primary700,
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                              ],
-                            ),
-                            subtitle: Text(
-                              snap.inboxItems[i].reason,
-                              style: KuralviTypography.caption,
-                            ),
-                            trailing: const Icon(Icons.chevron_right_rounded),
-                            onTap: () => context.push(snap.inboxItems[i].route),
-                          ),
+                          leadingIcon: snap.inboxItems[i].isDanger
+                              ? Icons.warning_amber_rounded
+                              : Icons.auto_awesome_rounded,
+                          title: snap.inboxItems[i].title,
+                          body: snap.inboxItems[i].suggestedByAgent
+                              ? '${l10n.suggestedByKuralvi} · ${snap.inboxItems[i].reason}'
+                              : snap.inboxItems[i].reason,
+                          onTap: () => context.push(snap.inboxItems[i].route),
                         ),
                       ),
-                  const SizedBox(height: KuralviSpacing.s16),
-                  const Text('Quick Actions', style: KuralviTypography.title),
                   const SizedBox(height: KuralviSpacing.s8),
-                  Wrap(
-                    spacing: KuralviSpacing.s8,
-                    runSpacing: KuralviSpacing.s8,
-                    children: [
-                      _TileButton(
-                        icon: Icons.mic_rounded,
-                        label: l10n.l02Title,
-                        onTap: () => context.push('/l/intake'),
-                      ),
-                      _TileButton(
-                        icon: Icons.inventory_2_outlined,
-                        label: l10n.l12Title,
-                        onTap: () => context.push('/l/orders'),
-                      ),
-                      _TileButton(
-                        icon: Icons.group_outlined,
-                        label: l10n.l10Title,
-                        onTap: () => context.push('/l/group'),
-                      ),
-                      _TileButton(
-                        icon: Icons.edit_note_rounded,
-                        label: l10n.l13Title,
-                        onTap: () => context.push('/l/group/assist'),
-                      ),
-                      _TileButton(
-                        icon: Icons.sync_rounded,
-                        label: l10n.l14Title,
-                        onTap: () => context.push('/l/sync'),
-                      ),
-                    ],
+                  SectionCard(
+                    title: 'Quick Actions',
+                    child: Wrap(
+                      spacing: KuralviSpacing.s8,
+                      runSpacing: KuralviSpacing.s8,
+                      children: [
+                        _TileButton(
+                          icon: Icons.mic_rounded,
+                          label: l10n.l02Title,
+                          onTap: () => context.push('/l/intake'),
+                        ),
+                        _TileButton(
+                          icon: Icons.inventory_2_outlined,
+                          label: l10n.l12Title,
+                          onTap: () => context.go('/l/orders'),
+                        ),
+                        _TileButton(
+                          icon: Icons.group_outlined,
+                          label: l10n.l10Title,
+                          onTap: () => context.go('/l/group'),
+                        ),
+                        _TileButton(
+                          icon: Icons.edit_note_rounded,
+                          label: l10n.l13Title,
+                          onTap: () => context.push('/l/group/assist'),
+                        ),
+                        _TileButton(
+                          icon: Icons.sync_rounded,
+                          label: l10n.l14Title,
+                          onTap: () => context.push('/l/sync'),
+                        ),
+                      ],
+                    ),
                   ),
-                  const SizedBox(height: KuralviSpacing.s16),
-                  const Text('Roadmap Modules', style: KuralviTypography.title),
-                  const SizedBox(height: KuralviSpacing.s8),
-                  Wrap(
-                    spacing: KuralviSpacing.s8,
-                    runSpacing: KuralviSpacing.s8,
-                    children: [
-                      for (final label in const [
-                        'Sales & Buyers',
-                        'Inventory',
-                        'Loans',
-                        'Meetings',
-                      ])
-                        _RoadmapSoonTile(
-                          label: label,
-                          soonLabel: l10n.l01SoonBadge,
-                        ),
-                    ],
+                  const SizedBox(height: KuralviSpacing.s12),
+                  SectionCard(
+                    title: 'Roadmap Modules',
+                    child: Wrap(
+                      spacing: KuralviSpacing.s8,
+                      runSpacing: KuralviSpacing.s8,
+                      children: [
+                        for (final label in const [
+                          'Sales & Buyers',
+                          'Inventory',
+                          'Loans',
+                          'Meetings',
+                        ])
+                          StatusPill(
+                            variant: StatusPillVariant.pending,
+                            label: '$label · ${l10n.l01SoonBadge}',
+                          ),
+                      ],
+                    ),
                   ),
                 ],
-                if (kDebugMode) ...[
+                if (demoMode) ...[
                   const SizedBox(height: KuralviSpacing.s16),
-                  OutlinedButton.icon(
+                  SecondaryButton(
+                    icon: Icons.science_outlined,
+                    label: 'Demo Simulation Menu',
                     onPressed: () => context.push('/debug/sim'),
-                    icon: const Icon(Icons.science_outlined),
-                    label: const Text('Demo Simulation Menu (Debug)'),
                   ),
                 ],
               ],
@@ -489,49 +464,6 @@ class _L01LeaderHomeScreenState extends ConsumerState<L01LeaderHomeScreen> {
           ),
         );
       },
-    );
-  }
-}
-
-class _KpiCard extends StatelessWidget {
-  const _KpiCard({
-    required this.title,
-    required this.value,
-    this.progressFraction,
-    this.accentColor,
-  });
-
-  final String title;
-  final String value;
-  final double? progressFraction;
-  final Color? accentColor;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: 158,
-      child: Card(
-        child: Padding(
-          padding: const EdgeInsets.all(KuralviSpacing.s12),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: KuralviTypography.caption),
-              const SizedBox(height: KuralviSpacing.s4),
-              Text(
-                value,
-                style: KuralviTypography.title.copyWith(
-                  color: accentColor ?? KuralviColors.primary700,
-                ),
-              ),
-              if (progressFraction != null) ...[
-                const SizedBox(height: KuralviSpacing.s8),
-                LinearProgressIndicator(value: progressFraction),
-              ],
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
@@ -550,24 +482,14 @@ class _TileButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return ActionChip(
-      avatar: Icon(icon, color: KuralviColors.primary700, size: 18),
+      avatar: Icon(icon, color: KuralviColors.primary, size: 18),
       label: Text(label),
+      backgroundColor: KuralviColors.primaryLight,
+      side: const BorderSide(color: KuralviColors.border),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(KuralviSpacing.radiusPill),
+      ),
       onPressed: onTap,
-    );
-  }
-}
-
-class _RoadmapSoonTile extends StatelessWidget {
-  const _RoadmapSoonTile({required this.label, required this.soonLabel});
-
-  final String label;
-  final String soonLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    return Chip(
-      backgroundColor: KuralviColors.primary50,
-      label: Text('$label · $soonLabel'),
     );
   }
 }

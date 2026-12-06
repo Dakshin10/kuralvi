@@ -17,14 +17,14 @@ class M06EarningsPlaceholderScreen extends ConsumerWidget {
     final l10n = KuralviLocalizations.of(context);
     final profile = ref.watch(activeProfileProvider);
     return KuralviPageScaffold(
-      title: 'M06 · ${l10n.m03TileEarnings}',
+      title: l10n.m03TileEarnings,
       isTabRoot: true,
       spokenSummary: '${l10n.m03TileEarnings}. ${l10n.roadmapBanner}',
       body: ListView(
-        padding: const EdgeInsets.all(KuralviSpacing.s16),
+        padding: kuralviScreenPadding(context),
         children: [
           RoadmapBanner(
-            title: 'M06 · ${l10n.m03TileEarnings} (Phase 8)',
+            title: l10n.m03TileEarnings,
             subtitle: '${profile.name}: ${l10n.simulatedDisclosure}',
           ),
         ],
@@ -42,12 +42,12 @@ class M07WhyPlaceholderScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = KuralviLocalizations.of(context);
     return KuralviPageScaffold(
-      title: 'M07 · ${l10n.whyQuestion}',
+      title: l10n.whyQuestion,
       spokenSummary: l10n.roadmapBanner,
       body: Padding(
-        padding: const EdgeInsets.all(KuralviSpacing.s16),
+        padding: kuralviScreenPadding(context),
         child: RoadmapBanner(
-          title: 'M07 · Line explanation ($lineId)',
+          title: '${l10n.whyQuestion} ($lineId)',
           subtitle: l10n.roadmapBanner,
         ),
       ),
@@ -64,12 +64,12 @@ class M08DisputePlaceholderScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = KuralviLocalizations.of(context);
     return KuralviPageScaffold(
-      title: 'M08 · Raise a problem',
+      title: 'Raise a problem',
       spokenSummary: l10n.roadmapBanner,
       body: Padding(
-        padding: const EdgeInsets.all(KuralviSpacing.s16),
+        padding: kuralviScreenPadding(context),
         child: RoadmapBanner(
-          title: 'M08 · Dispute ($lineId)',
+          title: 'Dispute ($lineId)',
           subtitle: l10n.roadmapBanner,
         ),
       ),
@@ -86,12 +86,12 @@ class M09AgreePlaceholderScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final l10n = KuralviLocalizations.of(context);
     return KuralviPageScaffold(
-      title: 'M09 · ${l10n.m03AgreePayoutCard}',
+      title: l10n.m03AgreePayoutCard,
       spokenSummary: l10n.roadmapBanner,
       body: Padding(
-        padding: const EdgeInsets.all(KuralviSpacing.s16),
+        padding: kuralviScreenPadding(context),
         child: RoadmapBanner(
-          title: 'M09 · Payout agreement ($ledgerId)',
+          title: '${l10n.m03AgreePayoutCard} ($ledgerId)',
           subtitle: l10n.roadmapBanner,
         ),
       ),
@@ -112,12 +112,12 @@ class L09PayoutPlaceholderScreen extends ConsumerWidget {
     final role = ref.watch(activeProfileProvider).role;
     final isApprover = role == Role.approver;
     return KuralviPageScaffold(
-      title: 'L09 · ${l10n.quorumTitle} ($orderId)',
+      title: '${l10n.quorumTitle} ($orderId)',
       spokenSummary: isApprover
           ? 'Approver mode: Approve or Reject with reason'
           : l10n.roadmapBanner,
       body: ListView(
-        padding: const EdgeInsets.all(KuralviSpacing.s16),
+        padding: kuralviScreenPadding(context),
         children: [
           if (isApprover) ...[
             const Card(
@@ -133,8 +133,7 @@ class L09PayoutPlaceholderScreen extends ConsumerWidget {
                     ),
                     SizedBox(height: KuralviSpacing.s8),
                     Text(
-                      'Approve / Reject with reason only — editing disabled '
-                      '(Phase 8 full quorum release).',
+                      'Approve / Reject with reason only — editing disabled.',
                       style: KuralviTypography.body,
                     ),
                   ],
@@ -144,7 +143,7 @@ class L09PayoutPlaceholderScreen extends ConsumerWidget {
             const SizedBox(height: KuralviSpacing.s12),
           ],
           RoadmapBanner(
-            title: 'L09 · Payout Approval ($orderId)',
+            title: 'Payout Approval ($orderId)',
             subtitle: l10n.roadmapBanner,
           ),
         ],

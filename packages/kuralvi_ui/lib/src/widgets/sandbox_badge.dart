@@ -29,9 +29,9 @@ class SandboxBadge extends StatelessWidget {
           vertical: KuralviSpacing.s4,
         ),
         decoration: BoxDecoration(
-          color: KuralviColors.warning100,
-          borderRadius: BorderRadius.circular(KuralviSpacing.radiusChip),
-          border: Border.all(color: KuralviColors.warning500),
+          color: KuralviColors.accentLight,
+          borderRadius: BorderRadius.circular(KuralviSpacing.radiusPill),
+          border: Border.all(color: KuralviColors.accent.withValues(alpha: 0.45)),
         ),
         child: Text.rich(
           TextSpan(

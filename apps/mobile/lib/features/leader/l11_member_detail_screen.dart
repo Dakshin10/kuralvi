@@ -194,12 +194,12 @@ class _L11MemberDetailScreenState extends ConsumerState<L11MemberDetailScreen> {
         final m = data?.member;
 
         return KuralviPageScaffold(
-          title: 'L11 · ${m?.displayName ?? l10n.l11Title}',
+          title: m?.displayName ?? l10n.l11Title,
           spokenSummary: m == null
               ? l10n.l11Title
               : '${m.displayName}, capacity ${m.dailyRateUnits} per day',
           body: ListView(
-            padding: const EdgeInsets.all(KuralviSpacing.s16),
+            padding: kuralviScreenPadding(context),
             children: [
               if (m == null)
                 const Card(

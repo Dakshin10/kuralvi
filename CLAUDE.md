@@ -23,5 +23,5 @@ Read `docs/README.md` and the relevant module docs in `docs/` before writing any
 - **Every simulated integration** (OTP, UPI, SMS/WhatsApp, LokOS) must be explicitly labelled `"Simulated"` or `"Sandbox"` in code and UI.
 - **Package dependency rules (`docs/24-project-structure.md`):**
   - `kuralvi_domain` imports nothing (pure Dart, no Flutter).
-  - `apps/dashboard_web` must never import `sherpa_onnx`, `flutter_gemma`, `drift` native libs, or `workmanager`.
+  - `apps/dashboard_web` (React + TypeScript) must never import server-side AI SDKs (`groq-sdk`, `openai`), database drivers (`pg`, `sqlite3`, `better-sqlite3`), `firebase-admin`, or secrets.
 - **Tests first.** Write the tests listed in `docs/18-build-plan-and-tests.md` before implementing, and **run the full suite** (`dart analyze`, `flutter test`, `uv run pytest`, dependency & secret checks) before declaring any task done.
