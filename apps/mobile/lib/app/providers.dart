@@ -178,6 +178,10 @@ final suggestedAllocationsByOrderProvider =
       (ref) => const <String, List<Allocation>>{},
     );
 
+final queuedPaymentIdsProvider = StateProvider<Set<String>>(
+  (ref) => const <String>{},
+);
+
 /// Orders whose assigned members were notified since the allocation was last
 /// approved. Session-only UI state; the messages themselves live in the
 /// repository.
