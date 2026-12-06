@@ -8,8 +8,6 @@ import 'package:kuralvi_l10n/kuralvi_l10n.dart';
 import 'package:kuralvi_mobile/app/bootstrap.dart';
 import 'package:kuralvi_mobile/app/demo_config.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
-import 'package:kuralvi_mobile/data/repositories/repositories.dart';
-import 'package:kuralvi_mobile/features/member/m03_home_screen.dart';
 import 'package:kuralvi_mobile/core/auth/argon2id.dart';
 import 'package:kuralvi_mobile/core/auth/offline_join_bundle.dart';
 import 'package:kuralvi_mobile/core/db/kuralvi_database.dart';
@@ -17,6 +15,8 @@ import 'package:kuralvi_mobile/core/notifications/notification_scheduler.dart';
 import 'package:kuralvi_mobile/core/oplog/op_writer.dart';
 import 'package:kuralvi_mobile/core/voice/stt/stt_engine.dart';
 import 'package:kuralvi_mobile/core/voice/tts/tts_engine.dart';
+import 'package:kuralvi_mobile/data/repositories/repositories.dart';
+import 'package:kuralvi_mobile/features/member/m03_home_screen.dart';
 import 'package:kuralvi_mobile/features/shared/s04_voice_consent_screen.dart';
 import 'package:kuralvi_mobile/features/shared/s06_mic_test_screen.dart';
 import 'package:kuralvi_ui/kuralvi_ui.dart';
@@ -419,7 +419,7 @@ void main() {
         expect(container.read(lastSpokenTextProvider), contains('பை'));
 
         // 2. Report progress via M04 voice ("இன்று 15 பைகள் முடித்தேன்")
-        await tester.tap(find.byType(ProgressCard).first);
+        await tester.tap(find.byKey(const Key('m03_report_btn_ord_bags')));
         await tester.pumpAndSettle();
 
         await tester.enterText(

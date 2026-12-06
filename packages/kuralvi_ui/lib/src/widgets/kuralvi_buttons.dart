@@ -69,11 +69,18 @@ class PrimaryButton extends StatelessWidget {
     );
 
     final button = icon != null && !isLoading
-        ? FilledButton.icon(
+        ? FilledButton(
             onPressed: onPressed,
             style: style,
-            icon: Icon(icon, size: 20),
-            label: child,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(icon, size: 20),
+                const SizedBox(width: KuralviSpacing.s8),
+                Flexible(child: child),
+              ],
+            ),
           )
         : FilledButton(
             onPressed: isLoading ? null : onPressed,
