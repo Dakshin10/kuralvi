@@ -29,6 +29,7 @@ import 'package:kuralvi_mobile/features/leader/l19_payments_screen.dart';
 import 'package:kuralvi_mobile/features/member/m01_profile_picker_screen.dart';
 import 'package:kuralvi_mobile/features/member/m03_home_screen.dart';
 import 'package:kuralvi_mobile/features/member/m04_report_progress_screen.dart';
+import 'package:kuralvi_mobile/features/member/m05_my_work_screen.dart';
 import 'package:kuralvi_mobile/features/member/m06_my_earnings_screen.dart';
 import 'package:kuralvi_mobile/features/member/m07_why_amount_screen.dart';
 import 'package:kuralvi_mobile/features/member/m08_dispute_screen.dart';
@@ -205,7 +206,7 @@ GoRouter createKuralviRouter(WidgetRef ref, {String initialLocation = '/s01'}) {
             routes: [
               GoRoute(
                 path: '/m/work',
-                builder: (_, __) => const M04ReportProgressScreen(),
+                builder: (_, __) => const M05MyWorkScreen(),
                 routes: [
                   GoRoute(
                     path: ':orderId/report',

@@ -28,6 +28,7 @@ import 'package:kuralvi_mobile/features/leader/l19_payments_screen.dart';
 import 'package:kuralvi_mobile/features/member/m01_profile_picker_screen.dart';
 import 'package:kuralvi_mobile/features/member/m03_home_screen.dart';
 import 'package:kuralvi_mobile/features/member/m04_report_progress_screen.dart';
+import 'package:kuralvi_mobile/features/member/m05_my_work_screen.dart';
 import 'package:kuralvi_mobile/features/member/m06_my_earnings_screen.dart';
 import 'package:kuralvi_mobile/features/member/m07_why_amount_screen.dart';
 import 'package:kuralvi_mobile/features/member/m08_dispute_screen.dart';
@@ -182,7 +183,7 @@ void main() {
         ('/help', S08HelpScreen),
         ('/m01', M01ProfilePickerScreen),
         ('/m/home', M03HomeScreen),
-        ('/m/work', M04ReportProgressScreen),
+        ('/m/work', M05MyWorkScreen),
         ('/m/work/ord_1/report', M04ReportProgressScreen),
         ('/m/speak?intent=report', M05VoiceCaptureScreen),
         ('/m/earnings', M06MyEarningsScreen),
@@ -373,7 +374,7 @@ void main() {
           key: ValueKey('fab_work_scope'),
           child: KuralviMobileApp(
             key: ValueKey('fab_work_app'),
-            initialLocation: '/m/work',
+            initialLocation: '/m/work/ord_1/report',
           ),
         ),
       );

@@ -8,6 +8,7 @@ import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/core/db/kuralvi_database.dart';
 import 'package:kuralvi_mobile/data/repositories/mock_kuralvi_repository.dart';
 import 'package:kuralvi_mobile/features/member/m04_report_progress_screen.dart';
+import 'package:kuralvi_mobile/features/member/m05_my_work_screen.dart';
 import 'package:kuralvi_mobile/features/member/m06_my_earnings_screen.dart';
 import 'package:kuralvi_mobile/features/member/m10_messages_screen.dart';
 import 'package:kuralvi_ui/kuralvi_ui.dart';
@@ -169,7 +170,7 @@ void main() {
   });
 
   for (final entry in <(String, Type)>[
-    ('m03_tile_work', M04ReportProgressScreen),
+    ('m03_tile_work', M05MyWorkScreen),
     ('m03_tile_report', M04ReportProgressScreen),
     ('m03_tile_earnings', M06MyEarningsScreen),
     ('m03_tile_messages', M10MessagesScreen),
