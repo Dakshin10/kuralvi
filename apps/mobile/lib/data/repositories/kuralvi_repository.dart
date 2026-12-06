@@ -90,5 +90,13 @@ abstract interface class KuralviRepository {
     required String body,
   });
 
+  Future<void> markMessageRead(String messageId);
+
+  Future<Message> sendMemberReply({
+    required String memberId,
+    required String senderName,
+    required String body,
+  });
+
   Future<void> resetDemoData();
 }

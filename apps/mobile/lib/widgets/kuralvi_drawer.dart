@@ -303,7 +303,9 @@ class KuralviDrawer extends ConsumerWidget {
                       child: _DrawerTile(
                         icon: Icons.description_outlined,
                         tint: KuralviColors.tintSky,
-                        title: KuralviLocalizations.of(context).m11Title,
+                        title: isTa
+                            ? KuralviLocalizations.of(context).m11Title
+                            : 'My records (savings & loans)',
                         onTap: () => navigateTo('/m/records'),
                       ),
                     ),
@@ -327,7 +329,9 @@ class KuralviDrawer extends ConsumerWidget {
                         _DrawerTile(
                           icon: Icons.help_outline_rounded,
                           tint: KuralviColors.tintLilac,
-                          title: 'Help (video tips)',
+                          title: (isLeader || isOperator)
+                              ? 'Help (video tips)'
+                              : 'Help (short video tips)',
                           onTap: () => navigateTo('/help'),
                         ),
                         const Divider(height: 1, color: KuralviColors.border),
@@ -368,20 +372,28 @@ class KuralviDrawer extends ConsumerWidget {
                       padding: EdgeInsets.zero,
                       child: Column(
                         children: [
-                          _DrawerTile(
-                            icon: Icons.science_outlined,
-                            tint: KuralviColors.tintPeach,
-                            title: 'Demo simulation',
-                            onTap: () => navigateTo('/debug/sim'),
-                          ),
-                          const Divider(height: 1, color: KuralviColors.border),
-                          _DrawerTile(
-                            icon: Icons.widgets_outlined,
-                            tint: KuralviColors.tintLilac,
-                            title: 'Component gallery',
-                            onTap: () => navigateTo('/gallery'),
-                          ),
-                          const Divider(height: 1, color: KuralviColors.border),
+                          if (isLeader || isOperator) ...[
+                            _DrawerTile(
+                              icon: Icons.science_outlined,
+                              tint: KuralviColors.tintPeach,
+                              title: 'Demo simulation',
+                              onTap: () => navigateTo('/debug/sim'),
+                            ),
+                            const Divider(
+                              height: 1,
+                              color: KuralviColors.border,
+                            ),
+                            _DrawerTile(
+                              icon: Icons.widgets_outlined,
+                              tint: KuralviColors.tintLilac,
+                              title: 'Component gallery',
+                              onTap: () => navigateTo('/gallery'),
+                            ),
+                            const Divider(
+                              height: 1,
+                              color: KuralviColors.border,
+                            ),
+                          ],
                           _DrawerTile(
                             icon: Icons.switch_account_outlined,
                             tint: KuralviColors.tintSky,

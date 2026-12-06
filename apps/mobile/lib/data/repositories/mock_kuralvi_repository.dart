@@ -714,6 +714,62 @@ final class MockKuralviRepository implements KuralviRepository {
   }
 
   @override
+  Future<void> markMessageRead(String messageId) async {
+    final snap = await _ensureLoaded();
+    var changed = false;
+    final updated = snap.messages.map((m) {
+      if (m.id == messageId && !m.isRead) {
+        changed = true;
+        return m.copyWith(isRead: true);
+      }
+      return m;
+    }).toList(growable: false);
+    if (!changed) return;
+    await _persist(
+      KuralviDemoSnapshot(
+        shg: snap.shg,
+        members: snap.members,
+        orders: snap.orders,
+        progressReports: snap.progressReports,
+        payments: snap.payments,
+        messages: updated,
+        activity: snap.activity,
+      ),
+    );
+  }
+
+  @override
+  Future<Message> sendMemberReply({
+    required String memberId,
+    required String senderName,
+    required String body,
+  }) async {
+    final snap = await _ensureLoaded();
+    final now = _now();
+    final reply = Message(
+      id: 'msg_reply_${memberId}_${now.millisecondsSinceEpoch}',
+      senderName: senderName,
+      recipientMemberId: memberId,
+      body: body,
+      sentAt: now,
+      isRead: true,
+      kind: MessageKind.direct,
+    );
+    await _persist(
+      KuralviDemoSnapshot(
+        shg: snap.shg,
+        members: snap.members,
+        orders: snap.orders,
+        progressReports: snap.progressReports,
+        payments: snap.payments,
+        messages: [reply, ...snap.messages],
+        activity: snap.activity,
+      ),
+    );
+    return reply;
+  }
+
+  @override
   Future<bool> completeOrder(String orderId) async {
     final snap = await _ensureLoaded();
     final idx = snap.orders.indexWhere((o) => o.id == orderId);
