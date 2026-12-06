@@ -112,6 +112,11 @@ abstract final class KuralviTypography {
     color: KuralviColors.onPrimary,
   );
 
+  /// Disables Google Fonts network fetching (for offline tests).
+  static void disableRuntimeFetching() {
+    GoogleFonts.config.allowRuntimeFetching = false;
+  }
+
   /// Resolves a [TextStyle] with `google_fonts` NotoSans + NotoSansTamil
   /// fallback when runtime fetching is enabled, falling back safely to the
   /// bundled offline NotoSans / NotoSansTamil font assets when offline/in tests.

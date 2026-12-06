@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kuralvi_api/kuralvi_api.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart' as dom;
+import 'package:kuralvi_l10n/kuralvi_l10n.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/shells.dart';
 import 'package:kuralvi_mobile/core/agent/tools.dart';
@@ -302,6 +303,7 @@ class _L08LedgerDisputesScreenState
 
   @override
   Widget build(BuildContext context) {
+    final l10n = KuralviLocalizations.of(context);
     ref.watch(dataRevisionProvider);
 
     return FutureBuilder<_L08Snapshot?>(

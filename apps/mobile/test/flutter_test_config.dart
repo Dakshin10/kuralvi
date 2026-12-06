@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:google_fonts/google_fonts.dart';
+import 'package:kuralvi_ui/kuralvi_ui.dart';
 
 Future<void> testExecutable(FutureOr<void> Function() testMain) async {
-  GoogleFonts.config.allowRuntimeFetching = false;
+  KuralviTypography.disableRuntimeFetching();
   await testMain();
 }

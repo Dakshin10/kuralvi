@@ -24,17 +24,23 @@ class SectionCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: padding,
       decoration: BoxDecoration(
-        color: KuralviColors.surface,
         borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
-        border: Border.all(color: KuralviColors.border),
         boxShadow: KuralviSpacing.cardShadow,
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
+      child: Material(
+        color: KuralviColors.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
+          side: const BorderSide(color: KuralviColors.border),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: Padding(
+          padding: padding,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
           if (title != null || actionLabel != null) ...[
             Row(
               children: [
@@ -63,7 +69,9 @@ class SectionCard extends StatelessWidget {
             const SizedBox(height: KuralviSpacing.s8),
           ],
           child,
-        ],
+            ],
+          ),
+        ),
       ),
     );
   }

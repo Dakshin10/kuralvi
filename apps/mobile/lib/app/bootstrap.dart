@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -24,6 +26,11 @@ class _KuralviMobileAppState extends ConsumerState<KuralviMobileApp> {
   void initState() {
     super.initState();
     _router = createKuralviRouter(ref, initialLocation: widget.initialLocation);
+    final repo = ref.read(kuralviRepositoryProvider);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(repo.getShg().then<void>((_) {}, onError: (_) {}));
+    });
   }
 
   @override

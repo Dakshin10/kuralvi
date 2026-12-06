@@ -86,11 +86,15 @@ class StatusPill extends StatelessWidget {
                 : fg,
           ),
           const SizedBox(width: KuralviSpacing.s4),
-          Text(
-            displayText,
-            style: KuralviTypography.caption.copyWith(
-              color: fg,
-              fontWeight: FontWeight.w700,
+          Flexible(
+            child: Text(
+              displayText,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: KuralviTypography.caption.copyWith(
+                color: fg,
+                fontWeight: FontWeight.w700,
+              ),
             ),
           ),
         ],

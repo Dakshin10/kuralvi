@@ -277,13 +277,18 @@ class _L01LeaderHomeScreenState extends ConsumerState<L01LeaderHomeScreen> {
                       : profile.groupName,
                   village: snap?.village,
                   greetingOverride: l10n.l01Title(profile.name),
-                  illustration: !cloudOnline
-                      ? StatusPill(
-                          variant: StatusPillVariant.pending,
-                          label: l10n.offlineVoiceChip,
-                        )
-                      : null,
+                  illustration: MemberAvatar(name: profile.name, size: 48),
                 ),
+                if (!cloudOnline) ...[
+                  const SizedBox(height: KuralviSpacing.s8),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: StatusPill(
+                      variant: StatusPillVariant.pending,
+                      label: l10n.offlineVoiceChip,
+                    ),
+                  ),
+                ],
                 if (isOperator) ...[
                   const SizedBox(height: KuralviSpacing.s12),
                   SectionCard(

@@ -56,7 +56,7 @@ class GreetingCard extends StatelessWidget {
           ),
           if (illustration != null) ...[
             const SizedBox(width: KuralviSpacing.s12),
-            illustration!,
+            Flexible(flex: 0, child: illustration!),
           ],
         ],
       ),

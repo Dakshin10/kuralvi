@@ -20,6 +20,8 @@ import 'package:kuralvi_mobile/core/voice/cloud_ai_adapters.dart';
 import 'package:kuralvi_mobile/core/voice/nlu/nlu_router.dart';
 import 'package:kuralvi_mobile/core/voice/stt/stt_engine.dart';
 import 'package:kuralvi_mobile/core/voice/tts/tts_engine.dart';
+import 'package:kuralvi_mobile/data/models/models.dart';
+import 'package:kuralvi_mobile/data/repositories/repositories.dart';
 import 'package:kuralvi_ui/kuralvi_ui.dart';
 
 final class ActiveProfile {
@@ -259,6 +261,66 @@ final consentServiceProvider = Provider<ConsentService>((ref) {
 
 final roleScopedRepoProvider = Provider<RoleScopedRepository>((ref) {
   return RoleScopedRepository(db: ref.watch(appDbProvider));
+});
+
+final demoSnapshotStoreProvider = Provider<DemoSnapshotStore>((ref) {
+  return DatabaseSnapshotStore(ref.watch(appDbProvider));
+});
+
+final kuralviRepositoryProvider = Provider<KuralviRepository>((ref) {
+  return MockKuralviRepository(
+    store: ref.watch(demoSnapshotStoreProvider),
+    nowProvider: ref.watch(nowProvider),
+  );
+});
+
+final shgProvider = FutureProvider<Shg>((ref) {
+  ref.watch(dataRevisionProvider);
+  return ref.watch(kuralviRepositoryProvider).getShg();
+});
+
+final membersProvider = FutureProvider<List<Member>>((ref) {
+  ref.watch(dataRevisionProvider);
+  return ref.watch(kuralviRepositoryProvider).getMembers();
+});
+
+final ordersProvider = FutureProvider.family<List<Order>, KuralviOrderStatus?>(
+  (ref, status) {
+    ref.watch(dataRevisionProvider);
+    return ref.watch(kuralviRepositoryProvider).getOrders(status: status);
+  },
+);
+
+final paymentsProvider = FutureProvider.family<List<Payment>, String?>((
+  ref,
+  orderId,
+) {
+  ref.watch(dataRevisionProvider);
+  return ref.watch(kuralviRepositoryProvider).getPayments(orderId: orderId);
+});
+
+final leaderActivityProvider = FutureProvider<List<ActivityItem>>((ref) {
+  ref.watch(dataRevisionProvider);
+  return ref.watch(kuralviRepositoryProvider).getActivity();
+});
+
+final memberMessagesProvider = FutureProvider.family<List<Message>, String>((
+  ref,
+  memberId,
+) {
+  ref.watch(dataRevisionProvider);
+  return ref.watch(kuralviRepositoryProvider).getMessages(memberId);
+});
+
+final orderDelayAlertsProvider =
+    FutureProvider.family<List<OrderDelayAlert>, String>((ref, orderId) {
+      ref.watch(dataRevisionProvider);
+      return ref.watch(kuralviRepositoryProvider).delayAlerts(orderId);
+    });
+
+final shgDashboardMetricsProvider = FutureProvider<ShgDashboardMetrics>((ref) {
+  ref.watch(dataRevisionProvider);
+  return ref.watch(kuralviRepositoryProvider).getDashboardMetrics();
 });
 
 final approvalGateProvider = Provider<ApprovalGate>((ref) {

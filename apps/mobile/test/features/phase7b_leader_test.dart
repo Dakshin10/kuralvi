@@ -272,10 +272,16 @@ void main() {
           find.byKey(const Key('l02_disambiguate_banner')),
           findsOneWidget,
         );
+        await tester.ensureVisible(
+          find.byKey(const Key('l02_set_buyer_price_btn')),
+        );
         await tester.tap(find.byKey(const Key('l02_set_buyer_price_btn')));
         await tester.pumpAndSettle();
 
         // Simulate low-confidence check shows amber "Did I hear right?"
+        await tester.ensureVisible(
+          find.byKey(const Key('l02_simulate_low_conf_btn')),
+        );
         await tester.tap(find.byKey(const Key('l02_simulate_low_conf_btn')));
         await tester.pumpAndSettle();
         expect(
@@ -431,6 +437,11 @@ void main() {
         expect(find.textContaining('Jaya'), findsAtLeastNWidgets(1));
 
         // Tap Needs You card -> opens L07 Delay & Reassignment
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('l01_inbox_item_0')),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
         await tester.tap(find.byKey(const Key('l01_inbox_item_0')));
         await tester.pumpAndSettle();
         expect(find.byType(L07DelayReassignmentScreen), findsOneWidget);
@@ -817,6 +828,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('m03_approver_card')), findsOneWidget);
+      await Scrollable.ensureVisible(
+        tester.element(find.byKey(const Key('m03_approver_card'))),
+        alignment: 0.2,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('m03_approver_card')));
       await tester.pumpAndSettle();
       expect(find.byType(L09PayoutApprovalScreen), findsOneWidget);

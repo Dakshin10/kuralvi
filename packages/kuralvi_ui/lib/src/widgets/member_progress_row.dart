@@ -42,28 +42,32 @@ class MemberProgressRow extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
+                SizedBox(
+                  width: double.infinity,
+                  child: Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: KuralviSpacing.s8,
+                    runSpacing: KuralviSpacing.s4,
+                    children: [
+                      Text(
                         name,
                         style: KuralviTypography.subtitle,
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                    ),
-                    const SizedBox(width: KuralviSpacing.s8),
-                    Text(
-                      '$done / $assigned · $pct%',
-                      style: KuralviTypography.label.copyWith(
-                        color: isBehind
-                            ? KuralviColors.warning500
-                            : KuralviColors.primary,
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                      Text(
+                        '$done / $assigned · $pct%',
+                        style: KuralviTypography.label.copyWith(
+                          color: isBehind
+                              ? KuralviColors.warning500
+                              : KuralviColors.primary,
+                          fontWeight: FontWeight.w700,
+                          fontFeatures: const [FontFeature.tabularFigures()],
+                        ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
                 if (subtitle != null && subtitle!.isNotEmpty) ...[
                   const SizedBox(height: 2),

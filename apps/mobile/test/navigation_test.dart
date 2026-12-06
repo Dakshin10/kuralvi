@@ -285,20 +285,47 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(tester.takeException(), isNull);
       expect(find.byType(ComponentGalleryScreen), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.byType(GreetingCard),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.byType(GreetingCard), findsOneWidget);
+      await tester.scrollUntilVisible(
+        find.text('Pending Payouts (> 0)'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.byType(StatTile), findsAtLeastNWidgets(4));
+      await tester.scrollUntilVisible(
+        find.text('Paid'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.byType(StatusPill), findsAtLeastNWidgets(5));
+      await tester.scrollUntilVisible(
+        find.byType(PinPad),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('kDemoMode gates demo links and centre FAB hides on /m/work', (
       tester,
     ) async {
+      await tester.binding.setSurfaceSize(const Size(360, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
       expect(kDemoMode, isFalse);
 
       // With default kDemoMode = false, S01 hides Demo Sim button
       await tester.pumpWidget(
         const ProviderScope(
-          child: KuralviMobileApp(initialLocation: '/s01'),
+          key: ValueKey('demo_off_scope'),
+          child: KuralviMobileApp(
+            key: ValueKey('demo_off_app'),
+            initialLocation: '/s01',
+          ),
         ),
       );
       await tester.pumpAndSettle();
@@ -307,11 +334,20 @@ void main() {
       // With demoModeProvider = true, S01 shows Demo Sim button
       await tester.pumpWidget(
         ProviderScope(
+          key: const ValueKey('demo_on_scope'),
           overrides: [demoModeProvider.overrideWith((ref) => true)],
-          child: const KuralviMobileApp(initialLocation: '/s01'),
+          child: const KuralviMobileApp(
+            key: ValueKey('demo_on_app'),
+            initialLocation: '/s01',
+          ),
         ),
       );
       await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Demo Sim'),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('Demo Sim'), findsOneWidget);
 
       // Centre VoiceOrb FAB visible on /m/home, hidden on /m/work

@@ -334,6 +334,7 @@ class _M05VoiceCaptureScreenState extends ConsumerState<M05VoiceCaptureScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = KuralviLocalizations.of(context);
     final routing = _routingResult;
     final isTamil = Localizations.localeOf(context).languageCode == 'ta';
 

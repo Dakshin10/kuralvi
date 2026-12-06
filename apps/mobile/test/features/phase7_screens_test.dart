@@ -358,11 +358,11 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byKey(const Key('s06_keypad_fallback_btn')), findsNothing);
-      await tester.tap(find.byType(MicButton));
+      await tester.tap(find.byType(VoiceOrb));
       await tester.pump();
       expect(find.byKey(const Key('s06_keypad_fallback_btn')), findsNothing);
 
-      await tester.tap(find.byType(MicButton));
+      await tester.tap(find.byType(VoiceOrb));
       await tester.pump();
       expect(find.byKey(const Key('s06_keypad_fallback_btn')), findsOneWidget);
     });

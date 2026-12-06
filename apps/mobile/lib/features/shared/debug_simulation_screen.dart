@@ -122,7 +122,7 @@ class _DebugSimulationScreenState extends State<DebugSimulationScreen> {
                     return 'Reset demo scenario to Mullai SHG Day 8';
                   }),
             icon: const Icon(Icons.restart_alt),
-            label: const Text('Reset demo (Phase 4A scenario)'),
+            label: const Text('Reset demo data'),
           ),
         ],
       ),

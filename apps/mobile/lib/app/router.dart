@@ -167,6 +167,12 @@ GoRouter createKuralviRouter(WidgetRef ref, {String initialLocation = '/s01'}) {
               }
               return 'Jaya marked behind; reassignment proposal queued';
             },
+            onResetDemo: () async {
+              ref.read(demoTimeOffsetDaysProvider.notifier).state = 0;
+              await ref.read(kuralviRepositoryProvider).resetDemoData();
+              ref.read(dataRevisionProvider.notifier).state += 1;
+              return 'Reset demo data to Mullai SHG';
+            },
           ),
         ),
       ],
