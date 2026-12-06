@@ -1,20 +1,37 @@
 import {
+  addInventoryItemToStore,
+  adjustInventoryInStore,
+  loadInventoryItems,
+} from './inventoryStore';
+import {
   ApiError,
   type AiAnnouncementDraftDto,
   type AiChatResultDto,
   type ApiErrorEnvelope,
   type AuthTokensResultDto,
+  type CreateInventoryInput,
+  type CreateMemberInput,
+  type CreateOrderInput,
   type DashboardActivityItemDto,
   type DashboardAnnouncementDto,
+  type DashboardGroupDto,
   type DashboardLedgersDto,
   type DashboardMemberItemDto,
   type DashboardOrderDetailDto,
   type DashboardOrderSummaryDto,
+  type DashboardProposalItemDto,
   type DashboardSummaryDto,
+  type InventoryItemDto,
   type LedgerVerifyDto,
   type OrderLedgerDto,
   type OtpRequestResultDto,
   type PayoutBatchDto,
+  type RecordProgressInput,
+  type UpdateAllocationInput,
+  type UpdateGroupInput,
+  type UpdateMemberInput,
+  type UpdateOrderInput,
+  type UpiApp,
 } from './types';
 
 export interface DashboardApiClient {
@@ -27,11 +44,26 @@ export interface DashboardApiClient {
   getSummary(): Promise<DashboardSummaryDto>;
   getOrders(): Promise<DashboardOrderSummaryDto[]>;
   getOrderDetail(orderId: string): Promise<DashboardOrderDetailDto>;
+  createOrder(input: CreateOrderInput): Promise<DashboardOrderSummaryDto>;
+  updateOrder(orderId: string, input: UpdateOrderInput): Promise<DashboardOrderSummaryDto>;
+  updateOrderAllocation(
+    orderId: string,
+    input: UpdateAllocationInput,
+  ): Promise<DashboardOrderDetailDto>;
+  recordProgress(orderId: string, input: RecordProgressInput): Promise<DashboardOrderDetailDto>;
   getMembers(): Promise<DashboardMemberItemDto[]>;
+  createMember(input: CreateMemberInput): Promise<DashboardMemberItemDto>;
+  updateMember(memberId: string, input: UpdateMemberInput): Promise<DashboardMemberItemDto>;
   getLedgers(): Promise<DashboardLedgersDto>;
   getOrderLedger(orderId: string): Promise<OrderLedgerDto>;
   verifyLedger(ledgerId: string, idempotencyKey?: string): Promise<LedgerVerifyDto>;
   releasePayout(ledgerId: string, idempotencyKey?: string): Promise<PayoutBatchDto>;
+  payMemberUpi(params: {
+    ledgerId: string;
+    memberId?: string;
+    upiApp: UpiApp;
+    idempotencyKey?: string;
+  }): Promise<PayoutBatchDto>;
   getAuditLog(): Promise<DashboardActivityItemDto[]>;
   getAnnouncements(): Promise<DashboardAnnouncementDto[]>;
   createAnnouncement(params: {
@@ -39,6 +71,11 @@ export interface DashboardApiClient {
     textEn: string;
     idempotencyKey?: string;
   }): Promise<DashboardAnnouncementDto>;
+  decideProposal(
+    proposalId: string,
+    decision: 'approved' | 'dismissed',
+  ): Promise<DashboardProposalItemDto>;
+  updateGroup(input: UpdateGroupInput): Promise<DashboardGroupDto>;
   aiChat(params: {
     message: string;
     sessionId?: string;
@@ -48,6 +85,9 @@ export interface DashboardApiClient {
     topic: string;
     idempotencyKey?: string;
   }): Promise<AiAnnouncementDraftDto>;
+  getInventory(): Promise<InventoryItemDto[]>;
+  createInventoryItem(input: CreateInventoryInput): Promise<InventoryItemDto>;
+  adjustInventoryItem(itemId: string, delta: number, note?: string): Promise<InventoryItemDto>;
 }
 
 function makeId(prefix: string): string {
@@ -76,7 +116,7 @@ export class HttpDashboardApiClient implements DashboardApiClient {
   private async request<T>(
     path: string,
     options: {
-      method?: 'GET' | 'POST';
+      method?: 'GET' | 'POST' | 'PATCH';
       body?: unknown;
       idempotencyKey?: string;
       requireIdempotency?: boolean;
@@ -179,11 +219,76 @@ export class HttpDashboardApiClient implements DashboardApiClient {
     return this.request<DashboardOrderDetailDto>(`/v1/dashboard/orders/${orderId}`);
   }
 
+  createOrder(input: CreateOrderInput): Promise<DashboardOrderSummaryDto> {
+    return this.request<DashboardOrderSummaryDto>('/v1/dashboard/orders', {
+      method: 'POST',
+      body: {
+        product_name: input.product_name,
+        product_name_ta: input.product_name_ta ?? '',
+        buyer_name: input.buyer_name,
+        buyer_phone: input.buyer_phone,
+        quantity: input.quantity,
+        rate_paise_per_unit: input.rate_paise_per_unit,
+        order_value_paise: input.order_value_paise,
+        materials_paise: input.materials_paise ?? 0,
+        other_expenses_paise: input.other_expenses_paise ?? 0,
+        deadline: input.deadline,
+        notes: input.notes,
+        auto_allocate: input.auto_allocate ?? true,
+      },
+    });
+  }
+
+  updateOrder(orderId: string, input: UpdateOrderInput): Promise<DashboardOrderSummaryDto> {
+    return this.request<DashboardOrderSummaryDto>(`/v1/dashboard/orders/${orderId}`, {
+      method: 'PATCH',
+      body: input,
+    });
+  }
+
+  updateOrderAllocation(
+    orderId: string,
+    input: UpdateAllocationInput,
+  ): Promise<DashboardOrderDetailDto> {
+    return this.request<DashboardOrderDetailDto>(`/v1/dashboard/orders/${orderId}/allocation`, {
+      method: 'POST',
+      body: {
+        lines: input.lines.map((l) => ({
+          member_id: l.member_id,
+          units: l.units,
+          reason_en: l.reason_en ?? 'Leader allocation',
+          reason_ta: l.reason_ta ?? 'தலைவர் ஒதுக்கீடு',
+        })),
+      },
+    });
+  }
+
+  recordProgress(orderId: string, input: RecordProgressInput): Promise<DashboardOrderDetailDto> {
+    return this.request<DashboardOrderDetailDto>(`/v1/dashboard/orders/${orderId}/progress`, {
+      method: 'POST',
+      body: input,
+    });
+  }
+
   async getMembers(): Promise<DashboardMemberItemDto[]> {
     const res = await this.request<{ items: DashboardMemberItemDto[] }>(
       '/v1/dashboard/members',
     );
     return res.items ?? [];
+  }
+
+  createMember(input: CreateMemberInput): Promise<DashboardMemberItemDto> {
+    return this.request<DashboardMemberItemDto>('/v1/dashboard/members', {
+      method: 'POST',
+      body: input,
+    });
+  }
+
+  updateMember(memberId: string, input: UpdateMemberInput): Promise<DashboardMemberItemDto> {
+    return this.request<DashboardMemberItemDto>(`/v1/dashboard/members/${memberId}`, {
+      method: 'PATCH',
+      body: input,
+    });
   }
 
   getLedgers(): Promise<DashboardLedgersDto> {
@@ -207,6 +312,23 @@ export class HttpDashboardApiClient implements DashboardApiClient {
       method: 'POST',
       requireIdempotency: true,
       idempotencyKey,
+    });
+  }
+
+  payMemberUpi(params: {
+    ledgerId: string;
+    memberId?: string;
+    upiApp: UpiApp;
+    idempotencyKey?: string;
+  }): Promise<PayoutBatchDto> {
+    return this.request<PayoutBatchDto>(`/v1/ledgers/${params.ledgerId}/pay-member`, {
+      method: 'POST',
+      requireIdempotency: true,
+      idempotencyKey: params.idempotencyKey,
+      body: {
+        member_id: params.memberId ?? null,
+        upi_app: params.upiApp,
+      },
     });
   }
 
@@ -240,6 +362,26 @@ export class HttpDashboardApiClient implements DashboardApiClient {
     });
   }
 
+  decideProposal(
+    proposalId: string,
+    decision: 'approved' | 'dismissed',
+  ): Promise<DashboardProposalItemDto> {
+    return this.request<DashboardProposalItemDto>(
+      `/v1/dashboard/proposals/${proposalId}/decide`,
+      {
+        method: 'POST',
+        body: { decision },
+      },
+    );
+  }
+
+  updateGroup(input: UpdateGroupInput): Promise<DashboardGroupDto> {
+    return this.request<DashboardGroupDto>('/v1/dashboard/group', {
+      method: 'PATCH',
+      body: input,
+    });
+  }
+
   aiChat(params: {
     message: string;
     sessionId?: string;
@@ -268,5 +410,17 @@ export class HttpDashboardApiClient implements DashboardApiClient {
         topic: params.topic,
       },
     });
+  }
+
+  async getInventory(): Promise<InventoryItemDto[]> {
+    return loadInventoryItems();
+  }
+
+  async createInventoryItem(input: CreateInventoryInput): Promise<InventoryItemDto> {
+    return addInventoryItemToStore(input);
+  }
+
+  async adjustInventoryItem(itemId: string, delta: number): Promise<InventoryItemDto> {
+    return adjustInventoryInStore(itemId, delta);
   }
 }

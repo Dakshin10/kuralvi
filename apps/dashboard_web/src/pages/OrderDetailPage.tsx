@@ -1,6 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { ArrowLeft, PackageOpen, Plus } from 'lucide-react';
+import { useMemo, useState, type FormEvent } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
   CartesianGrid,
@@ -13,9 +13,13 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
+import { MemberAvatar } from '../components/MemberAvatar';
+import { Modal } from '../components/Modal';
+import { PageHeader } from '../components/PageHeader';
 import { StatusChip } from '../components/StatusChip';
 import { useApp } from '../context/AppContext';
 import { costOrder, formatPaiseInr, formatTimeHms } from '../domain/money';
+import { orderStatusKind } from '../domain/orderView';
 
 type OrderTab = 'overview' | 'allocation' | 'progress' | 'ledger' | 'activity';
 
@@ -23,8 +27,13 @@ export function OrderDetailPage() {
   const { orderId = '' } = useParams<{ orderId: string }>();
   const { api, locale, session } = useApp();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const isTa = locale === 'ta';
   const [activeTab, setActiveTab] = useState<OrderTab>('overview');
+  const [logOpen, setLogOpen] = useState(false);
+  const [logMemberId, setLogMemberId] = useState('');
+  const [logUnits, setLogUnits] = useState('10');
+  const [logBusy, setLogBusy] = useState(false);
 
   const detailQuery = useQuery({
     queryKey: ['order-detail', orderId],
@@ -42,6 +51,12 @@ export function OrderDetailPage() {
       }
     },
     enabled: Boolean(session && orderId),
+  });
+
+  const { data: members = [] } = useQuery({
+    queryKey: ['dashboard-members'],
+    queryFn: () => api.getMembers(),
+    enabled: Boolean(session),
   });
 
   const costing = useMemo(() => {
@@ -87,17 +102,36 @@ export function OrderDetailPage() {
     return base;
   }, [detailQuery.data]);
 
+  async function handleRecordProgress(e: FormEvent) {
+    e.preventDefault();
+    if (!logMemberId || logBusy) return;
+    const units = Math.max(1, Number.parseInt(logUnits, 10) || 1);
+    setLogBusy(true);
+    try {
+      await api.recordProgress(orderId, { member_id: logMemberId, units });
+      setLogOpen(false);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['order-detail', orderId] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard-orders'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] }),
+      ]);
+    } finally {
+      setLogBusy(false);
+    }
+  }
+
   if (detailQuery.isLoading) {
     return (
-      <div className="flex h-64 items-center justify-center text-sm" style={{ color: 'var(--text-secondary)' }}>
-        Loading order detail…
+      <div className="k-page" aria-busy="true">
+        <div className="k-skeleton h-12 w-72" />
+        <div className="k-skeleton h-72" />
       </div>
     );
   }
 
   if (detailQuery.error || !detailQuery.data) {
     return (
-      <div className="kuralvi-card p-6 text-sm" style={{ color: 'var(--danger-500)' }}>
+      <div className="k-card p-6 text-sm" style={{ color: 'var(--danger-500)' }}>
         Error loading order:{' '}
         {detailQuery.error instanceof Error
           ? detailQuery.error.message
@@ -109,6 +143,7 @@ export function OrderDetailPage() {
   const detail = detailQuery.data;
   const order = detail.order;
   const ledger = ledgerQuery.data;
+  const st = orderStatusKind(order);
 
   const tabs: Array<{ id: OrderTab; label: string }> = [
     { id: 'overview', label: 'Overview' },
@@ -118,30 +153,46 @@ export function OrderDetailPage() {
     { id: 'activity', label: 'Activity' },
   ];
 
+  const candidateMembers = detail.member_progress.length > 0
+    ? detail.member_progress.map((m) => ({ id: m.member_id, name: m.display_name }))
+    : members.map((m) => ({ id: m.id, name: m.display_name }));
+
   return (
-    <div className="space-y-4">
+    <div className="k-page">
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
           onClick={() => navigate('/orders')}
-          className="inline-flex items-center gap-1.5 rounded-full border bg-white px-3 py-1.5 text-xs font-semibold hover:bg-[#EEF7F2]"
-          style={{ borderColor: 'var(--border)' }}
+          className="k-btn k-btn-ghost k-btn-sm"
         >
           <ArrowLeft className="h-3.5 w-3.5" aria-hidden="true" />
-          <span>Orders</span>
+          <span>Clients &amp; Orders</span>
         </button>
-        <h1 className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>
-          W04 · {isTa ? order.product_name_ta : order.product_name} ({order.id})
-        </h1>
       </div>
 
-      {/* Tab Bar */}
-      <div
-        role="tablist"
-        aria-label="Order detail tabs"
-        className="flex flex-wrap gap-1 border-b pb-2"
-        style={{ borderColor: 'var(--border)' }}
-      >
+      <PageHeader
+        icon={<PackageOpen className="h-6 w-6" aria-hidden="true" />}
+        iconBg="var(--tile-peach)"
+        iconColor="var(--coral-500)"
+        title={`${isTa ? order.product_name_ta : order.product_name} (${order.id})`}
+        subtitle={`Buyer: ${order.buyer_name} · Deadline ${order.deadline} (${detail.days_remaining}d remaining)`}
+        badge={<StatusChip kind={st.kind} label={st.label} />}
+        actions={
+          <button
+            type="button"
+            onClick={() => {
+              setLogMemberId(candidateMembers[0]?.id ?? '');
+              setLogOpen(true);
+            }}
+            className="k-btn k-btn-primary"
+          >
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            Record Progress
+          </button>
+        }
+      />
+
+      <div className="k-tabs" role="tablist" aria-label="Order detail tabs">
         {tabs.map((tab) => (
           <button
             key={tab.id}
@@ -149,11 +200,7 @@ export function OrderDetailPage() {
             role="tab"
             aria-selected={activeTab === tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`rounded-full px-4 py-1.5 text-xs font-bold transition-colors ${
-              activeTab === tab.id
-                ? 'bg-[#2E8A63] text-white'
-                : 'bg-white text-[#5E6862] hover:bg-[#EEF7F2]'
-            }`}
+            className="k-tab"
           >
             {tab.label}
           </button>
@@ -162,13 +209,14 @@ export function OrderDetailPage() {
 
       {activeTab === 'overview' && (
         <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <div className="kuralvi-card space-y-2 p-5">
-            <h2 className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>
-              Buyer: {order.buyer_name}
-            </h2>
+          <div className="k-card space-y-2.5 p-5">
+            <h2 className="k-card-title">Buyer: {order.buyer_name}</h2>
             <p className="text-sm">
               Quantity: <strong className="font-display">{order.completed_units} / {order.quantity}</strong> ({order.progress_pct}%)
             </p>
+            <div className="k-progress k-progress-lg">
+              <span style={{ width: `${Math.min(100, order.progress_pct)}%` }} />
+            </div>
             <p className="text-sm">
               Order Value:{' '}
               <strong className="font-display">{formatPaiseInr(order.order_value_paise)}</strong>{' '}
@@ -178,17 +226,17 @@ export function OrderDetailPage() {
               Materials: {formatPaiseInr(detail.materials_paise)} · Other Expenses:{' '}
               {formatPaiseInr(detail.other_expenses_paise)}
             </p>
-            <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-              Deadline: {order.deadline} ({detail.days_remaining}d remaining)
-            </p>
+            {detail.notes && (
+              <p className="rounded-xl p-3 text-xs" style={{ backgroundColor: 'var(--bg)', color: 'var(--text-primary)' }}>
+                <strong>Client Notes:</strong> {detail.notes}
+              </p>
+            )}
           </div>
 
           {costing && (
-            <div className="kuralvi-card space-y-2 p-5">
+            <div className="k-card space-y-3 p-5">
               <div className="flex items-center justify-between">
-                <h2 className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>
-                  Deterministic Profitability
-                </h2>
+                <h2 className="k-card-title">Deterministic Profitability</h2>
                 <StatusChip
                   kind={
                     costing.status === 'OK'
@@ -199,20 +247,20 @@ export function OrderDetailPage() {
                   }
                 />
               </div>
-              <div className="grid grid-cols-2 gap-2 pt-1 text-sm">
-                <div>
+              <div className="grid grid-cols-2 gap-3 pt-1 text-sm">
+                <div className="k-subcard">
                   <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
                     Total Cost (Est.)
                   </div>
-                  <div className="font-display text-lg font-bold">
+                  <div className="font-display text-xl font-bold">
                     {formatPaiseInr(costing.totalCostPaise)}
                   </div>
                 </div>
-                <div>
+                <div className="k-subcard">
                   <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
                     Margin / Unit
                   </div>
-                  <div className="font-display text-lg font-bold">
+                  <div className="font-display text-xl font-bold" style={{ color: 'var(--success-500)' }}>
                     {formatPaiseInr(costing.marginPerUnitPaise)}
                   </div>
                 </div>
@@ -225,44 +273,59 @@ export function OrderDetailPage() {
       {activeTab === 'allocation' && (
         <div className="space-y-4">
           {detail.allocation_versions.length === 0 ? (
-            <div className="kuralvi-card p-6 text-center text-sm" style={{ color: 'var(--text-secondary)' }}>
+            <div className="k-card p-6 text-center text-sm" style={{ color: 'var(--text-secondary)' }}>
               No allocation versions recorded.
             </div>
           ) : (
             detail.allocation_versions.map((v) => (
-              <div key={v.version} className="kuralvi-card p-5">
-                <h2 className="mb-3 text-base font-bold" style={{ color: 'var(--text-primary)' }}>
-                  Version v{v.version} · Approved by {v.approved_by_name}
-                </h2>
-                <ul className="divide-y" style={{ borderColor: 'var(--border)' }}>
-                  {v.lines.map((ln) => (
-                    <li
-                      key={`${v.version}-${ln.member_id}`}
-                      className="flex items-center justify-between py-2.5"
-                    >
-                      <div>
-                        <div className="text-sm font-semibold">
-                          {ln.member_name} — {ln.units} units
-                        </div>
-                        <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+              <div key={v.version} className="k-card overflow-hidden">
+                <div className="k-card-head pb-3">
+                  <h2 className="k-card-title">
+                    Version v{v.version} · Approved by {v.approved_by_name}
+                  </h2>
+                </div>
+                <table className="k-table">
+                  <thead>
+                    <tr>
+                      <th>Member</th>
+                      <th>Assigned Units</th>
+                      <th>Reason</th>
+                      <th>Change</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {v.lines.map((ln) => (
+                      <tr key={`${v.version}-${ln.member_id}`}>
+                        <td>
+                          <span className="flex items-center gap-2.5">
+                            <MemberAvatar id={ln.member_id} name={ln.member_name} />
+                            <span className="font-semibold">{ln.member_name}</span>
+                          </span>
+                        </td>
+                        <td className="font-display font-bold">{ln.units} units</td>
+                        <td className="text-xs" style={{ color: 'var(--text-secondary)' }}>
                           {isTa ? ln.reason_ta : ln.reason_en}
-                        </div>
-                      </div>
-                      {v.version > 1 && ln.delta !== 0 && (
-                        <span
-                          className="rounded-full px-3 py-0.5 text-xs font-bold"
-                          style={{
-                            backgroundColor:
-                              ln.delta > 0 ? 'var(--success-100)' : 'var(--warning-100)',
-                            color: ln.delta > 0 ? 'var(--success-500)' : 'var(--warning-500)',
-                          }}
-                        >
-                          {ln.delta > 0 ? `+${ln.delta}` : String(ln.delta)}
-                        </span>
-                      )}
-                    </li>
-                  ))}
-                </ul>
+                        </td>
+                        <td>
+                          {v.version > 1 && ln.delta !== 0 ? (
+                            <span
+                              className="rounded-full px-3 py-0.5 text-xs font-bold"
+                              style={{
+                                backgroundColor:
+                                  ln.delta > 0 ? 'var(--success-100)' : 'var(--warning-100)',
+                                color: ln.delta > 0 ? 'var(--success-500)' : 'var(--warning-500)',
+                              }}
+                            >
+                              {ln.delta > 0 ? `+${ln.delta}` : String(ln.delta)}
+                            </span>
+                          ) : (
+                            '—'
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             ))
           )}
@@ -271,8 +334,8 @@ export function OrderDetailPage() {
 
       {activeTab === 'progress' && (
         <div className="space-y-4">
-          <div className="kuralvi-card p-5">
-            <h2 className="mb-4 text-base font-bold" style={{ color: 'var(--text-primary)' }}>
+          <div className="k-card p-5">
+            <h2 className="k-card-title mb-4">
               Completed (Green) vs Forecast (Amber) vs Target (Red)
             </h2>
             {chartData.length === 0 ? (
@@ -298,7 +361,7 @@ export function OrderDetailPage() {
                       type="monotone"
                       dataKey="actual"
                       name="Completed"
-                      stroke="#2E8A63"
+                      stroke="#0F6E55"
                       strokeWidth={3}
                       connectNulls={false}
                     />
@@ -317,25 +380,39 @@ export function OrderDetailPage() {
             )}
           </div>
 
-          <div className="kuralvi-card divide-y p-2" style={{ borderColor: 'var(--border)' }}>
-            {detail.member_progress.map((m) => (
-              <div
-                key={m.member_id}
-                className="flex items-center justify-between px-4 py-3"
-              >
-                <span className="text-sm font-medium">
-                  {isTa ? m.display_name_ta : m.display_name} ({m.completed_units}/
-                  {m.assigned_units})
-                </span>
-                <StatusChip kind={m.risk === 'on_track' ? 'onTrack' : 'behind'} />
-              </div>
-            ))}
+          <div className="k-card overflow-hidden">
+            <table className="k-table">
+              <thead>
+                <tr>
+                  <th>Member</th>
+                  <th>Completed / Assigned</th>
+                  <th>ETA</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {detail.member_progress.map((m) => (
+                  <tr key={m.member_id}>
+                    <td className="font-semibold">
+                      {isTa ? m.display_name_ta : m.display_name}
+                    </td>
+                    <td className="font-display font-bold">
+                      {m.completed_units} / {m.assigned_units}
+                    </td>
+                    <td>{m.eta_days !== null ? `${m.eta_days}d` : '—'}</td>
+                    <td>
+                      <StatusChip kind={m.risk === 'on_track' ? 'onTrack' : 'behind'} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
           </div>
         </div>
       )}
 
       {activeTab === 'ledger' && (
-        <div className="kuralvi-card p-5">
+        <div className="k-card p-5">
           {!ledger ? (
             <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
               Ledger not yet computed for this order.
@@ -373,7 +450,7 @@ export function OrderDetailPage() {
       )}
 
       {activeTab === 'activity' && (
-        <div className="kuralvi-card p-5">
+        <div className="k-card p-5">
           {detail.activity.length === 0 ? (
             <p className="text-sm" style={{ color: 'var(--text-secondary)' }}>
               No audit entries for this order.
@@ -399,6 +476,58 @@ export function OrderDetailPage() {
           )}
         </div>
       )}
+
+      <Modal
+        open={logOpen}
+        onClose={() => setLogOpen(false)}
+        title="Record Production Progress"
+        subtitle={`${order.id} · ${order.product_name}`}
+        maxWidthClass="max-w-sm"
+        footer={
+          <>
+            <button type="button" onClick={() => setLogOpen(false)} className="k-btn k-btn-ghost">
+              Cancel
+            </button>
+            <button type="submit" form="order-detail-log-form" disabled={logBusy} className="k-btn k-btn-primary">
+              {logBusy ? 'Saving...' : 'Save Progress'}
+            </button>
+          </>
+        }
+      >
+        <form id="order-detail-log-form" onSubmit={handleRecordProgress} className="space-y-3">
+          <div>
+            <label htmlFor="od-member" className="mb-1 block text-xs font-semibold">
+              Member
+            </label>
+            <select
+              id="od-member"
+              value={logMemberId}
+              onChange={(e) => setLogMemberId(e.target.value)}
+              className="k-input w-full"
+            >
+              {candidateMembers.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label htmlFor="od-units" className="mb-1 block text-xs font-semibold">
+              Units Completed
+            </label>
+            <input
+              id="od-units"
+              type="number"
+              min={1}
+              required
+              value={logUnits}
+              onChange={(e) => setLogUnits(e.target.value)}
+              className="k-input w-full"
+            />
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

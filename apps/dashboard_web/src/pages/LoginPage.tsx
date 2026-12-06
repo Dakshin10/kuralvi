@@ -1,3 +1,4 @@
+import { ShieldCheck, Sparkles } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { ApiError } from '../api/types';
@@ -5,7 +6,7 @@ import { useApp } from '../context/AppContext';
 import { getTranslations } from '../i18n/translations';
 
 export function LoginPage() {
-  const { api, setSession, locale } = useApp();
+  const { api, setSession, enterDemoMode, locale } = useApp();
   const t = getTranslations(locale);
   const navigate = useNavigate();
 
@@ -41,18 +42,16 @@ export function LoginPage() {
         otp: otp.trim() || '123456',
         deviceId: 'web_dashboard_browser',
       });
-      const displayName =
-        res.role === 'operator'
-          ? 'Selvi (Operator)'
-          : res.role === 'approver'
-            ? 'Selvi (Approver)'
-            : 'Kavitha';
+      if (res.role !== 'leader') {
+        setError('This web dashboard is for the Group Leader only.');
+        return;
+      }
       setSession({
         accessToken: res.access_token,
         profileId: res.profile_id,
         groupId: res.group_id,
         role: res.role,
-        displayName,
+        displayName: 'Kavitha',
       });
       navigate('/', { replace: true });
     } catch (err) {
@@ -62,33 +61,45 @@ export function LoginPage() {
     }
   }
 
+  function handleDemoLaunch() {
+    enterDemoMode();
+    navigate('/', { replace: true });
+  }
+
   return (
     <div
       className="flex min-h-screen items-center justify-center p-4"
-      style={{ backgroundColor: 'var(--primary-50)' }}
+      style={{ background: 'linear-gradient(155deg, #EEF7F2 0%, #F6F7F4 60%, #FDEDE4 100%)' }}
     >
       <div className="kuralvi-card w-full max-w-md p-6 sm:p-8">
-        <div className="mb-1 flex items-center gap-2.5">
+        <div className="mb-1 flex items-center gap-3">
           <span
-            className="inline-flex h-9 w-9 items-center justify-center rounded-xl text-base font-bold text-white"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-2xl text-lg font-bold text-white"
             style={{ backgroundColor: 'var(--coral-500)' }}
           >
             கு
           </span>
-          <h1
-            className="text-2xl font-bold"
-            style={{ color: 'var(--text-primary)' }}
-          >
-            {t.w01.title}
-          </h1>
+          <div>
+            <h1 className="font-display text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>
+              {t.w01.title}
+            </h1>
+            <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+              {t.w01.subtitle}
+            </p>
+          </div>
         </div>
-        <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-          {t.w01.subtitle}
-        </p>
+
+        <div
+          className="mt-4 flex items-center gap-2 rounded-xl px-3.5 py-2.5 text-xs font-bold"
+          style={{ backgroundColor: 'var(--tile-mint)', color: 'var(--primary-700)' }}
+        >
+          <ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />
+          <span>Group Leader Portal · Full SHG Management</span>
+        </div>
 
         <div
           data-testid="w01-simulated-otp-banner"
-          className="mt-4 rounded-xl px-3.5 py-2.5 text-xs font-bold"
+          className="mt-3 rounded-xl px-3.5 py-2.5 text-xs font-bold"
           style={{
             backgroundColor: 'var(--warning-100)',
             color: 'var(--warning-500)',
@@ -97,7 +108,7 @@ export function LoginPage() {
           {otpBanner ?? t.w01.simulatedBanner}
         </div>
 
-        <div className="mt-4 flex flex-wrap gap-2">
+        <div className="mt-4 flex flex-wrap items-center gap-2">
           <button
             type="button"
             data-testid="w01-preset-leader"
@@ -108,19 +119,7 @@ export function LoginPage() {
               color: 'var(--primary-700)',
             }}
           >
-            Kavitha (Leader)
-          </button>
-          <button
-            type="button"
-            data-testid="w01-preset-operator"
-            onClick={() => setPhone('+919000001014')}
-            className="rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors hover:bg-[#EEF7F2]"
-            style={{
-              borderColor: 'var(--border)',
-              color: 'var(--primary-700)',
-            }}
-          >
-            Selvi (Café Operator)
+            Kavitha (Group Leader)
           </button>
         </div>
 
@@ -138,8 +137,7 @@ export function LoginPage() {
               data-testid="w01-phone-field"
               value={phone}
               onChange={(e) => setPhone(e.target.value)}
-              className="h-11 w-full rounded-xl border bg-white px-3 text-sm outline-none focus:border-[#2E8A63]"
-              style={{ borderColor: 'var(--border)' }}
+              className="k-input h-11 w-full"
             />
           </div>
 
@@ -158,8 +156,7 @@ export function LoginPage() {
                 value={otp}
                 onChange={(e) => setOtp(e.target.value)}
                 placeholder="123456"
-                className="h-11 flex-1 rounded-xl border bg-white px-3 text-sm outline-none focus:border-[#2E8A63]"
-                style={{ borderColor: 'var(--border)' }}
+                className="k-input h-11 flex-1"
               />
               <button
                 type="button"
@@ -187,12 +184,27 @@ export function LoginPage() {
             type="submit"
             data-testid="w01-verify-btn"
             disabled={busy}
-            className="h-11 w-full rounded-full text-sm font-bold text-white transition-opacity hover:opacity-95 disabled:opacity-50"
-            style={{ backgroundColor: 'var(--primary-500)' }}
+            className="k-btn k-btn-primary h-11 w-full"
           >
             {busy ? t.w01.signingIn : t.w01.signIn}
           </button>
         </form>
+
+        <div className="my-4 flex items-center gap-3 text-xs" style={{ color: 'var(--text-secondary)' }}>
+          <span className="h-px flex-1" style={{ backgroundColor: 'var(--border)' }} />
+          <span>or explore offline</span>
+          <span className="h-px flex-1" style={{ backgroundColor: 'var(--border)' }} />
+        </div>
+
+        <button
+          type="button"
+          data-testid="w01-demo-btn"
+          onClick={handleDemoLaunch}
+          className="k-btn k-btn-coral h-11 w-full"
+        >
+          <Sparkles className="h-4 w-4" aria-hidden="true" />
+          Launch Interactive Leader Demo
+        </button>
       </div>
     </div>
   );

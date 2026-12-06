@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   createColumnHelper,
   flexRender,
@@ -15,19 +15,25 @@ import {
   Bot,
   CalendarDays,
   CalendarRange,
+  Check,
   CheckCircle2,
   ChevronRight,
-  Clock,
+  CreditCard,
+  Home,
+  MessageSquare,
   Package,
+  PackagePlus,
+  Plus,
   RefreshCw,
   Sparkles,
   Target,
   TrendingUp,
-  User,
+  UserPlus,
   Users,
   Wallet,
+  X,
 } from 'lucide-react';
-import { useMemo, useState, type ReactNode } from 'react';
+import { useMemo, useState, type FormEvent, type ReactNode } from 'react';
 import { useNavigate, useOutletContext } from 'react-router-dom';
 import {
   Bar,
@@ -43,6 +49,8 @@ import {
 import type { DashboardOrderSummaryDto, DashboardProgressRowDto } from '../api/types';
 import type { ShellOutletContext } from '../components/DashboardShell';
 import { KpiTile } from '../components/KpiTile';
+import { Modal } from '../components/Modal';
+import { PageHeader } from '../components/PageHeader';
 import { StatusChip } from '../components/StatusChip';
 import { useApp } from '../context/AppContext';
 import { formatPaiseInr, formatTimeHms } from '../domain/money';
@@ -59,7 +67,6 @@ interface TrendPoint {
   revenue: number;
 }
 
-/** Bucket orders by creation month: units finished + value earned so far (integer maths). */
 function buildTrend(orders: DashboardOrderSummaryDto[]): TrendPoint[] {
   if (orders.length === 0) return [];
   const buckets = new Map<string, { units: number; valuePaise: number }>();
@@ -74,7 +81,7 @@ function buildTrend(orders: DashboardOrderSummaryDto[]): TrendPoint[] {
     cur.valuePaise += o.quantity > 0 ? Math.trunc((o.order_value_paise * o.completed_units) / o.quantity) : 0;
     buckets.set(key, cur);
   }
-  const anchor = new Date(latest);
+  const anchor = new Date(latest || Date.now());
   const points: TrendPoint[] = [];
   for (let i = TREND_MONTHS - 1; i >= 0; i -= 1) {
     const d = new Date(anchor.getFullYear(), anchor.getMonth() - i, 1);
@@ -116,12 +123,19 @@ function CardHead({
 }
 
 export function DashboardPage() {
-  const { api, session, isOperator, locale, isOnline, pollingIntervalMs } = useApp();
+  const { api, session, locale, isOnline, pollingIntervalMs } = useApp();
   const { openAi } = useOutletContext<ShellOutletContext>();
   const t = getTranslations(locale);
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const isTa = locale === 'ta';
   const [sorting, setSorting] = useState<SortingState>([]);
+
+  const [logRow, setLogRow] = useState<DashboardProgressRowDto | null>(null);
+  const [logUnits, setLogUnits] = useState('10');
+  const [logDate, setLogDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [logBusy, setLogBusy] = useState(false);
+  const [propBusyId, setPropBusyId] = useState<string | null>(null);
 
   const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: ['dashboard-summary'],
@@ -139,7 +153,7 @@ export function DashboardPage() {
   const { data: ledgers } = useQuery({
     queryKey: ['dashboard-ledgers'],
     queryFn: () => api.getLedgers(),
-    enabled: Boolean(session) && !isOperator,
+    enabled: Boolean(session),
   });
 
   const rows = useMemo(() => data?.production_progress ?? [], [data]);
@@ -172,6 +186,39 @@ export function DashboardPage() {
     const pct = assigned > 0 ? Math.min(100, Math.round((done * 100) / assigned)) : 0;
     return { assigned, done, members, behind, slowest, pct };
   }, [rows]);
+
+  async function handleLogProgress(e: FormEvent) {
+    e.preventDefault();
+    if (!logRow || logBusy) return;
+    const unitsNum = Math.max(1, Number.parseInt(logUnits, 10) || 0);
+    setLogBusy(true);
+    try {
+      await api.recordProgress(logRow.order_id, {
+        member_id: logRow.member_id,
+        units: unitsNum,
+        work_date: logDate,
+      });
+      setLogRow(null);
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] }),
+        queryClient.invalidateQueries({ queryKey: ['dashboard-orders'] }),
+        queryClient.invalidateQueries({ queryKey: ['order-detail', logRow.order_id] }),
+      ]);
+    } finally {
+      setLogBusy(false);
+    }
+  }
+
+  async function handleProposalDecision(id: string, decision: 'approved' | 'dismissed') {
+    if (propBusyId) return;
+    setPropBusyId(id);
+    try {
+      await api.decideProposal(id, decision);
+      await queryClient.invalidateQueries({ queryKey: ['dashboard-summary'] });
+    } finally {
+      setPropBusyId(null);
+    }
+  }
 
   const columns = useMemo(
     () => [
@@ -220,6 +267,24 @@ export function DashboardPage() {
       columnHelper.accessor('risk', {
         header: 'Status',
         cell: (info) => <StatusChip kind={info.getValue() === 'on_track' ? 'onTrack' : 'behind'} />,
+      }),
+      columnHelper.display({
+        id: 'log',
+        header: 'Action',
+        cell: (info) => (
+          <button
+            type="button"
+            className="k-btn k-btn-ghost k-btn-sm"
+            onClick={(e) => {
+              e.stopPropagation();
+              setLogRow(info.row.original);
+              setLogUnits('10');
+            }}
+          >
+            <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+            Log
+          </button>
+        ),
       }),
     ],
     [isTa],
@@ -281,33 +346,37 @@ export function DashboardPage() {
 
   return (
     <div className="k-page">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="k-h1">
-            {t.w02.title}, {firstName || (isTa ? 'தலைவர்' : 'Leader')}!
-          </h1>
-          <p className="k-sub">
-            Here&apos;s how <strong style={{ color: 'var(--text-primary)' }}>{data?.group.name ?? 'your group'}</strong> is
-            doing today.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="k-btn k-btn-ghost pointer-events-none">
-            <CalendarDays className="h-4 w-4" aria-hidden="true" />
-            {todayLabel}
-          </span>
-          <button
-            type="button"
-            onClick={() => void refetch()}
-            disabled={!isOnline || isFetching}
-            title={t.w02.refreshLabel}
-            aria-label={t.w02.refreshLabel}
-            className="k-btn k-btn-ghost w-10 px-0"
-          >
-            <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} aria-hidden="true" />
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        icon={<Home className="h-6 w-6" aria-hidden="true" />}
+        title={`${t.w02.title}, ${firstName || (isTa ? 'தலைவர்' : 'Leader')}!`}
+        subtitle={`Live overview for ${data?.group.name ?? 'your SHG'} · ${totals.members} active members contributing`}
+        actions={
+          <>
+            <span className="k-btn k-btn-ghost pointer-events-none">
+              <CalendarDays className="h-4 w-4" aria-hidden="true" />
+              {todayLabel}
+            </span>
+            <button
+              type="button"
+              onClick={() => navigate('/orders?new=1')}
+              className="k-btn k-btn-coral"
+            >
+              <Plus className="h-4 w-4" aria-hidden="true" />
+              New Order
+            </button>
+            <button
+              type="button"
+              onClick={() => void refetch()}
+              disabled={!isOnline || isFetching}
+              title={t.w02.refreshLabel}
+              aria-label={t.w02.refreshLabel}
+              className="k-btn k-btn-ghost w-10 px-0"
+            >
+              <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} aria-hidden="true" />
+            </button>
+          </>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <KpiTile
@@ -324,6 +393,7 @@ export function DashboardPage() {
           tone="aqua"
           label={t.w02.kpiProgress}
           value={`${kpis?.group_progress_pct ?? 0}%`}
+          delta={totals.behind > 0 ? `${totals.behind} behind` : 'On pace'}
           subline={`${totals.done} of ${totals.assigned} units done`}
           icon={<TrendingUp className="h-6 w-6" aria-hidden="true" />}
           onClick={() => navigate('/orders')}
@@ -334,9 +404,9 @@ export function DashboardPage() {
           label={t.w02.kpiPending}
           value={formatPaiseInr(kpis?.pending_payments_paise ?? 0)}
           valueColor="var(--money-pending)"
-          subline="Waiting for group approval"
+          subline="Ready for UPI or approval"
           icon={<Wallet className="h-6 w-6" aria-hidden="true" />}
-          onClick={isOperator ? undefined : () => navigate('/approvals')}
+          onClick={() => navigate('/finance')}
         />
         <KpiTile
           data-testid="w02-kpi-earnings"
@@ -345,7 +415,7 @@ export function DashboardPage() {
           value={formatPaiseInr(kpis?.total_earnings_month_paise ?? 0)}
           subline={`${orders.length} orders on record`}
           icon={<BarChart3 className="h-6 w-6" aria-hidden="true" />}
-          onClick={isOperator ? undefined : () => navigate('/finance')}
+          onClick={() => navigate('/reports')}
         />
       </div>
 
@@ -378,14 +448,14 @@ export function DashboardPage() {
                     }
                   />
                   <Legend iconType="circle" />
-                  <Bar yAxisId="u" dataKey="units" name="Units finished" fill="#2e8a63" radius={[8, 8, 0, 0]} maxBarSize={44} />
+                  <Bar yAxisId="u" dataKey="units" name="Units finished" fill="#0F6E55" radius={[8, 8, 0, 0]} maxBarSize={44} />
                   <Line
                     yAxisId="r"
                     dataKey="revenue"
                     name="Revenue earned"
-                    stroke="#ee5f57"
+                    stroke="#ec5d4c"
                     strokeWidth={2.5}
-                    dot={{ r: 4, fill: '#fff', stroke: '#ee5f57', strokeWidth: 2 }}
+                    dot={{ r: 4, fill: '#fff', stroke: '#ec5d4c', strokeWidth: 2 }}
                   />
                 </ComposedChart>
               </ResponsiveContainer>
@@ -398,17 +468,17 @@ export function DashboardPage() {
           </div>
         </section>
 
-        <div className="flex flex-col gap-4">
-          <section className="k-card p-5">
+        <div className="flex flex-col gap-3.5">
+          <section className="k-card p-4">
             <h2 className="k-card-title">
               <Target className="h-5 w-5" aria-hidden="true" />
               Team goal
             </h2>
-            <div className="font-display mt-2 text-3xl font-bold">{totals.assigned.toLocaleString('en-IN')} units</div>
-            <div className="k-progress k-progress-lg mt-3">
+            <div className="font-display mt-1.5 text-2xl font-bold">{totals.assigned.toLocaleString('en-IN')} units</div>
+            <div className="k-progress k-progress-lg mt-2.5">
               <span style={{ width: `${totals.pct}%` }} />
             </div>
-            <div className="mt-2 text-sm" style={{ color: 'var(--text-secondary)' }}>
+            <div className="mt-1.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
               {totals.done.toLocaleString('en-IN')} / {totals.assigned.toLocaleString('en-IN')} units ({totals.pct}%)
             </div>
           </section>
@@ -416,18 +486,53 @@ export function DashboardPage() {
           <button
             type="button"
             onClick={openAi}
-            className="k-card flex items-start gap-3 p-5 text-left transition-colors hover:bg-[#f2faf6]"
+            className="k-card flex items-start gap-3 p-4 text-left transition-colors hover:bg-[#f2faf6]"
             style={{ backgroundColor: 'var(--tile-mint)' }}
           >
             <Sparkles className="mt-0.5 h-5 w-5 shrink-0" style={{ color: 'var(--primary-600)' }} aria-hidden="true" />
             <span className="flex-1">
-              <span className="block text-base font-bold">AI Coordinator</span>
-              <span className="mt-1 block text-sm" style={{ color: 'var(--text-secondary)' }}>
+              <span className="block text-sm font-bold">AI Coordinator</span>
+              <span className="mt-0.5 block text-xs" style={{ color: 'var(--text-secondary)' }}>
                 {aiLine}
               </span>
             </span>
-            <ChevronRight className="mt-1 h-5 w-5 shrink-0 opacity-60" aria-hidden="true" />
+            <ChevronRight className="mt-1 h-4 w-4 shrink-0 opacity-60" aria-hidden="true" />
           </button>
+
+          <div className="grid grid-cols-2 gap-2.5">
+            <button
+              type="button"
+              onClick={() => navigate('/orders?new=1')}
+              className="k-subcard flex items-center gap-2 text-left text-xs font-bold transition-colors hover:bg-[#eef7f2]"
+            >
+              <PackagePlus className="h-4 w-4 shrink-0" style={{ color: 'var(--coral-500)' }} aria-hidden="true" />
+              Create Order
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/finance')}
+              className="k-subcard flex items-center gap-2 text-left text-xs font-bold transition-colors hover:bg-[#eef7f2]"
+            >
+              <CreditCard className="h-4 w-4 shrink-0" style={{ color: 'var(--primary-500)' }} aria-hidden="true" />
+              Pay Members
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/members')}
+              className="k-subcard flex items-center gap-2 text-left text-xs font-bold transition-colors hover:bg-[#eef7f2]"
+            >
+              <UserPlus className="h-4 w-4 shrink-0" style={{ color: 'var(--primary-500)' }} aria-hidden="true" />
+              Add Member
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/announcements')}
+              className="k-subcard flex items-center gap-2 text-left text-xs font-bold transition-colors hover:bg-[#eef7f2]"
+            >
+              <MessageSquare className="h-4 w-4 shrink-0" style={{ color: 'var(--info-500)' }} aria-hidden="true" />
+              Broadcast
+            </button>
+          </div>
         </div>
       </div>
 
@@ -475,7 +580,7 @@ export function DashboardPage() {
                 {dueSoon.length === 0 && (
                   <tr>
                     <td colSpan={4} className="py-8 text-center" style={{ color: 'var(--text-secondary)' }}>
-                      No open orders. Create one from the Clients &amp; Orders page.
+                      No open orders. Create one from Clients &amp; Orders.
                     </td>
                   </tr>
                 )}
@@ -488,7 +593,7 @@ export function DashboardPage() {
           <CardHead
             icon={<Wallet className="h-5 w-5" aria-hidden="true" />}
             title="Pending payments"
-            action={isOperator ? undefined : { label: 'View all', onClick: () => navigate('/finance') }}
+            action={{ label: 'View all', onClick: () => navigate('/finance') }}
           />
           <div className="mt-3 overflow-x-auto">
             <table className="k-table">
@@ -505,7 +610,7 @@ export function DashboardPage() {
                     <td>
                       <div className="font-semibold">{l.product_name}</div>
                       <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                        {l.quorum.allowed ? 'Approved by group' : `Missing: ${l.quorum.missing.join(', ') || 'checks'}`}
+                        {l.quorum.allowed ? 'Ready for UPI' : `Missing: ${l.quorum.missing.join(', ') || 'checks'}`}
                       </div>
                     </td>
                     <td className="font-display font-bold">{formatPaiseInr(l.total_net_paise)}</td>
@@ -513,7 +618,7 @@ export function DashboardPage() {
                       <button
                         type="button"
                         className="k-btn k-btn-primary k-btn-sm"
-                        onClick={() => navigate(l.quorum.allowed ? '/approvals' : `/finance/${l.ledger_id}`)}
+                        onClick={() => navigate(`/finance/${l.ledger_id}`)}
                       >
                         {l.quorum.allowed ? 'Pay now' : 'Review'}
                       </button>
@@ -523,7 +628,7 @@ export function DashboardPage() {
                 {awaitingPayout.length === 0 && (
                   <tr>
                     <td colSpan={3} className="py-8 text-center" style={{ color: 'var(--text-secondary)' }}>
-                      {isOperator ? 'Payments are managed by the leader.' : 'Nothing waiting. Every ledger is paid.'}
+                      Nothing waiting. Every ledger is paid.
                     </td>
                   </tr>
                 )}
@@ -585,10 +690,14 @@ export function DashboardPage() {
                 <tr key={hg.id}>
                   {hg.headers.map((header) => (
                     <th key={header.id}>
-                      <button type="button" onClick={header.column.getToggleSortingHandler()} className="k-th-btn">
-                        {flexRender(header.column.columnDef.header, header.getContext())}
-                        <ArrowUpDown className="h-3 w-3 opacity-50" aria-hidden="true" />
-                      </button>
+                      {header.column.getCanSort() ? (
+                        <button type="button" onClick={header.column.getToggleSortingHandler()} className="k-th-btn">
+                          {flexRender(header.column.columnDef.header, header.getContext())}
+                          <ArrowUpDown className="h-3 w-3 opacity-50" aria-hidden="true" />
+                        </button>
+                      ) : (
+                        flexRender(header.column.columnDef.header, header.getContext())
+                      )}
                     </th>
                   ))}
                 </tr>
@@ -604,7 +713,7 @@ export function DashboardPage() {
               ))}
               {rows.length === 0 && (
                 <tr>
-                  <td colSpan={4} className="py-8 text-center" style={{ color: 'var(--text-secondary)' }}>
+                  <td colSpan={5} className="py-8 text-center" style={{ color: 'var(--text-secondary)' }}>
                     No active production assignments.
                   </td>
                 </tr>
@@ -620,39 +729,102 @@ export function DashboardPage() {
             <Bot className="h-5 w-5" aria-hidden="true" />
             {t.w02.agentInbox}
           </h2>
-          <ul className="grid gap-2.5 md:grid-cols-2">
+          <ul className="grid gap-3 md:grid-cols-2">
             {data!.agent_inbox.map((prop) => (
               <li
                 key={prop.id}
-                className="flex items-center justify-between gap-3 rounded-xl border p-3"
+                className="flex flex-col justify-between gap-3 rounded-xl border p-3.5"
                 style={{ backgroundColor: 'var(--primary-50)', borderColor: 'var(--border)' }}
               >
-                <div className="min-w-0">
+                <div>
                   <div className="text-sm font-semibold">{isTa ? prop.reason_ta : prop.reason_en}</div>
-                  <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                    {prop.kind} · Suggested by Kuralvi ({prop.status})
+                  <div className="mt-0.5 text-xs" style={{ color: 'var(--text-secondary)' }}>
+                    {prop.kind} · {prop.order_id ?? 'Group'} · {prop.status}
                   </div>
                 </div>
-                {prop.order_id && (
+                <div className="flex flex-wrap items-center gap-2">
+                  {prop.order_id && (
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/orders/${prop.order_id}`)}
+                      className="k-btn k-btn-ghost k-btn-sm"
+                    >
+                      Inspect
+                    </button>
+                  )}
                   <button
                     type="button"
-                    onClick={() => navigate(`/orders/${prop.order_id}`)}
-                    className="k-btn k-btn-ghost k-btn-sm shrink-0"
+                    disabled={propBusyId === prop.id}
+                    onClick={() => void handleProposalDecision(prop.id, 'approved')}
+                    className="k-btn k-btn-primary k-btn-sm"
                   >
-                    <Clock className="h-3.5 w-3.5" aria-hidden="true" />
-                    Inspect
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                    Approve
                   </button>
-                )}
+                  <button
+                    type="button"
+                    disabled={propBusyId === prop.id}
+                    onClick={() => void handleProposalDecision(prop.id, 'dismissed')}
+                    className="k-btn k-btn-ghost k-btn-sm"
+                  >
+                    <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    Dismiss
+                  </button>
+                </div>
               </li>
             ))}
           </ul>
         </section>
       )}
 
-      <p className="flex items-center gap-2 text-xs" style={{ color: 'var(--text-secondary)' }}>
-        <User className="h-3.5 w-3.5" aria-hidden="true" />
-        Data as of {formatTimeHms(data?.last_synced_at_ms)}. Updates every {Math.round(pollingIntervalMs / 1000)} seconds.
-      </p>
+      <Modal
+        open={Boolean(logRow)}
+        onClose={() => setLogRow(null)}
+        title="Record Member Progress"
+        subtitle={logRow ? `${logRow.display_name} · ${logRow.product_name}` : undefined}
+        maxWidthClass="max-w-md"
+        footer={
+          <>
+            <button type="button" onClick={() => setLogRow(null)} className="k-btn k-btn-ghost">
+              Cancel
+            </button>
+            <button type="submit" form="home-log-progress-form" disabled={logBusy} className="k-btn k-btn-primary">
+              {logBusy ? 'Saving...' : 'Save Progress'}
+            </button>
+          </>
+        }
+      >
+        <form id="home-log-progress-form" onSubmit={handleLogProgress} className="space-y-3">
+          <div>
+            <label htmlFor="home-log-units" className="mb-1 block text-xs font-semibold">
+              Completed Units Today
+            </label>
+            <input
+              id="home-log-units"
+              type="number"
+              min={1}
+              max={10000}
+              required
+              value={logUnits}
+              onChange={(e) => setLogUnits(e.target.value)}
+              className="k-input w-full"
+            />
+          </div>
+          <div>
+            <label htmlFor="home-log-date" className="mb-1 block text-xs font-semibold">
+              Work Date
+            </label>
+            <input
+              id="home-log-date"
+              type="date"
+              required
+              value={logDate}
+              onChange={(e) => setLogDate(e.target.value)}
+              className="k-input w-full"
+            />
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

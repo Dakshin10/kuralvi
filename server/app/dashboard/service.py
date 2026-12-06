@@ -10,6 +10,8 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import CurrentUser
 from app.dashboard.schemas import (
+    CreateMemberIn,
+    CreateOrderIn,
     DashboardActivityItemOut,
     DashboardAllocationLineOut,
     DashboardAllocationVersionOut,
@@ -28,7 +30,14 @@ from app.dashboard.schemas import (
     DashboardProgressRowOut,
     DashboardProposalItemOut,
     DashboardSummaryOut,
+    DecideProposalIn,
+    RecordProgressIn,
+    UpdateAllocationIn,
+    UpdateGroupIn,
+    UpdateMemberIn,
+    UpdateOrderIn,
 )
+from app.domain.allocation import MemberCapacity, propose_allocation
 from app.domain.forecast import MemberProgress, forecast_order
 from app.domain.money import Err
 from app.errors import AppError
@@ -550,7 +559,7 @@ async def get_dashboard_order_detail(
     )
 
     try:
-        snap = json.loads(order.costing_snapshot_json)
+        snap = json.loads(order.costing_snapshot_json or "{}")
     except json.JSONDecodeError:
         snap = {}
 
@@ -577,7 +586,7 @@ async def get_dashboard_order_detail(
             completed_units=cumulative,
             progress_pct=pct,
             order_value_paise=order.order_value_paise,
-            rate_paise_per_unit=order.rate_paise_per_unit,
+            rate_paise_per_unit=order.rate_paise_per_unit or 0,
             buyer_name=order.buyer_name or "Buyer",
             deadline=order.deadline,
             status=order.status,
@@ -587,6 +596,7 @@ async def get_dashboard_order_detail(
         other_expenses_paise=int(snap.get("other_expenses_paise", 0)),
         days_elapsed=days_elapsed,
         days_remaining=days_remaining,
+        notes=str(snap["notes"]) if snap.get("notes") else None,
         allocation_versions=versions_out,
         daily_progress=daily_points,
         member_progress=member_rows,
@@ -849,4 +859,801 @@ async def create_dashboard_announcement(
         text_ta=row.text_ta,
         text_en=row.text_en,
         created_at=row.created_at,
+    )
+
+
+def _append_sync_change(
+    db: AsyncSession,
+    *,
+    group_id: str,
+    entity: str,
+    entity_id: str,
+    owner_member_id: str | None,
+    version: int,
+    row: Any,
+    now_ms: int,
+) -> None:
+    db.add(
+        SyncChange(
+            group_id=group_id,
+            entity=entity,
+            entity_id=entity_id,
+            owner_member_id=owner_member_id,
+            version=version,
+            data_json=json.dumps(serialize_row(row), separators=(",", ":"), sort_keys=True),
+            deleted=False,
+            created_at=now_ms,
+        )
+    )
+
+
+def _proportional_allocation_fallback(
+    members: list[Member],
+    quantity: int,
+) -> list[tuple[Member, int]]:
+    eligible = [m for m in members if m.active] or members
+    if not eligible:
+        return []
+    weights = [max(1, m.daily_rate_units) for m in eligible]
+    total_w = sum(weights)
+    units = [(quantity * w) // total_w for w in weights]
+    rem = quantity - sum(units)
+    idx = 0
+    while rem > 0:
+        units[idx % len(eligible)] += 1
+        rem -= 1
+        idx += 1
+    return list(zip(eligible, units, strict=True))
+
+
+async def create_dashboard_order(
+    db: AsyncSession,
+    *,
+    user: CurrentUser,
+    payload: CreateOrderIn,
+    now_ms: int,
+) -> DashboardOrderSummaryOut:
+    existing_orders = list(
+        (
+            await db.execute(
+                select(Order.id).where(Order.group_id == user.group_id)
+            )
+        )
+        .scalars()
+        .all()
+    )
+    order_id = f"ORD-{len(existing_orders) + 109:04d}"
+    while order_id in existing_orders:
+        order_id = f"ORD-{uuid.uuid4().hex[:6].upper()}"
+
+    product_en = payload.product_name.strip()
+    product_ta = payload.product_name_ta.strip() or product_en
+    snap: dict[str, Any] = {
+        "materials_paise": payload.materials_paise,
+        "other_expenses_paise": payload.other_expenses_paise,
+    }
+    if payload.notes and payload.notes.strip():
+        snap["notes"] = payload.notes.strip()
+
+    order_row = Order(
+        id=order_id,
+        group_id=user.group_id,
+        product_name=product_en,
+        product_name_ta=product_ta,
+        quantity=payload.quantity,
+        order_value_paise=payload.order_value_paise,
+        rate_paise_per_unit=payload.rate_paise_per_unit,
+        buyer_name=payload.buyer_name.strip(),
+        buyer_phone=payload.buyer_phone.strip() if payload.buyer_phone else None,
+        deadline=payload.deadline.strip(),
+        status="inProgress" if payload.auto_allocate else "draft",
+        intake_channel="web",
+        intake_transcript=None,
+        intake_confidence_bps=None,
+        costing_snapshot_json=json.dumps(snap, separators=(",", ":"), sort_keys=True),
+        version=1,
+        created_at=now_ms,
+        updated_at=now_ms,
+        deleted_at=None,
+        origin_device_id=user.device_id,
+    )
+    db.add(order_row)
+    _append_sync_change(
+        db,
+        group_id=user.group_id,
+        entity="order",
+        entity_id=order_row.id,
+        owner_member_id=None,
+        version=1,
+        row=order_row,
+        now_ms=now_ms,
+    )
+
+    if payload.auto_allocate:
+        members = list(
+            (
+                await db.execute(
+                    select(Member).where(
+                        Member.group_id == user.group_id,
+                        Member.active.is_(True),
+                        Member.deleted_at.is_(None),
+                    )
+                )
+            )
+            .scalars()
+            .all()
+        )
+        if members:
+            try:
+                dl = date.fromisoformat(order_row.deadline)
+                avail_days = max(1, (dl - datetime.now(tz=UTC).date()).days)
+            except ValueError:
+                avail_days = 14
+            caps = [
+                MemberCapacity(
+                    member_id=m.id,
+                    name=m.display_name,
+                    daily_rate_units=max(1, m.daily_rate_units),
+                    available_days=avail_days,
+                    capacity_units=max(1, m.daily_rate_units * avail_days),
+                )
+                for m in members
+            ]
+            res = propose_allocation(members=caps, quantity=payload.quantity, fairness_cap_bps=2500)
+            if not isinstance(res, Err):
+                alloc_pairs = [
+                    (ln.member_id, ln.units, ln.reason_en, f"திறன் அடிப்படையில் {ln.units} ஒதுக்கீடு")
+                    for ln in res.value.lines
+                    if ln.units > 0
+                ]
+            else:
+                alloc_pairs = [
+                    (
+                        m.id,
+                        units,
+                        f"Proportional split ({m.daily_rate_units}/day)",
+                        f"தினசரி திறன் அடிப்படையில் {units}",
+                    )
+                    for m, units in _proportional_allocation_fallback(members, payload.quantity)
+                    if units > 0
+                ]
+            for mid, u, r_en, r_ta in alloc_pairs:
+                line = AllocationLine(
+                    id=f"al_{uuid.uuid4().hex[:16]}",
+                    group_id=user.group_id,
+                    order_id=order_row.id,
+                    member_id=mid,
+                    units=u,
+                    reason_ta=r_ta,
+                    reason_en=r_en,
+                    allocation_version=1,
+                    version=1,
+                    created_at=now_ms,
+                    updated_at=now_ms,
+                    deleted_at=None,
+                    origin_device_id=user.device_id,
+                )
+                db.add(line)
+                _append_sync_change(
+                    db,
+                    group_id=user.group_id,
+                    entity="allocation_line",
+                    entity_id=line.id,
+                    owner_member_id=mid,
+                    version=1,
+                    row=line,
+                    now_ms=now_ms,
+                )
+
+    await append_server_audit_log(
+        db,
+        group_id=user.group_id,
+        now_ms=now_ms,
+        actor_profile_id=user.profile_id,
+        actor_kind="human",
+        action="create_order",
+        entity="order",
+        entity_id=order_row.id,
+        before_data=None,
+        after_data={
+            "product_name": order_row.product_name,
+            "quantity": order_row.quantity,
+            "buyer_name": order_row.buyer_name,
+            "status": order_row.status,
+        },
+        device_id=user.device_id,
+    )
+    await db.commit()
+    return DashboardOrderSummaryOut(
+        id=order_row.id,
+        product_name=order_row.product_name,
+        product_name_ta=order_row.product_name_ta,
+        quantity=order_row.quantity,
+        completed_units=0,
+        progress_pct=0,
+        order_value_paise=order_row.order_value_paise,
+        rate_paise_per_unit=order_row.rate_paise_per_unit or 0,
+        buyer_name=order_row.buyer_name or "Buyer",
+        deadline=order_row.deadline,
+        status=order_row.status,
+        created_at=order_row.created_at,
+    )
+
+
+async def update_dashboard_order(
+    db: AsyncSession,
+    *,
+    user: CurrentUser,
+    order_id: str,
+    payload: UpdateOrderIn,
+    now_ms: int,
+) -> DashboardOrderSummaryOut:
+    order_row = (
+        await db.execute(
+            select(Order).where(
+                Order.id == order_id,
+                Order.group_id == user.group_id,
+                Order.deleted_at.is_(None),
+            )
+        )
+    ).scalar_one_or_none()
+    if order_row is None:
+        raise AppError(
+            code="ORDER_NOT_FOUND",
+            message="Order not found.",
+            message_ta="ஆர்டர் காணப்படவில்லை.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    before_status = order_row.status
+    if payload.status is not None:
+        order_row.status = payload.status.strip()
+    if payload.buyer_name is not None:
+        order_row.buyer_name = payload.buyer_name.strip()
+    if payload.deadline is not None:
+        order_row.deadline = payload.deadline.strip()
+    if payload.notes is not None:
+        try:
+            snap = json.loads(order_row.costing_snapshot_json or "{}")
+        except json.JSONDecodeError:
+            snap = {}
+        snap["notes"] = payload.notes.strip()
+        order_row.costing_snapshot_json = json.dumps(snap, separators=(",", ":"), sort_keys=True)
+    order_row.version += 1
+    order_row.updated_at = now_ms
+
+    _append_sync_change(
+        db,
+        group_id=user.group_id,
+        entity="order",
+        entity_id=order_row.id,
+        owner_member_id=None,
+        version=order_row.version,
+        row=order_row,
+        now_ms=now_ms,
+    )
+    await append_server_audit_log(
+        db,
+        group_id=user.group_id,
+        now_ms=now_ms,
+        actor_profile_id=user.profile_id,
+        actor_kind="human",
+        action="update_order",
+        entity="order",
+        entity_id=order_row.id,
+        before_data={"status": before_status},
+        after_data={"status": order_row.status, "deadline": order_row.deadline},
+        device_id=user.device_id,
+    )
+    await db.commit()
+
+    p_entries = list(
+        (
+            await db.execute(
+                select(ProgressEntry).where(
+                    ProgressEntry.group_id == user.group_id,
+                    ProgressEntry.order_id == order_row.id,
+                    ProgressEntry.deleted_at.is_(None),
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    done = sum(p.units for p in p_entries)
+    pct = min(100, int((done * 100) / order_row.quantity)) if order_row.quantity > 0 else 0
+    return DashboardOrderSummaryOut(
+        id=order_row.id,
+        product_name=order_row.product_name,
+        product_name_ta=order_row.product_name_ta,
+        quantity=order_row.quantity,
+        completed_units=done,
+        progress_pct=pct,
+        order_value_paise=order_row.order_value_paise,
+        rate_paise_per_unit=order_row.rate_paise_per_unit or 0,
+        buyer_name=order_row.buyer_name or "Buyer",
+        deadline=order_row.deadline,
+        status=order_row.status,
+        created_at=order_row.created_at,
+    )
+
+
+async def update_order_allocation(
+    db: AsyncSession,
+    *,
+    user: CurrentUser,
+    order_id: str,
+    payload: UpdateAllocationIn,
+    now_ms: int,
+) -> DashboardOrderDetailOut:
+    order_row = (
+        await db.execute(
+            select(Order).where(
+                Order.id == order_id,
+                Order.group_id == user.group_id,
+                Order.deleted_at.is_(None),
+            )
+        )
+    ).scalar_one_or_none()
+    if order_row is None:
+        raise AppError(
+            code="ORDER_NOT_FOUND",
+            message="Order not found.",
+            message_ta="ஆர்டர் காணப்படவில்லை.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    existing_allocs = list(
+        (
+            await db.execute(
+                select(AllocationLine).where(
+                    AllocationLine.group_id == user.group_id,
+                    AllocationLine.order_id == order_id,
+                    AllocationLine.deleted_at.is_(None),
+                )
+            )
+        )
+        .scalars()
+        .all()
+    )
+    next_ver = max((a.allocation_version for a in existing_allocs), default=0) + 1
+    for ln in payload.lines:
+        row = AllocationLine(
+            id=f"al_{uuid.uuid4().hex[:16]}",
+            group_id=user.group_id,
+            order_id=order_id,
+            member_id=ln.member_id,
+            units=ln.units,
+            reason_ta=ln.reason_ta,
+            reason_en=ln.reason_en,
+            allocation_version=next_ver,
+            version=1,
+            created_at=now_ms,
+            updated_at=now_ms,
+            deleted_at=None,
+            origin_device_id=user.device_id,
+        )
+        db.add(row)
+        _append_sync_change(
+            db,
+            group_id=user.group_id,
+            entity="allocation_line",
+            entity_id=row.id,
+            owner_member_id=ln.member_id,
+            version=1,
+            row=row,
+            now_ms=now_ms,
+        )
+
+    await append_server_audit_log(
+        db,
+        group_id=user.group_id,
+        now_ms=now_ms,
+        actor_profile_id=user.profile_id,
+        actor_kind="human",
+        action="update_allocation",
+        entity="order",
+        entity_id=order_id,
+        before_data={"allocation_version": next_ver - 1},
+        after_data={"allocation_version": next_ver, "line_count": len(payload.lines)},
+        device_id=user.device_id,
+    )
+    await db.commit()
+    return await get_dashboard_order_detail(db, user=user, order_id=order_id)
+
+
+async def record_dashboard_progress(
+    db: AsyncSession,
+    *,
+    user: CurrentUser,
+    order_id: str,
+    payload: RecordProgressIn,
+    now_ms: int,
+) -> DashboardOrderDetailOut:
+    order_row = (
+        await db.execute(
+            select(Order).where(
+                Order.id == order_id,
+                Order.group_id == user.group_id,
+                Order.deleted_at.is_(None),
+            )
+        )
+    ).scalar_one_or_none()
+    if order_row is None:
+        raise AppError(
+            code="ORDER_NOT_FOUND",
+            message="Order not found.",
+            message_ta="ஆர்டர் காணப்படவில்லை.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    work_date = (payload.work_date or datetime.now(tz=UTC).date().isoformat()).strip()
+    entry = ProgressEntry(
+        id=f"prg_{uuid.uuid4().hex[:16]}",
+        group_id=user.group_id,
+        order_id=order_id,
+        member_id=payload.member_id,
+        work_date=work_date,
+        units=payload.units,
+        accepted_units=payload.units,
+        channel="web_leader",
+        transcript=payload.notes,
+        stt_confidence_bps=None,
+        reported_by_profile_id=user.profile_id,
+        version=1,
+        created_at=now_ms,
+        updated_at=now_ms,
+        deleted_at=None,
+        origin_device_id=user.device_id,
+    )
+    db.add(entry)
+    _append_sync_change(
+        db,
+        group_id=user.group_id,
+        entity="progress_entry",
+        entity_id=entry.id,
+        owner_member_id=payload.member_id,
+        version=1,
+        row=entry,
+        now_ms=now_ms,
+    )
+
+    if order_row.status in {"draft", "confirmed", "allocated"}:
+        order_row.status = "inProgress"
+        order_row.version += 1
+        order_row.updated_at = now_ms
+
+    await append_server_audit_log(
+        db,
+        group_id=user.group_id,
+        now_ms=now_ms,
+        actor_profile_id=user.profile_id,
+        actor_kind="human",
+        action="record_progress",
+        entity="order",
+        entity_id=order_id,
+        before_data=None,
+        after_data={"member_id": payload.member_id, "units": payload.units, "work_date": work_date},
+        device_id=user.device_id,
+    )
+    await db.commit()
+    return await get_dashboard_order_detail(db, user=user, order_id=order_id)
+
+
+async def create_dashboard_member(
+    db: AsyncSession,
+    *,
+    user: CurrentUser,
+    payload: CreateMemberIn,
+    now_ms: int,
+) -> DashboardMemberItemOut:
+    name_en = payload.display_name.strip()
+    name_ta = payload.display_name_ta.strip() or name_en
+    slug = "".join(ch for ch in name_en.lower() if ch.isalnum())[:10] or "member"
+    mem_id = f"mem_{slug}_{uuid.uuid4().hex[:6]}"
+    member_row = Member(
+        id=mem_id,
+        group_id=user.group_id,
+        display_name=name_en,
+        display_name_ta=name_ta,
+        phone_e164=payload.phone_e164.strip(),
+        role=payload.role.strip() or "member",
+        skills_json='["stitching"]',
+        daily_rate_units=payload.daily_rate_units,
+        pin_hash="",
+        failed_pin_attempts=0,
+        locked_until_ms=None,
+        voice_name_audio_ref=None,
+        active=True,
+        version=1,
+        created_at=now_ms,
+        updated_at=now_ms,
+        deleted_at=None,
+        origin_device_id=user.device_id,
+    )
+    db.add(member_row)
+    _append_sync_change(
+        db,
+        group_id=user.group_id,
+        entity="member",
+        entity_id=mem_id,
+        owner_member_id=mem_id,
+        version=1,
+        row=member_row,
+        now_ms=now_ms,
+    )
+    if payload.cloud_ai_consented:
+        db.add(
+            Consent(
+                id=f"con_{uuid.uuid4().hex[:14]}",
+                group_id=user.group_id,
+                member_id=mem_id,
+                purpose="cloud_ai",
+                granted=True,
+                method="web_leader",
+                witness_profile_id=user.profile_id,
+                transcript_hash="web-consent",
+                granted_at=now_ms,
+                revoked_at=None,
+                version=1,
+                created_at=now_ms,
+                updated_at=now_ms,
+                deleted_at=None,
+                origin_device_id=user.device_id,
+            )
+        )
+
+    await append_server_audit_log(
+        db,
+        group_id=user.group_id,
+        now_ms=now_ms,
+        actor_profile_id=user.profile_id,
+        actor_kind="human",
+        action="add_member",
+        entity="member",
+        entity_id=mem_id,
+        before_data=None,
+        after_data={"display_name": name_en, "role": member_row.role},
+        device_id=user.device_id,
+    )
+    await db.commit()
+    return DashboardMemberItemOut(
+        id=member_row.id,
+        display_name=member_row.display_name,
+        display_name_ta=member_row.display_name_ta,
+        role=member_row.role,
+        daily_rate_units=member_row.daily_rate_units,
+        active=member_row.active,
+        assigned_units=0,
+        completed_units=0,
+        total_earned_paise=0,
+        cloud_ai_consented=payload.cloud_ai_consented,
+        last_seen_at=None,
+    )
+
+
+async def update_dashboard_member(
+    db: AsyncSession,
+    *,
+    user: CurrentUser,
+    member_id: str,
+    payload: UpdateMemberIn,
+    now_ms: int,
+) -> DashboardMemberItemOut:
+    member_row = (
+        await db.execute(
+            select(Member).where(
+                Member.id == member_id,
+                Member.group_id == user.group_id,
+                Member.deleted_at.is_(None),
+            )
+        )
+    ).scalar_one_or_none()
+    if member_row is None:
+        raise AppError(
+            code="MEMBER_NOT_FOUND",
+            message="Member not found.",
+            message_ta="உறுப்பினர் காணப்படவில்லை.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    if payload.display_name is not None:
+        member_row.display_name = payload.display_name.strip()
+    if payload.display_name_ta is not None:
+        member_row.display_name_ta = payload.display_name_ta.strip()
+    if payload.role is not None:
+        member_row.role = payload.role.strip()
+    if payload.daily_rate_units is not None:
+        member_row.daily_rate_units = payload.daily_rate_units
+    if payload.active is not None:
+        member_row.active = payload.active
+    member_row.version += 1
+    member_row.updated_at = now_ms
+
+    _append_sync_change(
+        db,
+        group_id=user.group_id,
+        entity="member",
+        entity_id=member_id,
+        owner_member_id=member_id,
+        version=member_row.version,
+        row=member_row,
+        now_ms=now_ms,
+    )
+
+    if payload.cloud_ai_consented is not None:
+        db.add(
+            Consent(
+                id=f"con_{uuid.uuid4().hex[:14]}",
+                group_id=user.group_id,
+                member_id=member_id,
+                purpose="cloud_ai",
+                granted=payload.cloud_ai_consented,
+                method="web_leader",
+                witness_profile_id=user.profile_id,
+                transcript_hash="web-consent",
+                granted_at=now_ms,
+                revoked_at=None if payload.cloud_ai_consented else now_ms,
+                version=1,
+                created_at=now_ms,
+                updated_at=now_ms,
+                deleted_at=None,
+                origin_device_id=user.device_id,
+            )
+        )
+
+    await append_server_audit_log(
+        db,
+        group_id=user.group_id,
+        now_ms=now_ms,
+        actor_profile_id=user.profile_id,
+        actor_kind="human",
+        action="update_member",
+        entity="member",
+        entity_id=member_id,
+        before_data=None,
+        after_data={
+            "role": member_row.role,
+            "daily_rate_units": member_row.daily_rate_units,
+            "active": member_row.active,
+        },
+        device_id=user.device_id,
+    )
+    await db.commit()
+    all_members = await list_dashboard_members(db, user=user)
+    match = next((m for m in all_members.items if m.id == member_id), None)
+    assert match is not None
+    return match
+
+
+async def decide_dashboard_proposal(
+    db: AsyncSession,
+    *,
+    user: CurrentUser,
+    proposal_id: str,
+    payload: DecideProposalIn,
+    now_ms: int,
+) -> DashboardProposalItemOut:
+    prop = (
+        await db.execute(
+            select(Proposal).where(
+                Proposal.id == proposal_id,
+                Proposal.group_id == user.group_id,
+                Proposal.deleted_at.is_(None),
+            )
+        )
+    ).scalar_one_or_none()
+    if prop is None:
+        raise AppError(
+            code="PROPOSAL_NOT_FOUND",
+            message="Proposal not found.",
+            message_ta="பரிந்துரை காணப்படவில்லை.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    prop.status = payload.decision
+    prop.decided_by_profile_id = user.profile_id
+    prop.decided_at = now_ms
+    prop.version += 1
+    prop.updated_at = now_ms
+
+    await append_server_audit_log(
+        db,
+        group_id=user.group_id,
+        now_ms=now_ms,
+        actor_profile_id=user.profile_id,
+        actor_kind="human",
+        action=f"proposal_{payload.decision}",
+        entity="proposal",
+        entity_id=prop.id,
+        before_data={"status": "pending"},
+        after_data={"status": payload.decision},
+        device_id=user.device_id,
+    )
+    await db.commit()
+
+    try:
+        reasons = json.loads(prop.reasons_json)
+    except json.JSONDecodeError:
+        reasons = {}
+    return DashboardProposalItemOut(
+        id=prop.id,
+        order_id=prop.order_id,
+        kind=prop.kind,
+        status=prop.status,
+        reason_ta=str(reasons.get("ta") or reasons.get("summary") or prop.kind),
+        reason_en=str(reasons.get("en") or reasons.get("summary") or prop.kind),
+        created_at=prop.created_at,
+    )
+
+
+async def update_dashboard_group(
+    db: AsyncSession,
+    *,
+    user: CurrentUser,
+    payload: UpdateGroupIn,
+    now_ms: int,
+) -> DashboardGroupOut:
+    group = (
+        await db.execute(
+            select(Group).where(Group.id == user.group_id, Group.deleted_at.is_(None))
+        )
+    ).scalar_one_or_none()
+    if group is None:
+        raise AppError(
+            code="GROUP_NOT_FOUND",
+            message="Group not found.",
+            message_ta="குழு காணப்படவில்லை.",
+            status_code=status.HTTP_404_NOT_FOUND,
+        )
+
+    if payload.name is not None:
+        group.name = payload.name.strip()
+    if payload.village is not None:
+        group.village = payload.village.strip()
+    if payload.district is not None:
+        group.district = payload.district.strip()
+    if payload.language is not None:
+        group.language = payload.language.strip()
+    group.version += 1
+    group.updated_at = now_ms
+
+    _append_sync_change(
+        db,
+        group_id=user.group_id,
+        entity="group",
+        entity_id=group.id,
+        owner_member_id=None,
+        version=group.version,
+        row=group,
+        now_ms=now_ms,
+    )
+    await append_server_audit_log(
+        db,
+        group_id=user.group_id,
+        now_ms=now_ms,
+        actor_profile_id=user.profile_id,
+        actor_kind="human",
+        action="update_group",
+        entity="group",
+        entity_id=group.id,
+        before_data=None,
+        after_data={
+            "name": group.name,
+            "village": group.village,
+            "district": group.district,
+            "language": group.language,
+        },
+        device_id=user.device_id,
+    )
+    await db.commit()
+    consents = await _load_cloud_ai_consents(db, user.group_id)
+    user_consented = consents.get(user.profile_id, True)
+    return DashboardGroupOut(
+        id=group.id,
+        name=group.name,
+        village=group.village,
+        district=group.district,
+        language=group.language,
+        cloud_ai_consented=user_consented,
     )

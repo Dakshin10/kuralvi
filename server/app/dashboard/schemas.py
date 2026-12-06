@@ -114,6 +114,7 @@ class DashboardOrderDetailOut(BaseModel):
     other_expenses_paise: int
     days_elapsed: int
     days_remaining: int
+    notes: str | None = None
     allocation_versions: list[DashboardAllocationVersionOut]
     daily_progress: list[DashboardDailyProgressPointOut]
     member_progress: list[DashboardProgressRowOut]
@@ -157,3 +158,72 @@ class DashboardAnnouncementOut(BaseModel):
 
 class DashboardAnnouncementsOut(BaseModel):
     items: list[DashboardAnnouncementOut]
+
+
+class CreateOrderIn(BaseModel):
+    product_name: str = Field(min_length=1, max_length=200)
+    product_name_ta: str = ""
+    buyer_name: str = Field(min_length=1, max_length=200)
+    buyer_phone: str | None = None
+    quantity: int = Field(ge=1, le=100_000)
+    rate_paise_per_unit: int = Field(ge=0)
+    order_value_paise: int = Field(ge=0)
+    materials_paise: int = Field(default=0, ge=0)
+    other_expenses_paise: int = Field(default=0, ge=0)
+    deadline: str = Field(min_length=8, max_length=16)
+    notes: str | None = None
+    auto_allocate: bool = True
+
+
+class UpdateOrderIn(BaseModel):
+    status: str | None = None
+    buyer_name: str | None = None
+    deadline: str | None = None
+    notes: str | None = None
+
+
+class AllocationLineIn(BaseModel):
+    member_id: str = Field(min_length=1, max_length=64)
+    units: int = Field(ge=0)
+    reason_en: str = "Leader allocation"
+    reason_ta: str = "தலைவர் ஒதுக்கீடு"
+
+
+class UpdateAllocationIn(BaseModel):
+    lines: list[AllocationLineIn]
+
+
+class RecordProgressIn(BaseModel):
+    member_id: str = Field(min_length=1, max_length=64)
+    units: int = Field(ge=1, le=100_000)
+    work_date: str | None = None
+    notes: str | None = None
+
+
+class CreateMemberIn(BaseModel):
+    display_name: str = Field(min_length=1, max_length=200)
+    display_name_ta: str = ""
+    phone_e164: str = Field(min_length=6, max_length=32)
+    role: str = "member"
+    daily_rate_units: int = Field(default=2, ge=1, le=1000)
+    cloud_ai_consented: bool = False
+
+
+class UpdateMemberIn(BaseModel):
+    display_name: str | None = None
+    display_name_ta: str | None = None
+    role: str | None = None
+    daily_rate_units: int | None = Field(default=None, ge=1, le=1000)
+    active: bool | None = None
+    cloud_ai_consented: bool | None = None
+
+
+class DecideProposalIn(BaseModel):
+    decision: str = Field(pattern="^(approved|dismissed)$")
+
+
+class UpdateGroupIn(BaseModel):
+    name: str | None = None
+    village: str | None = None
+    district: str | None = None
+    language: str | None = None

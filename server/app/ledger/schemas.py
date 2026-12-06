@@ -120,3 +120,8 @@ class DashboardLedgerItemOut(BaseModel):
 class DashboardLedgersOut(BaseModel):
     items: list[DashboardLedgerItemOut]
     disclaimer: str
+
+
+class PayMemberIn(BaseModel):
+    member_id: str | None = None
+    upi_app: str = "GPay"

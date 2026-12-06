@@ -12,15 +12,11 @@ export interface Translations {
     approvals: string;
     announcements: string;
     inventory: string;
-    loans: string;
-    meetings: string;
-    learning: string;
     reports: string;
     audit: string;
     settings: string;
   };
   topbar: {
-    assistedMode: string;
     simulatedUpiBanner: string;
     searchPlaceholder: string;
     lastSynced: string;
@@ -112,38 +108,34 @@ const en: Translations = {
   brandSubtitle: 'SHG Business Assistant',
   empoweringTagline: 'Empowering Women Collectives',
   nav: {
-    dashboard: 'Dashboard',
+    dashboard: 'Home',
     orders: 'Clients & Orders',
     members: 'Members & Work',
     finance: 'Payments & Ledger',
     approvals: 'Approvals',
-    announcements: 'Announcements',
+    announcements: 'Group Chat',
     inventory: 'Inventory',
-    loans: 'Loans & Support',
-    meetings: 'Meetings & Decisions',
-    learning: 'Learning',
     reports: 'Analytics & Reports',
     audit: 'Activity log',
     settings: 'Settings',
   },
   topbar: {
-    assistedMode: 'Assisted mode',
     simulatedUpiBanner: 'Simulated UPI — no real money moved',
-    searchPlaceholder: 'Search orders, members…',
+    searchPlaceholder: 'Search orders, members, reports…',
     lastSynced: 'Last synced',
     online: 'Online',
     offline: 'Offline',
     signOut: 'Sign out',
-    roleLabel: 'Role',
+    roleLabel: 'Group Leader',
   },
   w01: {
     title: 'Kuralvi Web · குரல்வி',
-    subtitle: 'SHG Leader & JanAI Café Operator Console',
+    subtitle: 'SHG Group Leader Console',
     simulatedBanner: 'Simulated OTP (Demo mode) — Demo code: 123456',
-    phoneLabel: 'Phone number (E.164)',
+    phoneLabel: 'Leader Phone number (E.164)',
     otpLabel: 'OTP Code (123456)',
     requestOtp: 'Get OTP',
-    signIn: 'Sign In',
+    signIn: 'Sign In as Leader',
     signingIn: 'Signing in...',
   },
   w02: {
@@ -154,8 +146,8 @@ const en: Translations = {
     kpiEarnings: 'Total Earnings (Month)',
     kpiPending: 'Pending Payments',
     productionTitle: 'Production Progress & Forecast',
-    agentInbox: 'Agent Inbox',
-    noProposals: 'No pending agent proposals.',
+    agentInbox: 'AI Recommendations',
+    noProposals: 'No pending AI recommendations.',
     recentActivity: 'Recent Activity',
     fullAudit: 'Full Audit →',
     noAudit: 'No audit entries yet.',
@@ -166,8 +158,8 @@ const en: Translations = {
     inProgress: 'In Progress',
     paid: 'Paid',
     completed: 'Completed',
-    draft: 'Draft',
-    searchPlaceholder: 'Filter by product or buyer…',
+    draft: 'New / Draft',
+    searchPlaceholder: 'Search by order ID, client, or product…',
   },
   w05: {
     title: 'Members & Work',
@@ -221,36 +213,32 @@ const ta: Translations = {
   nav: {
     dashboard: 'முகப்பு',
     orders: 'வாடிக்கையாளர் & ஆர்டர்கள்',
-    members: 'உறுப்பினர்கள்',
-    finance: 'நிதி & கணக்கு',
+    members: 'உறுப்பினர்கள் & பணி',
+    finance: 'பணம் & கணக்கு',
     approvals: 'ஒப்புதல்கள்',
-    announcements: 'அறிவிப்புகள்',
-    inventory: 'சரக்கு',
-    loans: 'கடன்கள்',
-    meetings: 'கூட்டங்கள்',
-    learning: 'கற்றல்',
-    reports: 'அறிக்கைகள்',
-    audit: 'தணிக்கை பதிவு',
+    announcements: 'குழு உரையாடல்',
+    inventory: 'சரக்கு மேலாண்மை',
+    reports: 'பகுப்பாய்வு & அறிக்கைகள்',
+    audit: 'செயல்பாட்டுப் பதிவு',
     settings: 'அமைப்புகள்',
   },
   topbar: {
-    assistedMode: 'உதவி முறை (Assisted)',
     simulatedUpiBanner: 'மாதிரி UPI — உண்மையான பணம் மாற்றப்படாது',
-    searchPlaceholder: 'ஆர்டர்கள், உறுப்பினர்கள் தேடுக…',
+    searchPlaceholder: 'ஆர்டர்கள், உறுப்பினர்கள், அறிக்கைகள் தேடுக…',
     lastSynced: 'கடைசி ஒத்திசைவு',
     online: 'இணைப்பில்',
     offline: 'ஆஃப்லைன்',
     signOut: 'வெளியேறு',
-    roleLabel: 'பங்கு',
+    roleLabel: 'குழு தலைவர்',
   },
   w01: {
     title: 'குரல்வி வலை · Kuralvi Web',
-    subtitle: 'SHG தலைவர் & JanAI கஃபே பணியாளர் தளம்',
+    subtitle: 'மகளிர் குழு தலைவர் கட்டுப்பாட்டு தளம்',
     simulatedBanner: 'மாதிரி OTP (Demo mode) — மாதிரி குறியீடு: 123456',
-    phoneLabel: 'தொலைபேசி எண் (E.164)',
+    phoneLabel: 'தலைவர் தொலைபேசி எண் (E.164)',
     otpLabel: 'OTP குறியீடு (123456)',
     requestOtp: 'OTP பெறுக',
-    signIn: 'உள்நுழைக',
+    signIn: 'தலைவராக உள்நுழைக',
     signingIn: 'உள்நுழைகிறது...',
   },
   w02: {
@@ -268,20 +256,20 @@ const ta: Translations = {
     noAudit: 'தணிக்கை பதிவுகள் இல்லை.',
   },
   w03: {
-    title: 'ஆர்டர்கள் & உற்பத்தி',
+    title: 'வாடிக்கையாளர் & ஆர்டர்கள்',
     allStatuses: 'அனைத்து நிலைகள்',
     inProgress: 'செயல்பாட்டில்',
     paid: 'செலுத்தப்பட்டது',
     completed: 'முடிந்தது',
-    draft: 'வரைவு',
-    searchPlaceholder: 'பொருள் அல்லது வாங்குபவர் தேடுக…',
+    draft: 'புதிய / வரைவு',
+    searchPlaceholder: 'ஆர்டர் எண், வாடிக்கையாளர், பொருள் தேடுக…',
   },
   w05: {
-    title: 'உறுப்பினர்கள்',
+    title: 'உறுப்பினர்கள் & பணி',
     allMembers: 'அனைத்து உறுப்பினர்கள்',
   },
   w06: {
-    title: 'நிதி & பட்டுவாடா கணக்கு',
+    title: 'பணம் & பட்டுவாடா கணக்கு',
     verify: 'சரிபார்',
     verifying: 'சரிபார்க்கிறது...',
     verifiedBadge: 'சரிபார்க்கப்பட்டது ✓',
@@ -295,7 +283,7 @@ const ta: Translations = {
     txnsTitle: 'பட்டுவாடா பரிவர்த்தனைகள் (Simulated UPI)',
   },
   w08: {
-    title: 'மாதாந்திர அறிக்கை & ஏற்றுமதி',
+    title: 'பகுப்பாய்வு & அறிக்கைகள்',
     copyCsv: 'CSV நகலெடு',
     copied: 'நகலெடுக்கப்பட்டது!',
     downloadCsv: 'CSV பதிவிறக்கு',
@@ -309,7 +297,7 @@ const ta: Translations = {
     sentToPhone: 'தலைவர் தொலைபேசிக்கு அனுப்பப்பட்டது',
   },
   w10: {
-    title: 'செயல்பாட்டுத் தணிக்கை',
+    title: 'செயல்பாட்டுப் பதிவு',
   },
   w11: {
     title: 'அமைப்புகள் & வெளிப்படைத்தன்மை',

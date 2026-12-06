@@ -1,5 +1,7 @@
+import { useQueryClient } from '@tanstack/react-query';
 import React, { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import { HttpDashboardApiClient, type DashboardApiClient } from '../api/client';
+import { LocalDemoApiClient, resetLocalDemoState } from '../api/localDemoClient';
 
 export type Locale = 'en' | 'ta';
 
@@ -25,6 +27,7 @@ export interface W09ChatMessage {
 }
 
 const SESSION_STORAGE_KEY = 'kuralvi_web_session';
+const DEMO_MODE_KEY = 'kuralvi_web_demo_mode';
 
 function loadInitialSession(): WebAuthSession | null {
   try {
@@ -35,7 +38,7 @@ function loadInitialSession(): WebAuthSession | null {
       typeof parsed.accessToken === 'string' &&
       typeof parsed.profileId === 'string' &&
       typeof parsed.groupId === 'string' &&
-      typeof parsed.role === 'string' &&
+      parsed.role === 'leader' &&
       typeof parsed.displayName === 'string'
     ) {
       return parsed as WebAuthSession;
@@ -46,10 +49,20 @@ function loadInitialSession(): WebAuthSession | null {
   }
 }
 
+function loadInitialDemoMode(): boolean {
+  try {
+    return window.sessionStorage.getItem(DEMO_MODE_KEY) === 'true';
+  } catch {
+    return false;
+  }
+}
+
 export interface AppContextValue {
   session: WebAuthSession | null;
   setSession: (next: WebAuthSession | null) => void;
-  isOperator: boolean;
+  isDemoMode: boolean;
+  enterDemoMode: () => void;
+  resetDemoData: () => void;
   locale: Locale;
   setLocale: (loc: Locale) => void;
   isOnline: boolean;
@@ -86,9 +99,11 @@ export function AppProvider({
   pollingIntervalMs = 15000,
   apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000',
 }: AppProviderProps) {
+  const queryClient = useQueryClient();
   const [session, setSessionState] = useState<WebAuthSession | null>(() =>
     initialSession !== undefined ? initialSession : loadInitialSession(),
   );
+  const [isDemoMode, setIsDemoMode] = useState<boolean>(() => loadInitialDemoMode());
   const [locale, setLocale] = useState<Locale>(initialLocale);
   const [isOnline, setIsOnline] = useState<boolean>(initialOnline);
   const [chatMessages, setChatMessages] = useState<W09ChatMessage[]>([]);
@@ -100,6 +115,14 @@ export function AppProvider({
   const setSession = useCallback((next: WebAuthSession | null) => {
     sessionRef.current = next;
     setSessionState(next);
+    if (!next) {
+      setIsDemoMode(false);
+      try {
+        window.sessionStorage.removeItem(DEMO_MODE_KEY);
+      } catch {
+        // Ignore storage errors
+      }
+    }
     try {
       if (next) {
         window.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(next));
@@ -111,13 +134,42 @@ export function AppProvider({
     }
   }, []);
 
+  const enterDemoMode = useCallback(() => {
+    setIsDemoMode(true);
+    try {
+      window.sessionStorage.setItem(DEMO_MODE_KEY, 'true');
+    } catch {
+      // Ignore
+    }
+    const demoSession: WebAuthSession = {
+      accessToken: 'demo_leader_jwt',
+      profileId: 'mem_kavitha',
+      groupId: 'grp_mullai',
+      role: 'leader',
+      displayName: 'Kavitha',
+    };
+    sessionRef.current = demoSession;
+    setSessionState(demoSession);
+    try {
+      window.sessionStorage.setItem(SESSION_STORAGE_KEY, JSON.stringify(demoSession));
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  const resetDemoData = useCallback(() => {
+    resetLocalDemoState();
+    void queryClient.invalidateQueries();
+  }, [queryClient]);
+
   const api = useMemo<DashboardApiClient>(() => {
     if (apiClient) return apiClient;
+    if (isDemoMode) return new LocalDemoApiClient();
     return new HttpDashboardApiClient({
       baseUrl: apiBaseUrl,
       getAccessToken: () => sessionRef.current?.accessToken ?? null,
     });
-  }, [apiClient, apiBaseUrl]);
+  }, [apiClient, isDemoMode, apiBaseUrl]);
 
   const addChatMessage = useCallback((msg: W09ChatMessage) => {
     setChatMessages((prev) => [...prev, msg]);
@@ -138,7 +190,9 @@ export function AppProvider({
     () => ({
       session,
       setSession,
-      isOperator: session?.role === 'operator',
+      isDemoMode,
+      enterDemoMode,
+      resetDemoData,
       locale,
       setLocale,
       isOnline,
@@ -156,6 +210,9 @@ export function AppProvider({
     [
       session,
       setSession,
+      isDemoMode,
+      enterDemoMode,
+      resetDemoData,
       locale,
       isOnline,
       apiBaseUrl,

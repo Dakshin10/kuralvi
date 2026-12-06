@@ -1,6 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { FileCheck2 } from 'lucide-react';
+import { useMemo, useState } from 'react';
 import { ApiError, type PayoutBatchDto } from '../api/types';
+import { PageHeader } from '../components/PageHeader';
 import { QuorumChecklist } from '../components/QuorumChecklist';
 import { StatusChip } from '../components/StatusChip';
 import { useApp } from '../context/AppContext';
@@ -24,17 +26,29 @@ export function ApprovalsPage() {
     enabled: Boolean(session),
   });
 
+  const { data: members = [] } = useQuery({
+    queryKey: ['dashboard-members'],
+    queryFn: () => api.getMembers(),
+    enabled: Boolean(session),
+  });
+
+  const memberNameById = useMemo(
+    () => new Map(members.map((m) => [m.id, locale === 'ta' ? m.display_name_ta : m.display_name])),
+    [members, locale],
+  );
+
   if (isLoading) {
     return (
-      <div className="flex h-64 items-center justify-center text-sm" style={{ color: 'var(--text-secondary)' }}>
-        Loading approvals…
+      <div className="k-page" aria-busy="true">
+        <div className="k-skeleton h-12 w-72" />
+        <div className="k-skeleton h-72" />
       </div>
     );
   }
 
   if (error || !data) {
     return (
-      <div className="kuralvi-card p-6 text-sm" style={{ color: 'var(--danger-500)' }}>
+      <div className="k-card p-6 text-sm" style={{ color: 'var(--danger-500)' }}>
         Error loading approvals:{' '}
         {error instanceof Error ? error.message : String(error)}
       </div>
@@ -64,10 +78,12 @@ export function ApprovalsPage() {
   }
 
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>
-        {t.w07.title}
-      </h1>
+    <div className="k-page">
+      <PageHeader
+        icon={<FileCheck2 className="h-6 w-6" aria-hidden="true" />}
+        title={t.w07.title}
+        subtitle="Verify group quorum requirements and authorize simulated SHG payout batches."
+      />
 
       <div
         data-testid="w07-simulated-disclaimer"
@@ -81,7 +97,7 @@ export function ApprovalsPage() {
       </div>
 
       {!item ? (
-        <div className="kuralvi-card p-6 text-sm" style={{ color: 'var(--text-secondary)' }}>
+        <div className="k-card p-6 text-sm" style={{ color: 'var(--text-secondary)' }}>
           No ledger awaiting approval.
         </div>
       ) : (
@@ -140,63 +156,52 @@ export function ApprovalsPage() {
             </p>
           )}
 
-          <div className="space-y-3">
-            <h2 className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>
-              {t.w07.txnsTitle}
-            </h2>
+          <section className="k-card overflow-hidden">
+            <div className="k-card-head pb-3">
+              <h2 className="k-card-title">{t.w07.txnsTitle}</h2>
+            </div>
 
             {!batch ? (
-              <div className="kuralvi-card p-5 text-sm" style={{ color: 'var(--text-secondary)' }}>
+              <p className="px-5 pb-5 text-sm" style={{ color: 'var(--text-secondary)' }}>
                 No payout batch released yet.
-              </div>
+              </p>
             ) : (
-              <div className="kuralvi-card overflow-hidden">
-                <div className="overflow-x-auto">
-                  <table className="w-full border-collapse text-left text-sm">
-                    <thead
-                      className="text-xs font-bold"
-                      style={{
-                        backgroundColor: 'var(--primary-100)',
-                        color: 'var(--primary-900)',
-                      }}
-                    >
-                      <tr>
-                        <th className="px-4 py-3">Member</th>
-                        <th className="px-4 py-3 text-right">Amount</th>
-                        <th className="px-4 py-3">Status</th>
-                        <th className="px-4 py-3">Simulated Ref</th>
-                        <th className="px-4 py-3 text-right">Attempts</th>
+              <div className="overflow-x-auto">
+                <table className="k-table">
+                  <thead>
+                    <tr>
+                      <th>Member</th>
+                      <th className="text-right">Amount</th>
+                      <th>Status</th>
+                      <th>Simulated Ref</th>
+                      <th className="text-right">Attempts</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {batch.txns.map((txn) => (
+                      <tr key={txn.id}>
+                        <td className="font-semibold">
+                          {memberNameById.get(txn.member_id) ?? txn.member_id}
+                        </td>
+                        <td className="font-display text-right font-bold">
+                          {formatPaiseInr(txn.amount_paise)}
+                        </td>
+                        <td>
+                          <StatusChip
+                            kind={txn.status === 'done' ? 'paidSimulated' : 'waiting'}
+                          />
+                        </td>
+                        <td className="font-mono text-xs">
+                          {txn.provider_ref ?? '—'}
+                        </td>
+                        <td className="text-right">{txn.attempts}</td>
                       </tr>
-                    </thead>
-                    <tbody className="divide-y" style={{ borderColor: 'var(--border)' }}>
-                      {batch.txns.map((txn, idx) => (
-                        <tr
-                          key={txn.id}
-                          style={{
-                            backgroundColor: idx % 2 === 0 ? 'var(--surface)' : '#FCFBF8',
-                          }}
-                        >
-                          <td className="px-4 py-3 font-medium">{txn.member_id}</td>
-                          <td className="font-display px-4 py-3 text-right font-bold">
-                            {formatPaiseInr(txn.amount_paise)}
-                          </td>
-                          <td className="px-4 py-3">
-                            <StatusChip
-                              kind={txn.status === 'done' ? 'paidSimulated' : 'waiting'}
-                            />
-                          </td>
-                          <td className="px-4 py-3 font-mono text-xs">
-                            {txn.provider_ref ?? '—'}
-                          </td>
-                          <td className="px-4 py-3 text-right">{txn.attempts}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
-          </div>
+          </section>
         </>
       )}
     </div>

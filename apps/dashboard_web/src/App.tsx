@@ -9,17 +9,17 @@ import { ApprovalsPage } from './pages/ApprovalsPage';
 import { AuditPage } from './pages/AuditPage';
 import { DashboardPage } from './pages/DashboardPage';
 import { FinancePage } from './pages/FinancePage';
+import { InventoryPage } from './pages/InventoryPage';
 import { LoginPage } from './pages/LoginPage';
 import { MembersPage } from './pages/MembersPage';
 import { OrderDetailPage } from './pages/OrderDetailPage';
 import { OrdersPage } from './pages/OrdersPage';
 import { ReportsPage } from './pages/ReportsPage';
-import { RoadmapPage } from './pages/RoadmapPage';
 import { SettingsPage } from './pages/SettingsPage';
 
 function ProtectedShell() {
   const { session } = useApp();
-  if (!session) {
+  if (!session || session.role !== 'leader') {
     return <Navigate to="/login" replace />;
   }
   return <DashboardShell />;
@@ -27,18 +27,10 @@ function ProtectedShell() {
 
 function PublicOnlyLogin() {
   const { session } = useApp();
-  if (session) {
+  if (session && session.role === 'leader') {
     return <Navigate to="/" replace />;
   }
   return <LoginPage />;
-}
-
-function OperatorRestricted({ children }: { children: React.ReactNode }) {
-  const { isOperator } = useApp();
-  if (isOperator) {
-    return <Navigate to="/" replace />;
-  }
-  return <>{children}</>;
 }
 
 export function AppRoutes() {
@@ -51,67 +43,11 @@ export function AppRoutes() {
         <Route path="/orders/:orderId" element={<OrderDetailPage />} />
         <Route path="/members" element={<MembersPage />} />
         <Route path="/members/:memberId" element={<MembersPage />} />
-        <Route
-          path="/finance"
-          element={
-            <OperatorRestricted>
-              <FinancePage />
-            </OperatorRestricted>
-          }
-        />
-        <Route
-          path="/finance/:ledgerId"
-          element={
-            <OperatorRestricted>
-              <FinancePage />
-            </OperatorRestricted>
-          }
-        />
-        <Route
-          path="/approvals"
-          element={
-            <OperatorRestricted>
-              <ApprovalsPage />
-            </OperatorRestricted>
-          }
-        />
+        <Route path="/finance" element={<FinancePage />} />
+        <Route path="/finance/:ledgerId" element={<FinancePage />} />
+        <Route path="/approvals" element={<ApprovalsPage />} />
         <Route path="/announcements" element={<AnnouncementsPage />} />
-        <Route
-          path="/inventory"
-          element={
-            <RoadmapPage
-              title="Inventory"
-              description="Raw cloth stock, yarn batches, and finishing supplies tracking (coming soon — shown for vision)."
-            />
-          }
-        />
-        <Route
-          path="/loans"
-          element={
-            <RoadmapPage
-              title="Loans & Support"
-              description="SHG internal lending & optional lender export summaries (coming soon — shown for vision)."
-            />
-          }
-        />
-        <Route
-          path="/meetings"
-          element={
-            <RoadmapPage
-              title="Meetings & Decisions"
-              description="SHG weekly minutes and collective voting records (coming soon — shown for vision)."
-            />
-          }
-        />
-        <Route
-          path="/learning"
-          element={
-            <RoadmapPage
-              title="Learning"
-              description="Tamil voice-guided tailoring & accounting micro-modules (coming soon — shown for vision)."
-            />
-          }
-        />
+        <Route path="/inventory" element={<InventoryPage />} />
         <Route path="/reports" element={<ReportsPage />} />
         <Route path="/audit" element={<AuditPage />} />
         <Route path="/settings" element={<SettingsPage />} />

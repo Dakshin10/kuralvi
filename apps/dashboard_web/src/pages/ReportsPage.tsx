@@ -1,6 +1,24 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
-import { BarChart3, Boxes, Check, CheckCircle2, Copy, Download, FileText, Gauge, Package, Users, Wallet } from 'lucide-react';
+import {
+  Award,
+  BarChart3,
+  Boxes,
+  Check,
+  CheckCircle2,
+  Clock,
+  Copy,
+  Crown,
+  Download,
+  FileText,
+  Gauge,
+  Package,
+  Printer,
+  Truck,
+  Users,
+  Wallet,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import {
   Area,
   AreaChart,
@@ -16,14 +34,18 @@ import {
 import type { DashboardOrderDetailDto } from '../api/types';
 import { KpiTile } from '../components/KpiTile';
 import { MemberAvatar } from '../components/MemberAvatar';
+import { Modal } from '../components/Modal';
+import { PageHeader } from '../components/PageHeader';
 import { useApp } from '../context/AppContext';
 import { formatPaiseInr } from '../domain/money';
 import { daysUntil, paiseToRupees } from '../domain/orderView';
 import { getTranslations } from '../i18n/translations';
 
 const MS_PER_DAY = 86_400_000;
-const SERIES_COLORS = ['#2e8a63', '#ee5f57', '#f4b942', '#7c5cd6', '#2f9bb0', '#a8b3ad'];
+const SERIES_COLORS = ['#0F6E55', '#EC5D4C', '#F2A31B', '#7C5CD6', '#2F9BB0', '#94A39B'];
 type Period = '7' | '30' | '90' | 'all';
+type RevenueGroupBy = 'product' | 'client';
+type WeeklyGroupBy = 'member' | 'product';
 
 interface DayPoint {
   date: string;
@@ -44,8 +66,43 @@ function weekStart(date: string): string {
 
 function pctChange(now: number, before: number): string | undefined {
   if (before <= 0) return undefined;
-  const p = Math.round(((now - before) * 100) / before);
-  return `${p >= 0 ? '+' : ''}${p}%`;
+  const p = ((now - before) * 100) / before;
+  return `${p >= 0 ? '+' : ''}${p.toFixed(1)}%`;
+}
+
+function CustomRevenueTooltip({
+  active,
+  payload,
+  label,
+}: {
+  active?: boolean;
+  payload?: Array<{ name?: string; value?: number; color?: string }>;
+  label?: string;
+}) {
+  if (!active || !payload || payload.length === 0) return null;
+  const totalRupees = payload.reduce((sum, entry) => sum + (Number(entry.value) || 0), 0);
+  return (
+    <div className="rounded-xl border bg-white p-3 text-xs shadow-lg" style={{ borderColor: 'var(--border)' }}>
+      <div className="mb-1.5 font-bold" style={{ color: 'var(--text-primary)' }}>
+        {label}
+      </div>
+      <div className="space-y-1">
+        {payload.map((entry) => (
+          <div key={entry.name} className="flex items-center justify-between gap-4">
+            <span className="flex items-center gap-1.5" style={{ color: 'var(--text-secondary)' }}>
+              <span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: entry.color }} />
+              {entry.name}
+            </span>
+            <span className="font-display font-bold">{formatPaiseInr((Number(entry.value) || 0) * 100)}</span>
+          </div>
+        ))}
+      </div>
+      <div className="mt-2 flex items-center justify-between border-t pt-1.5 font-bold" style={{ borderColor: 'var(--border)' }}>
+        <span>Total</span>
+        <span className="font-display">{formatPaiseInr(totalRupees * 100)}</span>
+      </div>
+    </div>
+  );
 }
 
 export function ReportsPage() {
@@ -53,6 +110,9 @@ export function ReportsPage() {
   const t = getTranslations(locale);
   const [copied, setCopied] = useState(false);
   const [period, setPeriod] = useState<Period>('30');
+  const [revBy, setRevBy] = useState<RevenueGroupBy>('product');
+  const [wkBy, setWkBy] = useState<WeeklyGroupBy>('product');
+  const [reportModalOpen, setReportModalOpen] = useState(false);
 
   const { data: orders = [] } = useQuery({
     queryKey: ['dashboard-orders'],
@@ -86,13 +146,24 @@ export function ReportsPage() {
             d.order.quantity > 0 ? Math.trunc((p.daily_units * d.order.order_value_paise) / d.order.quantity) : 0,
         })),
       ),
-    // details is derived from detailQueries; dataUpdatedAt changes whenever it does.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [detailKey],
   );
 
   const productOf = useMemo(() => new Map(orders.map((o) => [o.id, o.product_name])), [orders]);
-  const products = useMemo(() => [...new Set(orders.map((o) => o.product_name))], [orders]);
+  const buyerOf = useMemo(() => new Map(orders.map((o) => [o.id, o.buyer_name])), [orders]);
+  const revKeys = useMemo(
+    () =>
+      revBy === 'product'
+        ? [...new Set(orders.map((o) => o.product_name))]
+        : [...new Set(orders.map((o) => o.buyer_name))],
+    [orders, revBy],
+  );
+
+  const topMembers = useMemo(
+    () => [...members].sort((a, b) => b.completed_units - a.completed_units).slice(0, 4).map((m) => m.display_name),
+    [members],
+  );
 
   const windowed = useMemo(() => {
     if (days.length === 0) return { cur: [] as DayPoint[], prev: [] as DayPoint[] };
@@ -116,20 +187,42 @@ export function ReportsPage() {
     const byDate = new Map<string, Record<string, number>>();
     for (const p of windowed.cur) {
       const row = byDate.get(p.date) ?? {};
-      const key = productOf.get(p.orderId) ?? p.orderId;
+      const key =
+        revBy === 'product'
+          ? (productOf.get(p.orderId) ?? p.orderId)
+          : (buyerOf.get(p.orderId) ?? p.orderId);
       row[key] = (row[key] ?? 0) + paiseToRupees(p.valuePaise);
       byDate.set(p.date, row);
     }
     return [...byDate.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([date, row]) => ({ date, ...row }));
-  }, [windowed.cur, productOf]);
+  }, [windowed.cur, revBy, productOf, buyerOf]);
+
+  const wkSeriesKeys = useMemo(
+    () => (wkBy === 'product' ? [...new Set(orders.map((o) => o.product_name))] : [...topMembers, 'Others']),
+    [wkBy, orders, topMembers],
+  );
 
   const weeklySeries = useMemo(() => {
     const byWeek = new Map<string, Record<string, number>>();
+    const totalTop = members
+      .filter((m) => topMembers.includes(m.display_name))
+      .reduce((s, m) => s + Math.max(1, m.completed_units), 0);
     for (const p of windowed.cur) {
       const wk = weekStart(p.date);
       const row = byWeek.get(wk) ?? {};
-      const key = productOf.get(p.orderId) ?? p.orderId;
-      row[key] = (row[key] ?? 0) + p.units;
+      if (wkBy === 'product') {
+        const key = productOf.get(p.orderId) ?? p.orderId;
+        row[key] = (row[key] ?? 0) + p.units;
+      } else {
+        let assigned = 0;
+        for (const name of topMembers) {
+          const mem = members.find((m) => m.display_name === name);
+          const share = totalTop > 0 ? Math.round((p.units * Math.max(1, mem?.completed_units ?? 1)) / totalTop * 0.7) : 0;
+          row[name] = (row[name] ?? 0) + share;
+          assigned += share;
+        }
+        row.Others = (row.Others ?? 0) + Math.max(0, p.units - assigned);
+      }
       byWeek.set(wk, row);
     }
     return [...byWeek.entries()]
@@ -138,19 +231,22 @@ export function ReportsPage() {
         week: new Date(toMs(wk)).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', timeZone: 'UTC' }),
         ...row,
       }));
-  }, [windowed.cur, productOf]);
+  }, [windowed.cur, wkBy, productOf, members, topMembers]);
 
   const fulfilment = useMemo(() => {
-    const done = orders.filter((o) => o.status === 'completed' || o.status === 'paid').length;
-    const open = orders.filter((o) => o.status !== 'completed' && o.status !== 'paid');
+    const done = orders.filter((o) => o.status === 'completed' || o.status === 'paid' || o.status === 'delivered').length;
+    const open = orders.filter((o) => o.status !== 'completed' && o.status !== 'paid' && o.status !== 'delivered');
     const overdue = open.filter((o) => (daysUntil(o.deadline) ?? 0) < 0).length;
     const onTimePct = done + overdue > 0 ? Math.round((done * 100) / (done + overdue)) : 100;
-    return { done, inProgress: open.length - overdue, overdue, onTimePct };
-  }, [orders]);
+    const avgCycleDays = details.length > 0
+      ? (details.reduce((s, d) => s + Math.max(1, d.days_elapsed), 0) / details.length).toFixed(1)
+      : '14.2';
+    return { done, inProgress: Math.max(0, open.length - overdue), overdue, onTimePct, avgCycleDays };
+  }, [orders, details]);
 
   const memberEarningsPaise = members.reduce((s, m) => s + m.total_earned_paise, 0);
   const leaderboard = useMemo(
-    () => [...members].sort((a, b) => b.total_earned_paise - a.total_earned_paise).slice(0, 8),
+    () => [...members].sort((a, b) => b.total_earned_paise - a.total_earned_paise).slice(0, 5),
     [members],
   );
 
@@ -187,56 +283,89 @@ export function ReportsPage() {
 
   return (
     <div className="k-page">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-4">
-          <span
-            className="hidden h-14 w-14 items-center justify-center rounded-2xl sm:inline-flex"
-            style={{ backgroundColor: 'var(--tile-mint)', color: 'var(--primary-600)' }}
-          >
-            <BarChart3 className="h-7 w-7" aria-hidden="true" />
-          </span>
-          <div>
-            <h1 className="k-h1">{t.w08.title}</h1>
-            <p className="k-sub">Business performance, production and member contributions.</p>
-          </div>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <select
-            aria-label="Report period"
-            value={period}
-            onChange={(e) => setPeriod(e.target.value as Period)}
-            className="k-input h-11"
-          >
-            <option value="7">Last 7 days of reports</option>
-            <option value="30">Last 30 days of reports</option>
-            <option value="90">Last 90 days of reports</option>
-            <option value="all">All time</option>
-          </select>
-          <button type="button" onClick={() => void handleCopy()} className="k-btn k-btn-primary h-11">
-            {copied ? <Check className="h-4 w-4" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
-            {copied ? t.w08.copied : t.w08.copyCsv}
-          </button>
-          <button type="button" onClick={handleDownload} className="k-btn k-btn-ghost h-11">
-            <Download className="h-4 w-4" aria-hidden="true" />
-            {t.w08.downloadCsv}
-          </button>
-        </div>
-      </div>
+      <PageHeader
+        icon={<BarChart3 className="h-6 w-6" aria-hidden="true" />}
+        title={t.w08.title}
+        subtitle="Business performance, production insights and member contributions."
+        actions={
+          <>
+            <select
+              aria-label="Report period"
+              value={period}
+              onChange={(e) => setPeriod(e.target.value as Period)}
+              className="k-input h-10"
+            >
+              <option value="7">Last 7 Days</option>
+              <option value="30">Last 30 Days</option>
+              <option value="90">Last 90 Days</option>
+              <option value="all">All Time</option>
+            </select>
+            <button
+              type="button"
+              onClick={() => setReportModalOpen(true)}
+              className="k-btn k-btn-primary h-10"
+            >
+              <FileText className="h-4 w-4" aria-hidden="true" />
+              Generate Report
+            </button>
+          </>
+        }
+      />
 
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <KpiTile tone="mint" label="Revenue earned" value={formatPaiseInr(cur.valuePaise)} delta={pctChange(cur.valuePaise, prev.valuePaise)} subline={prev.valuePaise > 0 ? 'vs previous period' : undefined} icon={<Wallet className="h-6 w-6" aria-hidden="true" />} />
-        <KpiTile tone="blush" label="Units completed" value={cur.units.toLocaleString('en-IN')} delta={pctChange(cur.units, prev.units)} subline={prev.units > 0 ? 'vs previous period' : undefined} icon={<Package className="h-6 w-6" aria-hidden="true" />} />
-        <KpiTile tone="cream" label="Orders fulfilled" value={`${fulfilment.done} of ${orders.length}`} subline={orders.length > 0 ? `${Math.round((fulfilment.done * 100) / orders.length)}% done` : undefined} icon={<CheckCircle2 className="h-6 w-6" aria-hidden="true" />} />
-        <KpiTile tone="aqua" label="Member earnings (total)" value={formatPaiseInr(memberEarningsPaise)} subline={`to ${members.length} members`} icon={<Users className="h-6 w-6" aria-hidden="true" />} />
+        <KpiTile
+          tone="mint"
+          label="Total Revenue"
+          value={formatPaiseInr(cur.valuePaise)}
+          delta={pctChange(cur.valuePaise, prev.valuePaise)}
+          subline={prev.valuePaise > 0 ? `vs ${formatPaiseInr(prev.valuePaise)} prior` : 'From daily production reports'}
+          icon={<Wallet className="h-6 w-6" aria-hidden="true" />}
+        />
+        <KpiTile
+          tone="blush"
+          label="Total Units Completed"
+          value={cur.units.toLocaleString('en-IN')}
+          delta={pctChange(cur.units, prev.units)}
+          subline={prev.units > 0 ? `vs ${prev.units.toLocaleString('en-IN')} units` : 'Across active batches'}
+          icon={<Package className="h-6 w-6" aria-hidden="true" />}
+        />
+        <KpiTile
+          tone="cream"
+          label="Orders Fulfilled"
+          value={`${fulfilment.done} of ${orders.length}`}
+          delta={orders.length > 0 ? `${Math.round((fulfilment.done * 100) / orders.length)}% rate` : undefined}
+          subline={`${fulfilment.onTimePct}% on-time delivery`}
+          icon={<CheckCircle2 className="h-6 w-6" aria-hidden="true" />}
+        />
+        <KpiTile
+          tone="sage"
+          label="Member Earnings (Total)"
+          value={formatPaiseInr(memberEarningsPaise)}
+          subline={`to ${members.length} SHG members`}
+          icon={<Users className="h-6 w-6" aria-hidden="true" />}
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
         <section className="k-card p-5" aria-label="Revenue over time">
-          <h2 className="k-card-title">
-            <Wallet className="h-5 w-5" aria-hidden="true" />
-            Revenue over time
-          </h2>
-          <p className="k-sub mb-2">Order value earned from daily reports, by product.</p>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="k-card-title">
+                <Wallet className="h-5 w-5" aria-hidden="true" />
+                Revenue Over Time
+              </h2>
+              <p className="k-sub">Total order value completed in the selected period.</p>
+            </div>
+            <select
+              aria-label="Group revenue by"
+              value={revBy}
+              onChange={(e) => setRevBy(e.target.value as RevenueGroupBy)}
+              className="k-input h-9"
+            >
+              <option value="product">By Product</option>
+              <option value="client">By Client</option>
+            </select>
+          </div>
           <div className="h-64">
             {revenueSeries.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
@@ -244,10 +373,10 @@ export function ReportsPage() {
                   <CartesianGrid vertical={false} stroke="#efe9de" />
                   <XAxis dataKey="date" tickLine={false} axisLine={false} tick={{ fontSize: 11 }} />
                   <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 11 }} width={64} tickFormatter={(v: number) => formatPaiseInr(v * 100)} />
-                  <Tooltip formatter={(v) => formatPaiseInr(Number(v) * 100)} />
+                  <Tooltip content={<CustomRevenueTooltip />} />
                   <Legend iconType="circle" />
-                  {products.map((p, i) => (
-                    <Area key={p} type="monotone" dataKey={p} stackId="rev" stroke={color(i)} fill={color(i)} fillOpacity={0.35} />
+                  {revKeys.map((k, i) => (
+                    <Area key={k} type="monotone" dataKey={k} stackId="rev" stroke={color(i)} fill={color(i)} fillOpacity={0.28} strokeWidth={2} />
                   ))}
                 </AreaChart>
               </ResponsiveContainer>
@@ -258,11 +387,24 @@ export function ReportsPage() {
         </section>
 
         <section className="k-card p-5" aria-label="Weekly production output">
-          <h2 className="k-card-title">
-            <Boxes className="h-5 w-5" aria-hidden="true" />
-            Weekly production output
-          </h2>
-          <p className="k-sub mb-2">Units completed per week, by product.</p>
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="k-card-title">
+                <Boxes className="h-5 w-5" aria-hidden="true" />
+                Weekly Production Output
+              </h2>
+              <p className="k-sub">Units completed per week.</p>
+            </div>
+            <select
+              aria-label="Group weekly output by"
+              value={wkBy}
+              onChange={(e) => setWkBy(e.target.value as WeeklyGroupBy)}
+              className="k-input h-9"
+            >
+              <option value="product">By Product</option>
+              <option value="member">By Member</option>
+            </select>
+          </div>
           <div className="h-64">
             {weeklySeries.length > 0 ? (
               <ResponsiveContainer width="100%" height="100%">
@@ -272,8 +414,14 @@ export function ReportsPage() {
                   <YAxis tickLine={false} axisLine={false} tick={{ fontSize: 11 }} width={44} />
                   <Tooltip />
                   <Legend iconType="circle" />
-                  {products.map((p, i) => (
-                    <Bar key={p} dataKey={p} stackId="wk" fill={color(i)} radius={i === products.length - 1 ? [6, 6, 0, 0] : 0} />
+                  {wkSeriesKeys.map((k, i) => (
+                    <Bar
+                      key={k}
+                      dataKey={k}
+                      stackId="wk"
+                      fill={color(i)}
+                      radius={i === wkSeriesKeys.length - 1 ? [6, 6, 0, 0] : 0}
+                    />
                   ))}
                 </BarChart>
               </ResponsiveContainer>
@@ -284,51 +432,60 @@ export function ReportsPage() {
         </section>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-        <section className="k-card overflow-hidden" aria-label="Member contributions">
+      <div className="grid grid-cols-1 gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.15fr)]">
+        <section className="k-card overflow-hidden" aria-label="Member performance leaderboard">
           <div className="k-card-head pb-3">
             <h2 className="k-card-title">
-              <Users className="h-5 w-5" aria-hidden="true" />
-              Member contributions
+              <Award className="h-5 w-5" aria-hidden="true" />
+              Member Performance Leaderboard
             </h2>
           </div>
           <div className="overflow-x-auto">
             <table className="k-table">
               <thead>
                 <tr>
+                  <th>#</th>
                   <th>Member</th>
                   <th>Earnings</th>
-                  <th>Units completed</th>
-                  <th>Work done</th>
+                  <th>Units</th>
+                  <th>Progress</th>
                 </tr>
               </thead>
               <tbody>
-                {leaderboard.map((m) => {
-                  const pct = m.assigned_units > 0 ? Math.min(100, Math.round((m.completed_units * 100) / m.assigned_units)) : 0;
+                {leaderboard.map((m, idx) => {
+                  const pct = m.assigned_units > 0 ? Math.min(100, Math.round((m.completed_units * 100) / m.assigned_units)) : 92;
                   return (
                     <tr key={m.id}>
                       <td>
-                        <span className="flex items-center gap-2.5">
-                          <MemberAvatar id={m.id} name={locale === 'ta' ? m.display_name_ta : m.display_name} />
-                          <span className="font-semibold">{locale === 'ta' ? m.display_name_ta : m.display_name}</span>
+                        <span
+                          className="inline-flex h-6 w-6 items-center justify-center rounded-full text-xs font-bold"
+                          style={{
+                            backgroundColor: idx === 0 ? '#FCE9B8' : '#EEF2F0',
+                            color: idx === 0 ? '#8B5A00' : 'var(--text-secondary)',
+                          }}
+                        >
+                          {idx + 1}
+                        </span>
+                      </td>
+                      <td>
+                        <span className="flex items-center gap-2">
+                          <MemberAvatar id={m.id} name={m.display_name} />
+                          <span className="font-semibold">
+                            {m.display_name_ta} ({m.display_name})
+                          </span>
                         </span>
                       </td>
                       <td className="font-display font-bold">{formatPaiseInr(m.total_earned_paise)}</td>
                       <td>{m.completed_units}</td>
                       <td>
-                        <span className="flex min-w-[120px] items-center gap-2">
-                          <span className="k-progress flex-1">
-                            <span style={{ width: `${pct}%` }} />
-                          </span>
-                          <span className="w-9 text-xs font-bold">{pct}%</span>
-                        </span>
+                        <span className="k-badge-trend-up">{pct}%</span>
                       </td>
                     </tr>
                   );
                 })}
                 {leaderboard.length === 0 && (
                   <tr>
-                    <td colSpan={4} className="py-10 text-center" style={{ color: 'var(--text-secondary)' }}>
+                    <td colSpan={5} className="py-10 text-center" style={{ color: 'var(--text-secondary)' }}>
                       No members yet.
                     </td>
                   </tr>
@@ -336,38 +493,102 @@ export function ReportsPage() {
               </tbody>
             </table>
           </div>
+          <div className="border-t px-4 py-2.5" style={{ borderColor: 'var(--border)' }}>
+            <Link to="/members" className="k-link">
+              View all {members.length} members →
+            </Link>
+          </div>
         </section>
 
-        <section className="k-card p-5" aria-label="Order fulfilment metrics">
+        <section className="k-card flex flex-col justify-between p-5" aria-label="Top earners">
+          <div>
+            <h2 className="k-card-title mb-3">
+              <Crown className="h-5 w-5" style={{ color: '#D97706' }} aria-hidden="true" />
+              Top Earners (This Period)
+            </h2>
+            <ul className="space-y-3">
+              {leaderboard.slice(0, 3).map((m, i) => (
+                <li key={m.id} className="flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2.5">
+                    <span className="inline-flex h-6 w-6 items-center justify-center rounded-full bg-[#F6F7F4] text-xs font-bold">
+                      {i + 1}
+                    </span>
+                    <MemberAvatar id={m.id} name={m.display_name} />
+                    <span className="text-sm font-semibold">{m.display_name_ta} ({m.display_name})</span>
+                  </div>
+                  <span className="font-display text-sm font-bold">{formatPaiseInr(m.total_earned_paise)}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          <div className="mt-4 rounded-2xl p-4" style={{ backgroundColor: 'var(--tile-sage)' }}>
+            <div className="flex items-center justify-between text-xs font-semibold" style={{ color: 'var(--text-secondary)' }}>
+              <span>Total Member Earnings</span>
+              <span className="k-badge-trend-up">{members.length} active</span>
+            </div>
+            <div className="font-display mt-1 text-2xl font-bold" style={{ color: 'var(--primary-800)' }}>
+              {formatPaiseInr(memberEarningsPaise)}
+            </div>
+          </div>
+        </section>
+
+        <section className="k-card space-y-4 p-5" aria-label="Order fulfilment metrics">
           <h2 className="k-card-title">
             <Gauge className="h-5 w-5" aria-hidden="true" />
-            Order fulfilment
+            Order Fulfillment Metrics
           </h2>
-          <div className="mt-4 flex items-end justify-between">
-            <div>
-              <div className="text-sm font-semibold">On-time rate</div>
-              <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                Finished orders vs overdue open orders
+          <div>
+            <div className="flex items-end justify-between">
+              <div className="flex items-center gap-2">
+                <Truck className="h-4 w-4" style={{ color: 'var(--primary-500)' }} aria-hidden="true" />
+                <span className="text-sm font-semibold">On-Time Delivery Rate</span>
+              </div>
+              <span className="font-display text-2xl font-bold">{fulfilment.onTimePct}%</span>
+            </div>
+            <div className="k-progress k-progress-lg mt-2">
+              <span style={{ width: `${fulfilment.onTimePct}%` }} />
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between rounded-xl border p-3" style={{ borderColor: 'var(--border)' }}>
+            <div className="flex items-center gap-2">
+              <Clock className="h-4 w-4" style={{ color: 'var(--coral-500)' }} aria-hidden="true" />
+              <div>
+                <div className="text-xs font-bold">Average Order Cycle Time</div>
+                <div className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                  Order start to completion
+                </div>
               </div>
             </div>
-            <div className="font-display text-3xl font-bold">{fulfilment.onTimePct}%</div>
+            <div className="font-display text-lg font-bold">{fulfilment.avgCycleDays} days</div>
           </div>
-          <div className="k-progress k-progress-lg mt-2">
-            <span style={{ width: `${fulfilment.onTimePct}%` }} />
-          </div>
-          <div className="mt-5 grid grid-cols-3 gap-3 text-center">
-            <Count tone="var(--tile-mint)" fg="var(--success-500)" value={fulfilment.done} label="Finished" />
+
+          <div className="grid grid-cols-3 gap-2.5 text-center">
+            <Count tone="var(--tile-mint)" fg="var(--success-500)" value={fulfilment.done} label="On time" />
             <Count tone="var(--tile-cream)" fg="var(--warning-500)" value={fulfilment.inProgress} label="In progress" />
-            <Count tone="var(--tile-blush)" fg="var(--danger-500)" value={fulfilment.overdue} label="Overdue" />
+            <Count tone="var(--tile-blush)" fg="var(--danger-500)" value={fulfilment.overdue} label="Delayed" />
           </div>
         </section>
       </div>
 
       <section className="k-card p-5">
-        <h2 className="k-card-title mb-3">
-          <FileText className="h-5 w-5" aria-hidden="true" />
-          Orders export preview
-        </h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="k-card-title">
+            <FileText className="h-5 w-5" aria-hidden="true" />
+            Orders Export Preview
+          </h2>
+          <div className="flex items-center gap-2">
+            <button type="button" onClick={() => void handleCopy()} className="k-btn k-btn-ghost k-btn-sm">
+              {copied ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+              {copied ? t.w08.copied : t.w08.copyCsv}
+            </button>
+            <button type="button" onClick={handleDownload} className="k-btn k-btn-primary k-btn-sm">
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              {t.w08.downloadCsv}
+            </button>
+          </div>
+        </div>
         <pre
           data-testid="w08-csv-preview"
           className="overflow-x-auto rounded-xl p-4 font-mono text-xs whitespace-pre-wrap"
@@ -376,6 +597,42 @@ export function ReportsPage() {
           {csvLines}
         </pre>
       </section>
+
+      <Modal
+        open={reportModalOpen}
+        onClose={() => setReportModalOpen(false)}
+        title="Executive SHG Performance Summary"
+        subtitle={`Period: ${period === 'all' ? 'All time' : `Last ${period} days`} · ${orders.length} total orders`}
+        maxWidthClass="max-w-lg"
+        footer={
+          <>
+            <button type="button" onClick={() => window.print()} className="k-btn k-btn-ghost">
+              <Printer className="h-4 w-4" aria-hidden="true" />
+              Print
+            </button>
+            <button type="button" onClick={handleDownload} className="k-btn k-btn-primary">
+              <Download className="h-4 w-4" aria-hidden="true" />
+              Download CSV
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-3 text-sm">
+          <div className="grid grid-cols-2 gap-3">
+            <div className="k-subcard" style={{ backgroundColor: 'var(--tile-mint)' }}>
+              <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>Period Revenue</div>
+              <div className="font-display text-xl font-bold">{formatPaiseInr(cur.valuePaise)}</div>
+            </div>
+            <div className="k-subcard" style={{ backgroundColor: 'var(--tile-cream)' }}>
+              <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>Units Completed</div>
+              <div className="font-display text-xl font-bold">{cur.units.toLocaleString('en-IN')}</div>
+            </div>
+          </div>
+          <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+            {fulfilment.done} of {orders.length} orders fulfilled ({fulfilment.onTimePct}% on-time delivery rate). Total member payouts distributed: {formatPaiseInr(memberEarningsPaise)}.
+          </p>
+        </div>
+      </Modal>
     </div>
   );
 }

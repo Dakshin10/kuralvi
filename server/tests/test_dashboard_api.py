@@ -171,3 +171,117 @@ async def test_dashboard_summary_orders_members_audit_on_seeded_demo(
     ann_get = await http_client.get("/v1/dashboard/announcements", headers=ldr_headers)
     assert ann_get.status_code == 200
     assert any(a["text_en"] == "Meeting tomorrow" for a in ann_get.json()["items"])
+
+
+@pytest.mark.asyncio
+async def test_leader_only_write_endpoints(
+    client: tuple[AsyncClient, async_sessionmaker[AsyncSession]],
+) -> None:
+    http_client, session_factory = client
+    async with session_factory() as db:
+        await seed_demo_world(db)
+
+    ldr_headers = _headers("mem_kavitha", "grp_mullai", "leader")
+    op_headers = _headers("mem_selvi", "grp_mullai", "operator")
+
+    # Non-leader cannot create an order or member
+    forbidden_res = await http_client.post(
+        "/v1/dashboard/orders",
+        headers=op_headers,
+        json={
+            "product_name": "Unauthorized",
+            "buyer_name": "Test",
+            "quantity": 10,
+            "rate_paise_per_unit": 5000,
+            "order_value_paise": 50000,
+            "deadline": "2026-12-30",
+        },
+    )
+    assert forbidden_res.status_code == 403
+
+    # Leader creates order with auto-allocation
+    create_res = await http_client.post(
+        "/v1/dashboard/orders",
+        headers=ldr_headers,
+        json={
+            "product_name": "Bamboo Baskets",
+            "product_name_ta": "மூங்கில் கூடை",
+            "buyer_name": "TN Crafts",
+            "quantity": 100,
+            "rate_paise_per_unit": 8000,
+            "order_value_paise": 1000000,
+            "materials_paise": 100000,
+            "other_expenses_paise": 50000,
+            "deadline": "2026-12-30",
+            "notes": "Pack in bundles of 10",
+            "auto_allocate": True,
+        },
+    )
+    assert create_res.status_code == 201
+    new_order = create_res.json()
+    new_id = new_order["id"]
+
+    # Leader updates status and allocation
+    patch_res = await http_client.patch(
+        f"/v1/dashboard/orders/{new_id}",
+        headers=ldr_headers,
+        json={"status": "inProgress", "notes": "Updated note"},
+    )
+    assert patch_res.status_code == 200
+    assert patch_res.json()["status"] == "inProgress"
+
+    alloc_res = await http_client.post(
+        f"/v1/dashboard/orders/{new_id}/allocation",
+        headers=ldr_headers,
+        json={
+            "lines": [
+                {"member_id": "mem_meena", "units": 60, "reason_en": "Leader split"},
+                {"member_id": "mem_lakshmi", "units": 40, "reason_en": "Leader split"},
+            ]
+        },
+    )
+    assert alloc_res.status_code == 200
+    assert len(alloc_res.json()["allocation_versions"]) == 2
+    assert alloc_res.json()["notes"] == "Updated note"
+
+    # Leader records member progress
+    prog_res = await http_client.post(
+        f"/v1/dashboard/orders/{new_id}/progress",
+        headers=ldr_headers,
+        json={"member_id": "mem_meena", "units": 25},
+    )
+    assert prog_res.status_code == 200
+    assert prog_res.json()["order"]["completed_units"] == 25
+
+    # Leader adds & updates member
+    mem_add = await http_client.post(
+        "/v1/dashboard/members",
+        headers=ldr_headers,
+        json={
+            "display_name": "Subha",
+            "display_name_ta": "சுபா",
+            "phone_e164": "+919000001099",
+            "daily_rate_units": 4,
+            "cloud_ai_consented": True,
+        },
+    )
+    assert mem_add.status_code == 201
+    subha_id = mem_add.json()["id"]
+
+    mem_patch = await http_client.patch(
+        f"/v1/dashboard/members/{subha_id}",
+        headers=ldr_headers,
+        json={"daily_rate_units": 5, "active": False},
+    )
+    assert mem_patch.status_code == 200
+    assert mem_patch.json()["daily_rate_units"] == 5
+    assert mem_patch.json()["active"] is False
+
+    # Leader updates group profile
+    grp_patch = await http_client.patch(
+        "/v1/dashboard/group",
+        headers=ldr_headers,
+        json={"village": "Perur"},
+    )
+    assert grp_patch.status_code == 200
+    assert grp_patch.json()["village"] == "Perur"

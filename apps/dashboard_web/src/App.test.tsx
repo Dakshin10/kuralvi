@@ -11,17 +11,28 @@ import type {
   AiAnnouncementDraftDto,
   AiChatResultDto,
   AuthTokensResultDto,
+  CreateInventoryInput,
+  CreateMemberInput,
+  CreateOrderInput,
   DashboardActivityItemDto,
   DashboardAnnouncementDto,
+  DashboardGroupDto,
   DashboardLedgersDto,
   DashboardMemberItemDto,
   DashboardOrderDetailDto,
   DashboardOrderSummaryDto,
+  DashboardProposalItemDto,
   DashboardSummaryDto,
+  InventoryItemDto,
   LedgerVerifyDto,
   OrderLedgerDto,
   OtpRequestResultDto,
   PayoutBatchDto,
+  RecordProgressInput,
+  UpdateGroupInput,
+  UpdateMemberInput,
+  UpdateOrderInput,
+  UpiApp,
 } from './api/types';
 import { AppProvider, type WebAuthSession } from './context/AppContext';
 
@@ -36,6 +47,88 @@ class FakeDashboardApiClient implements DashboardApiClient {
   quorumAllowed = false;
   releasedBatch: PayoutBatchDto | null = null;
   providerToReturn: 'lyzr' | 'groq' | 'static' = 'lyzr';
+
+  group: DashboardGroupDto = {
+    id: 'grp_mullai',
+    name: 'Mullai SHG',
+    village: 'Vellalur',
+    district: 'Coimbatore',
+    language: 'ta',
+    cloud_ai_consented: true,
+  };
+
+  orders: DashboardOrderSummaryDto[] = [
+    {
+      id: 'ord_mullai_001',
+      product_name: 'Canvas Shopping Bag',
+      product_name_ta: 'துணிப் பை',
+      quantity: 500,
+      completed_units: 340,
+      progress_pct: 68,
+      order_value_paise: 5000000,
+      rate_paise_per_unit: 7000,
+      buyer_name: 'Coimbatore Co-op',
+      deadline: '2026-12-20',
+      status: 'inProgress',
+      created_at: 1700000000000,
+    },
+  ];
+
+  members: DashboardMemberItemDto[] = [
+    {
+      id: 'mem_kavitha',
+      display_name: 'Kavitha',
+      display_name_ta: 'கவிதா',
+      role: 'leader',
+      daily_rate_units: 2,
+      active: true,
+      assigned_units: 40,
+      completed_units: 30,
+      total_earned_paise: 210000,
+      cloud_ai_consented: true,
+      last_seen_at: 1700000005000,
+    },
+    {
+      id: 'mem_meena',
+      display_name: 'Meena',
+      display_name_ta: 'மீனா',
+      role: 'member',
+      daily_rate_units: 4,
+      active: true,
+      assigned_units: 60,
+      completed_units: 60,
+      total_earned_paise: 420000,
+      cloud_ai_consented: true,
+      last_seen_at: 1700000005000,
+    },
+  ];
+
+  inventory: InventoryItemDto[] = [
+    {
+      id: 'inv_1',
+      name: 'Jute Fabric',
+      name_ta: 'சணல் துணி',
+      category: 'Fabric',
+      quantity: 200,
+      unit: 'meters',
+      reorder_level: 100,
+      unit_cost_paise: 8500,
+      supplier: 'Erode Loom Co-op',
+      updated_at: 1700000000000,
+    },
+  ];
+
+  proposals: DashboardProposalItemDto[] = [
+    {
+      id: 'prop_1',
+      order_id: 'ord_mullai_001',
+      kind: 'reassignment',
+      status: 'pending',
+      reason_ta: 'ஜெயா பின்தங்கியுள்ளார்',
+      reason_en: 'Jaya is behind schedule (+12u to Lakshmi)',
+      created_at: 1700000000000,
+    },
+  ];
 
   constructor(
     private readonly demoMembersCount: number,
@@ -58,15 +151,15 @@ class FakeDashboardApiClient implements DashboardApiClient {
     otp: string;
     deviceId: string;
   }): Promise<AuthTokensResultDto> {
-    const isOp = params.phoneE164.endsWith('1014');
+    const isNonLeader = params.phoneE164.endsWith('1014');
     return {
       access_token: 'jwt_test',
       refresh_token: 'ref_test',
       token_type: 'Bearer',
       expires_in_seconds: 900,
-      profile_id: isOp ? 'mem_selvi' : 'mem_kavitha',
+      profile_id: isNonLeader ? 'mem_selvi' : 'mem_kavitha',
       group_id: 'grp_mullai',
-      role: isOp ? 'operator' : 'leader',
+      role: isNonLeader ? 'operator' : 'leader',
       device_id: params.deviceId,
       mode: 'Simulated',
     };
@@ -90,16 +183,9 @@ class FakeDashboardApiClient implements DashboardApiClient {
     }));
 
     return {
-      group: {
-        id: 'grp_mullai',
-        name: 'Mullai SHG',
-        village: 'Vellalur',
-        district: 'Coimbatore',
-        language: 'ta',
-        cloud_ai_consented: this.cloudAiConsented,
-      },
+      group: { ...this.group, cloud_ai_consented: this.cloudAiConsented },
       kpis: {
-        active_orders_count: 1,
+        active_orders_count: this.orders.length,
         group_progress_pct: 68,
         total_earnings_month_paise: 3500000,
         pending_payments_paise: 840000,
@@ -118,61 +204,25 @@ class FakeDashboardApiClient implements DashboardApiClient {
           after_json: '{"version":1}',
         },
       ],
-      agent_inbox: [
-        {
-          id: 'prop_1',
-          order_id: 'ord_mullai_001',
-          kind: 'reassignment',
-          status: 'pending',
-          reason_ta: 'ஜெயா பின்தங்கியுள்ளார்',
-          reason_en: 'Jaya is behind schedule (+12u to Lakshmi)',
-          created_at: 1700000000000,
-        },
-      ],
+      agent_inbox: this.proposals.filter((p) => p.status === 'pending'),
       last_synced_at_ms: 1700000005000,
       server_time_ms: 1700000010000,
     };
   }
 
   async getOrders(): Promise<DashboardOrderSummaryDto[]> {
-    return [
-      {
-        id: 'ord_mullai_001',
-        product_name: 'Canvas Shopping Bag',
-        product_name_ta: 'துணிப் பை',
-        quantity: 500,
-        completed_units: 340,
-        progress_pct: 68,
-        order_value_paise: 5000000,
-        rate_paise_per_unit: 7000,
-        buyer_name: 'Coimbatore Co-op',
-        deadline: '2026-12-20',
-        status: 'inProgress',
-        created_at: 1700000000000,
-      },
-    ];
+    return [...this.orders];
   }
 
-  async getOrderDetail(): Promise<DashboardOrderDetailDto> {
+  async getOrderDetail(orderId: string): Promise<DashboardOrderDetailDto> {
+    const order = this.orders.find((o) => o.id === orderId) ?? this.orders[0];
     return {
-      order: {
-        id: 'ord_mullai_001',
-        product_name: 'Canvas Shopping Bag',
-        product_name_ta: 'துணிப் பை',
-        quantity: 500,
-        completed_units: 340,
-        progress_pct: 68,
-        order_value_paise: 5000000,
-        rate_paise_per_unit: 7000,
-        buyer_name: 'Coimbatore Co-op',
-        deadline: '2026-12-20',
-        status: 'inProgress',
-        created_at: 1700000000000,
-      },
+      order,
       materials_paise: 1200000,
       other_expenses_paise: 300000,
       days_elapsed: 8,
       days_remaining: 12,
+      notes: 'Use double stitching on handles.',
       allocation_versions: [
         {
           version: 1,
@@ -216,8 +266,8 @@ class FakeDashboardApiClient implements DashboardApiClient {
           member_id: 'mem_jaya',
           display_name: 'Jaya',
           display_name_ta: 'ஜெயா',
-          order_id: 'ord_mullai_001',
-          product_name: 'Canvas Shopping Bag',
+          order_id: order.id,
+          product_name: order.product_name,
           assigned_units: 40,
           completed_units: 10,
           daily_rate_units: 2,
@@ -231,22 +281,74 @@ class FakeDashboardApiClient implements DashboardApiClient {
     };
   }
 
+  async createOrder(input: CreateOrderInput): Promise<DashboardOrderSummaryDto> {
+    const next: DashboardOrderSummaryDto = {
+      id: `ORD-0${109 + this.orders.length}`,
+      product_name: input.product_name,
+      product_name_ta: input.product_name_ta ?? input.product_name,
+      quantity: input.quantity,
+      completed_units: 0,
+      progress_pct: 0,
+      order_value_paise: input.order_value_paise,
+      rate_paise_per_unit: input.rate_paise_per_unit,
+      buyer_name: input.buyer_name,
+      deadline: input.deadline,
+      status: input.auto_allocate ? 'inProgress' : 'draft',
+      created_at: Date.now(),
+    };
+    this.orders.unshift(next);
+    return next;
+  }
+
+  async updateOrder(orderId: string, input: UpdateOrderInput): Promise<DashboardOrderSummaryDto> {
+    const o = this.orders.find((row) => row.id === orderId) ?? this.orders[0];
+    if (input.status) o.status = input.status;
+    if (input.buyer_name) o.buyer_name = input.buyer_name;
+    if (input.deadline) o.deadline = input.deadline;
+    return o;
+  }
+
+  async updateOrderAllocation(orderId: string): Promise<DashboardOrderDetailDto> {
+    return this.getOrderDetail(orderId);
+  }
+
+  async recordProgress(orderId: string, input: RecordProgressInput): Promise<DashboardOrderDetailDto> {
+    const o = this.orders.find((row) => row.id === orderId);
+    if (o) {
+      o.completed_units += input.units;
+      o.progress_pct = Math.min(100, Math.round((o.completed_units * 100) / o.quantity));
+    }
+    return this.getOrderDetail(orderId);
+  }
+
   async getMembers(): Promise<DashboardMemberItemDto[]> {
-    return [
-      {
-        id: 'mem_kavitha',
-        display_name: 'Kavitha',
-        display_name_ta: 'கவிதா',
-        role: 'leader',
-        daily_rate_units: 2,
-        active: true,
-        assigned_units: 40,
-        completed_units: 30,
-        total_earned_paise: 210000,
-        cloud_ai_consented: true,
-        last_seen_at: 1700000005000,
-      },
-    ];
+    return [...this.members];
+  }
+
+  async createMember(input: CreateMemberInput): Promise<DashboardMemberItemDto> {
+    const created: DashboardMemberItemDto = {
+      id: `mem_${this.members.length + 1}`,
+      display_name: input.display_name,
+      display_name_ta: input.display_name_ta ?? input.display_name,
+      role: input.role ?? 'member',
+      daily_rate_units: input.daily_rate_units ?? 2,
+      active: true,
+      assigned_units: 0,
+      completed_units: 0,
+      total_earned_paise: 0,
+      cloud_ai_consented: input.cloud_ai_consented ?? false,
+      last_seen_at: Date.now(),
+    };
+    this.members.push(created);
+    return created;
+  }
+
+  async updateMember(memberId: string, input: UpdateMemberInput): Promise<DashboardMemberItemDto> {
+    const m = this.members.find((row) => row.id === memberId) ?? this.members[0];
+    if (input.display_name) m.display_name = input.display_name;
+    if (input.daily_rate_units) m.daily_rate_units = input.daily_rate_units;
+    if (input.active !== undefined) m.active = input.active;
+    return m;
   }
 
   async getLedgers(): Promise<DashboardLedgersDto> {
@@ -307,7 +409,18 @@ class FakeDashboardApiClient implements DashboardApiClient {
       server_result_hash: 'sha256:aaa111',
       published_at: 1700000000000,
       dispute_window_ends_at: null,
-      lines: [],
+      lines: [
+        {
+          id: 'll_1',
+          member_id: 'mem_meena',
+          kind: 'earning',
+          units: 60,
+          rate_paise: 7000,
+          amount_paise: 420000,
+          explanation_ta: '60 பைகள் × ₹70',
+          explanation_en: '60 bags × ₹70',
+        },
+      ],
       disputes: [],
       quorum: null,
       disclaimer: 'Simulated — no real money moved.',
@@ -356,6 +469,35 @@ class FakeDashboardApiClient implements DashboardApiClient {
     return batch;
   }
 
+  async payMemberUpi(params: {
+    ledgerId: string;
+    memberId?: string;
+    upiApp: UpiApp;
+  }): Promise<PayoutBatchDto> {
+    const batch: PayoutBatchDto = {
+      batch_id: 'pb_upi_1',
+      ledger_id: params.ledgerId,
+      status: 'done',
+      provider: `SIMULATED_${params.upiApp.toUpperCase()}`,
+      idempotency_key: 'idem_upi',
+      disclaimer: 'Simulated — no real money moved.',
+      txns: [
+        {
+          id: 'pt_upi_1',
+          member_id: params.memberId ?? 'mem_meena',
+          amount_paise: 420000,
+          status: 'done',
+          provider_ref: `SIM_${params.upiApp.toUpperCase()}_441122`,
+          attempts: 1,
+          last_error: null,
+          receipt_spoken_at: null,
+        },
+      ],
+    };
+    this.releasedBatch = batch;
+    return batch;
+  }
+
   async getAuditLog(): Promise<DashboardActivityItemDto[]> {
     return [
       {
@@ -389,6 +531,20 @@ class FakeDashboardApiClient implements DashboardApiClient {
     };
   }
 
+  async decideProposal(
+    proposalId: string,
+    decision: 'approved' | 'dismissed',
+  ): Promise<DashboardProposalItemDto> {
+    const prop = this.proposals.find((p) => p.id === proposalId) ?? this.proposals[0];
+    prop.status = decision;
+    return prop;
+  }
+
+  async updateGroup(input: UpdateGroupInput): Promise<DashboardGroupDto> {
+    this.group = { ...this.group, ...input };
+    return this.group;
+  }
+
   async aiChat(): Promise<AiChatResultDto> {
     return {
       answer_ta: '340 / 500 பைகள் முடிந்துள்ளது.',
@@ -409,10 +565,37 @@ class FakeDashboardApiClient implements DashboardApiClient {
       latency_ms: 120,
     };
   }
+
+  async getInventory(): Promise<InventoryItemDto[]> {
+    return [...this.inventory];
+  }
+
+  async createInventoryItem(input: CreateInventoryInput): Promise<InventoryItemDto> {
+    const created: InventoryItemDto = {
+      id: `inv_${this.inventory.length + 1}`,
+      name: input.name,
+      name_ta: input.name_ta ?? input.name,
+      category: input.category,
+      quantity: input.quantity,
+      unit: input.unit,
+      reorder_level: input.reorder_level,
+      unit_cost_paise: input.unit_cost_paise,
+      supplier: input.supplier,
+      updated_at: Date.now(),
+    };
+    this.inventory.unshift(created);
+    return created;
+  }
+
+  async adjustInventoryItem(itemId: string, delta: number): Promise<InventoryItemDto> {
+    const item = this.inventory.find((i) => i.id === itemId) ?? this.inventory[0];
+    item.quantity = Math.max(0, item.quantity + delta);
+    return item;
+  }
 }
 
 function renderTestApp(options: {
-  apiClient: DashboardApiClient;
+  apiClient?: DashboardApiClient;
   initialRoute?: string;
   initialSession?: WebAuthSession | null;
   pollingIntervalMs?: number;
@@ -433,12 +616,13 @@ function renderTestApp(options: {
   );
 }
 
-describe('Kuralvi React Web Dashboard', () => {
+describe('Kuralvi Leader Web Dashboard', () => {
   beforeEach(() => {
     window.sessionStorage.clear();
+    window.localStorage.clear();
   });
 
-  it('W01-W11 full desktop flow: login, polling, seed parity, AI rail, W04/W06/W07/W08/W10/W11', async () => {
+  it('Full Group Leader desktop flow: login, polling, AI rail, create order, members, UPI pay, inventory, reports, audit, settings', async () => {
     const user = userEvent.setup();
     const demoMembersCount = loadDemoMembersCount();
     const fakeApi = new FakeDashboardApiClient(demoMembersCount, 'Jaya');
@@ -449,12 +633,12 @@ describe('Kuralvi React Web Dashboard', () => {
       pollingIntervalMs: 120,
     });
 
-    // W01: Simulated OTP login
+    // Leader OTP Login
     expect(screen.getByTestId('w01-simulated-otp-banner')).toBeInTheDocument();
     await user.click(screen.getByTestId('w01-request-otp-btn'));
     await user.click(screen.getByTestId('w01-verify-btn'));
 
-    // W02: KPIs, 15-member seed parity (68%, Jaya), and auto-polling
+    // Home KPIs, 15-member seed parity (68%, Jaya), and auto-polling
     await waitFor(() => {
       expect(screen.getByText('68%')).toBeInTheDocument();
     });
@@ -467,34 +651,37 @@ describe('Kuralvi React Web Dashboard', () => {
       { timeout: 1500 },
     );
 
-    // W09: AI Coordinator drawer -> chip -> Lyzr footer + Send to phone + Groq fallback
+    // AI Coordinator drawer
     await user.click(screen.getByTestId('w09-fab-toggle'));
     await user.click(screen.getByText('Suggest a plan to meet the deadline.'));
     await waitFor(() => {
-      expect(screen.getByTestId('w09-provider-footer')).toHaveTextContent(
-        'Kuralvi AI - Lyzr',
-      );
+      expect(screen.getByTestId('w09-provider-footer')).toHaveTextContent('Kuralvi AI - Lyzr');
     });
-    const sendPhoneBtn = screen.getByRole('button', {
-      name: /Send to leader's phone for approval/i,
-    });
-    await user.click(sendPhoneBtn);
+    await user.click(screen.getByRole('button', { name: /Send to leader's phone for approval/i }));
     expect(screen.getByText("Sent to leader's phone")).toBeInTheDocument();
 
     fakeApi.providerToReturn = 'groq';
     await user.click(screen.getByText('How is our current order progressing?'));
     await waitFor(() => {
-      expect(screen.getByTestId('w09-provider-footer')).toHaveTextContent(
-        'Groq (fallback)',
-      );
+      expect(screen.getByTestId('w09-provider-footer')).toHaveTextContent('Groq (fallback)');
     });
 
-    // W03 -> W04 Order Detail + Allocation delta + Progress chart
+    // Clients & Orders -> Create new order + Order detail
     await user.click(screen.getByRole('button', { name: 'Close AI Coordinator' }));
     await user.click(screen.getByRole('link', { name: /Clients & Orders/i }));
     await waitFor(() => {
       expect(screen.getAllByText('Canvas Shopping Bag').length).toBeGreaterThanOrEqual(1);
     });
+    await user.click(screen.getByTestId('w03-create-order-btn'));
+    await user.type(screen.getByTestId('w03-order-product'), 'Jute Gift Totes');
+    await user.type(screen.getByTestId('w03-order-buyer'), 'Madurai Craft House');
+    await user.click(screen.getByTestId('w03-submit-order-btn'));
+    await waitFor(() => {
+      expect(screen.getAllByText('Jute Gift Totes').length).toBeGreaterThanOrEqual(1);
+    });
+
+    // Select seeded Canvas Shopping Bag & open full order detail
+    await user.click(screen.getByText('ord_mullai_001'));
     await waitFor(() => {
       expect(screen.getByRole('button', { name: 'Open full order' })).toBeInTheDocument();
     });
@@ -505,74 +692,79 @@ describe('Kuralvi React Web Dashboard', () => {
     await user.click(screen.getByRole('tab', { name: 'Allocation' }));
     expect(screen.getByText('-12')).toBeInTheDocument();
     await user.click(screen.getByRole('tab', { name: 'Progress' }));
-    expect(
-      screen.getByText(/Completed \(Green\) vs Forecast \(Amber\) vs Target \(Red\)/i),
-    ).toBeInTheDocument();
+    expect(screen.getByText(/Completed \(Green\) vs Forecast \(Amber\) vs Target \(Red\)/i)).toBeInTheDocument();
 
-    // W05 Members
+    // Members -> Add member & no phone numbers in table
     await user.click(screen.getByRole('link', { name: /Members & Work/i }));
     await waitFor(() => {
       expect(screen.getByRole('heading', { name: 'Members & Work' })).toBeInTheDocument();
     });
     expect(screen.queryByText(/\+919000/)).not.toBeInTheDocument();
+    await user.click(screen.getByTestId('w05-add-member-btn'));
+    await user.type(screen.getByTestId('w05-member-name'), 'Kalpana');
+    await user.click(screen.getByTestId('w05-submit-member-btn'));
+    await waitFor(() => {
+      expect(screen.getAllByText('Kalpana').length).toBeGreaterThanOrEqual(1);
+    });
 
-    // W06 Finance waterfall + Verify button
+    // Payments & Ledger -> Verify & Pay via UPI drawer
     await user.click(screen.getByRole('link', { name: /Payments & Ledger/i }));
     await waitFor(() => {
-      expect(screen.getByTestId('w06-verification-badge')).toHaveTextContent(
-        'Unverified / Mismatch',
-      );
+      expect(screen.getByTestId('w06-verification-badge')).toHaveTextContent('Unverified / Mismatch');
     });
     await user.click(screen.getByTestId('w06-verify-btn'));
     await waitFor(() => {
-      expect(screen.getByTestId('w06-verification-badge')).toHaveTextContent(
-        'Verified ✓',
-      );
+      expect(screen.getByTestId('w06-verification-badge')).toHaveTextContent('Verified ✓');
+    });
+    await user.click(screen.getByTestId('w06-pay-member-mem_meena'));
+    expect(screen.getByTestId('w06-upi-drawer')).toBeInTheDocument();
+    await user.click(screen.getByTestId('w06-confirm-upi-pay-btn'));
+    await waitFor(() => {
+      expect(screen.getByTestId('w06-upi-success-card')).toBeInTheDocument();
     });
 
-    // W07 Approvals -> enable quorum & release SIMULATED_UPI
+    // Approvals -> quorum & release
     fakeApi.quorumAllowed = true;
     await user.click(screen.getByRole('link', { name: /Approvals/i }));
     await waitFor(() => {
-      expect(
-        screen.getByRole('button', { name: /Release Payout \(Simulated UPI\)/i }),
-      ).toBeEnabled();
+      expect(screen.getByRole('button', { name: /Release Payout \(Simulated UPI\)/i })).toBeEnabled();
     });
-    await user.click(
-      screen.getByRole('button', { name: /Release Payout \(Simulated UPI\)/i }),
-    );
+    await user.click(screen.getByRole('button', { name: /Release Payout \(Simulated UPI\)/i }));
     await waitFor(() => {
       expect(screen.getByText('SIM_UPI_9988')).toBeInTheDocument();
     });
 
-    // W08 Reports CSV
+    // Inventory -> Add material
+    await user.click(screen.getByRole('link', { name: /Inventory/i }));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: 'Inventory' })).toBeInTheDocument();
+    });
+    expect(screen.getByText('Jute Fabric')).toBeInTheDocument();
+
+    // Analytics & Reports
     await user.click(screen.getByRole('link', { name: /Analytics & Reports/i }));
     await waitFor(() => {
-      expect(screen.getByTestId('w08-csv-preview')).toHaveTextContent(
-        'ord_mullai_001,Canvas Shopping Bag',
-      );
+      expect(screen.getByTestId('w08-csv-preview')).toHaveTextContent('ord_mullai_001,Canvas Shopping Bag');
     });
 
-    // W10 Audit
+    // Activity Log
     await user.click(screen.getByRole('link', { name: /Activity log/i }));
     await waitFor(() => {
       expect(screen.getByText('approve_allocation')).toBeInTheDocument();
     });
 
-    // W11 Settings Disclosures & Roadmap
+    // Settings Disclosures
     await user.click(screen.getByRole('link', { name: /Settings/i }));
     expect(screen.getByText(/Groq Cloud LLM & Whisper STT/i)).toBeInTheDocument();
     expect(screen.getByText(/Lyzr Studio Web Coordinator/i)).toBeInTheDocument();
     expect(screen.getByText(/LokOS Integration/i)).toBeInTheDocument();
-
-    await user.click(screen.getByRole('link', { name: /Inventory/i }));
-    expect(screen.getAllByText(/Coming soon/i).length).toBeGreaterThanOrEqual(1);
   });
 
-  it('Enforces operator RBAC, bilingual EN <-> தமிழ் toggle, and offline W09 disable', async () => {
+  it('Enforces Leader-only access, bilingual EN <-> தமிழ் toggle, and offline W09 disable', async () => {
     const user = userEvent.setup();
     const fakeApi = new FakeDashboardApiClient(2, 'Jaya');
 
+    // Non-leader session is redirected away to /login
     renderTestApp({
       apiClient: fakeApi,
       initialRoute: '/finance',
@@ -585,17 +777,25 @@ describe('Kuralvi React Web Dashboard', () => {
       },
     });
 
-    // Operator is redirected away from /finance to / and sees Assisted mode badge
     await waitFor(() => {
-      expect(screen.getByTestId('web-assisted-mode-badge')).toBeInTheDocument();
+      expect(screen.getByTestId('w01-verify-btn')).toBeInTheDocument();
+    });
+    expect(screen.queryByTestId('w01-preset-operator')).not.toBeInTheDocument();
+
+    // Non-leader OTP login is rejected
+    await user.clear(screen.getByTestId('w01-phone-field'));
+    await user.type(screen.getByTestId('w01-phone-field'), '+919000001014');
+    await user.click(screen.getByTestId('w01-verify-btn'));
+    await waitFor(() => {
+      expect(screen.getByText(/Group Leader only/i)).toBeInTheDocument();
+    });
+
+    // Sign in as Group Leader
+    await user.click(screen.getByTestId('w01-preset-leader'));
+    await user.click(screen.getByTestId('w01-verify-btn'));
+    await waitFor(() => {
       expect(screen.getByRole('heading', { name: /Vanakkam/ })).toBeInTheDocument();
     });
-    expect(
-      screen.queryByRole('link', { name: /Payments & Ledger/i }),
-    ).not.toBeInTheDocument();
-    expect(
-      screen.queryByRole('link', { name: /Approvals/i }),
-    ).not.toBeInTheDocument();
 
     // Toggle EN <-> தமிழ்
     await user.click(screen.getByRole('button', { name: 'தமிழ்' }));
@@ -609,5 +809,16 @@ describe('Kuralvi React Web Dashboard', () => {
       expect(screen.getByTestId('w09-disabled-banner')).toBeInTheDocument();
     });
     expect(screen.getByTestId('w09-input-field')).toBeDisabled();
+  });
+
+  it('Interactive Local Leader Demo launches directly from login', async () => {
+    const user = userEvent.setup();
+    renderTestApp({ initialRoute: '/login' });
+
+    await user.click(screen.getByTestId('w01-demo-btn'));
+    await waitFor(() => {
+      expect(screen.getByRole('heading', { name: /Vanakkam, Kavitha!/i })).toBeInTheDocument();
+    });
+    expect(screen.getByTestId('web-demo-badge')).toBeInTheDocument();
   });
 });

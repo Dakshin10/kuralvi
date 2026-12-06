@@ -7,7 +7,6 @@ export interface SearchModalProps {
   open: boolean;
   onClose: () => void;
   summary?: DashboardSummaryDto;
-  isOperator: boolean;
 }
 
 interface SearchHit {
@@ -17,12 +16,7 @@ interface SearchHit {
   to: string;
 }
 
-export function SearchModal({
-  open,
-  onClose,
-  summary,
-  isOperator,
-}: SearchModalProps) {
+export function SearchModal({ open, onClose, summary }: SearchModalProps) {
   const [query, setQuery] = useState('');
   const navigate = useNavigate();
 
@@ -32,18 +26,16 @@ export function SearchModal({
 
   const items = useMemo<SearchHit[]>(() => {
     const routes: SearchHit[] = [
-      { id: 'r-dash', label: 'Dashboard', sublabel: 'W02 · Overview', to: '/' },
-      { id: 'r-orders', label: 'Orders & Production', sublabel: 'W03 · Orders', to: '/orders' },
-      { id: 'r-members', label: 'Members & Group', sublabel: 'W05 · Members', to: '/members' },
-      ...(!isOperator
-        ? [
-            { id: 'r-finance', label: 'Finance & Ledger', sublabel: 'W06 · Waterfall & Verify', to: '/finance' },
-            { id: 'r-approvals', label: 'Approvals & Payout', sublabel: 'W07 · Quorum', to: '/approvals' },
-          ]
-        : []),
-      { id: 'r-reports', label: 'Reports & Export', sublabel: 'W08 · CSV & Charts', to: '/reports' },
-      { id: 'r-audit', label: 'Activity (Audit)', sublabel: 'W10 · Audit log', to: '/audit' },
-      { id: 'r-settings', label: 'Settings & Disclosures', sublabel: 'W11', to: '/settings' },
+      { id: 'r-dash', label: 'Home', sublabel: 'Leader Overview', to: '/' },
+      { id: 'r-orders', label: 'Clients & Orders', sublabel: 'Orders, Clients, Allocation', to: '/orders' },
+      { id: 'r-members', label: 'Members & Work', sublabel: 'Members, Capacity, Roles', to: '/members' },
+      { id: 'r-finance', label: 'Payments & Ledger', sublabel: 'UPI Payouts & Waterfall', to: '/finance' },
+      { id: 'r-approvals', label: 'Approvals & Payout', sublabel: 'Quorum & Batch Release', to: '/approvals' },
+      { id: 'r-chat', label: 'Group Chat', sublabel: 'Bilingual Broadcasts', to: '/announcements' },
+      { id: 'r-inventory', label: 'Inventory', sublabel: 'Raw Materials & Stock', to: '/inventory' },
+      { id: 'r-reports', label: 'Analytics & Reports', sublabel: 'Charts, Leaderboard & CSV', to: '/reports' },
+      { id: 'r-audit', label: 'Activity Log', sublabel: 'Hash-chained Audit Trail', to: '/audit' },
+      { id: 'r-settings', label: 'Settings & Disclosures', sublabel: 'Group Profile & Mode', to: '/settings' },
     ];
 
     const memberHits: SearchHit[] = (summary?.production_progress ?? []).map((row) => ({
@@ -54,18 +46,18 @@ export function SearchModal({
     }));
 
     return [...routes, ...memberHits];
-  }, [summary, isOperator]);
+  }, [summary]);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return items.slice(0, 10);
+    if (!q) return items.slice(0, 12);
     return items
       .filter(
         (item) =>
           item.label.toLowerCase().includes(q) ||
           item.sublabel.toLowerCase().includes(q),
       )
-      .slice(0, 10);
+      .slice(0, 12);
   }, [items, query]);
 
   if (!open) return null;

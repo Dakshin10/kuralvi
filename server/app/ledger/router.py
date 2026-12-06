@@ -14,6 +14,7 @@ from app.ledger.schemas import (
     LedgerLineOut,
     LedgerVerifyOut,
     OrderLedgerOut,
+    PayMemberIn,
     PayoutBatchOut,
 )
 from app.ledger.service import (
@@ -21,6 +22,7 @@ from app.ledger.service import (
     get_member_ledger_lines,
     get_order_ledger,
     get_payout_batch,
+    pay_member_upi,
     release_payout,
     verify_ledger,
 )
@@ -90,3 +92,23 @@ async def get_dashboard_ledgers_endpoint(
 ) -> DashboardLedgersOut:
     now_ms = int(time.time() * 1000)
     return await get_dashboard_ledgers(db, user=user, now_ms=now_ms)
+
+
+@router.post("/v1/ledgers/{ledger_id}/pay-member", response_model=PayoutBatchOut)
+async def pay_member_upi_endpoint(
+    ledger_id: str,
+    payload: PayMemberIn,
+    request: Request,
+    user: Annotated[CurrentUser, Depends(require_roles("leader"))],
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> PayoutBatchOut:
+    require_idempotency_key(request)
+    now_ms = int(time.time() * 1000)
+    return await pay_member_upi(
+        db,
+        ledger_id=ledger_id,
+        member_id=payload.member_id,
+        upi_app=payload.upi_app,
+        user=user,
+        now_ms=now_ms,
+    )

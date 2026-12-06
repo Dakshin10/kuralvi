@@ -9,22 +9,42 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.auth.deps import CurrentUser, require_roles
 from app.dashboard.schemas import (
+    CreateMemberIn,
+    CreateOrderIn,
     DashboardAnnouncementIn,
     DashboardAnnouncementsOut,
     DashboardAuditOut,
+    DashboardGroupOut,
+    DashboardMemberItemOut,
     DashboardMembersOut,
     DashboardOrderDetailOut,
     DashboardOrdersOut,
+    DashboardOrderSummaryOut,
+    DashboardProposalItemOut,
     DashboardSummaryOut,
+    DecideProposalIn,
+    RecordProgressIn,
+    UpdateAllocationIn,
+    UpdateGroupIn,
+    UpdateMemberIn,
+    UpdateOrderIn,
 )
 from app.dashboard.service import (
     build_dashboard_summary,
     create_dashboard_announcement,
+    create_dashboard_member,
+    create_dashboard_order,
+    decide_dashboard_proposal,
     get_dashboard_order_detail,
     list_dashboard_announcements,
     list_dashboard_audit,
     list_dashboard_members,
     list_dashboard_orders,
+    record_dashboard_progress,
+    update_dashboard_group,
+    update_dashboard_member,
+    update_dashboard_order,
+    update_order_allocation,
 )
 from app.db import get_db
 from app.errors import (
@@ -125,3 +145,131 @@ async def dashboard_announcements_create_endpoint(
     )
     await db.commit()
     return JSONResponse(status_code=status.HTTP_201_CREATED, content=body_dict)
+
+
+@router.post(
+    "/v1/dashboard/orders",
+    response_model=DashboardOrderSummaryOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def dashboard_orders_create_endpoint(
+    payload: CreateOrderIn,
+    request: Request,
+    user: DashboardLeader,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> DashboardOrderSummaryOut:
+    check_app_version(request.headers.get("X-App-Version"))
+    now_ms = int(time.time() * 1000)
+    return await create_dashboard_order(db, user=user, payload=payload, now_ms=now_ms)
+
+
+@router.patch("/v1/dashboard/orders/{order_id}", response_model=DashboardOrderSummaryOut)
+async def dashboard_orders_update_endpoint(
+    order_id: str,
+    payload: UpdateOrderIn,
+    request: Request,
+    user: DashboardLeader,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> DashboardOrderSummaryOut:
+    check_app_version(request.headers.get("X-App-Version"))
+    now_ms = int(time.time() * 1000)
+    return await update_dashboard_order(
+        db, user=user, order_id=order_id, payload=payload, now_ms=now_ms
+    )
+
+
+@router.post(
+    "/v1/dashboard/orders/{order_id}/allocation",
+    response_model=DashboardOrderDetailOut,
+)
+async def dashboard_order_allocation_endpoint(
+    order_id: str,
+    payload: UpdateAllocationIn,
+    request: Request,
+    user: DashboardLeader,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> DashboardOrderDetailOut:
+    check_app_version(request.headers.get("X-App-Version"))
+    now_ms = int(time.time() * 1000)
+    return await update_order_allocation(
+        db, user=user, order_id=order_id, payload=payload, now_ms=now_ms
+    )
+
+
+@router.post(
+    "/v1/dashboard/orders/{order_id}/progress",
+    response_model=DashboardOrderDetailOut,
+)
+async def dashboard_order_progress_endpoint(
+    order_id: str,
+    payload: RecordProgressIn,
+    request: Request,
+    user: DashboardLeader,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> DashboardOrderDetailOut:
+    check_app_version(request.headers.get("X-App-Version"))
+    now_ms = int(time.time() * 1000)
+    return await record_dashboard_progress(
+        db, user=user, order_id=order_id, payload=payload, now_ms=now_ms
+    )
+
+
+@router.post(
+    "/v1/dashboard/members",
+    response_model=DashboardMemberItemOut,
+    status_code=status.HTTP_201_CREATED,
+)
+async def dashboard_members_create_endpoint(
+    payload: CreateMemberIn,
+    request: Request,
+    user: DashboardLeader,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> DashboardMemberItemOut:
+    check_app_version(request.headers.get("X-App-Version"))
+    now_ms = int(time.time() * 1000)
+    return await create_dashboard_member(db, user=user, payload=payload, now_ms=now_ms)
+
+
+@router.patch("/v1/dashboard/members/{member_id}", response_model=DashboardMemberItemOut)
+async def dashboard_members_update_endpoint(
+    member_id: str,
+    payload: UpdateMemberIn,
+    request: Request,
+    user: DashboardLeader,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> DashboardMemberItemOut:
+    check_app_version(request.headers.get("X-App-Version"))
+    now_ms = int(time.time() * 1000)
+    return await update_dashboard_member(
+        db, user=user, member_id=member_id, payload=payload, now_ms=now_ms
+    )
+
+
+@router.post(
+    "/v1/dashboard/proposals/{proposal_id}/decide",
+    response_model=DashboardProposalItemOut,
+)
+async def dashboard_proposal_decide_endpoint(
+    proposal_id: str,
+    payload: DecideProposalIn,
+    request: Request,
+    user: DashboardLeader,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> DashboardProposalItemOut:
+    check_app_version(request.headers.get("X-App-Version"))
+    now_ms = int(time.time() * 1000)
+    return await decide_dashboard_proposal(
+        db, user=user, proposal_id=proposal_id, payload=payload, now_ms=now_ms
+    )
+
+
+@router.patch("/v1/dashboard/group", response_model=DashboardGroupOut)
+async def dashboard_group_update_endpoint(
+    payload: UpdateGroupIn,
+    request: Request,
+    user: DashboardLeader,
+    db: Annotated[AsyncSession, Depends(get_db)],
+) -> DashboardGroupOut:
+    check_app_version(request.headers.get("X-App-Version"))
+    now_ms = int(time.time() * 1000)
+    return await update_dashboard_group(db, user=user, payload=payload, now_ms=now_ms)

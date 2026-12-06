@@ -126,6 +126,7 @@ export interface DashboardOrderDetailDto {
   other_expenses_paise: number;
   days_elapsed: number;
   days_remaining: number;
+  notes?: string | null;
   allocation_versions: DashboardAllocationVersionDto[];
   daily_progress: DashboardDailyProgressPointDto[];
   member_progress: DashboardProgressRowDto[];
@@ -288,6 +289,95 @@ export interface AiAnnouncementDraftDto {
   text_en: string;
   provider: string;
   latency_ms: number;
+}
+
+export type UpiApp = 'GPay' | 'PhonePe' | 'Paytm';
+
+export interface InventoryItemDto {
+  id: string;
+  name: string;
+  name_ta: string;
+  category: string;
+  quantity: number;
+  unit: string;
+  reorder_level: number;
+  unit_cost_paise: number;
+  supplier: string;
+  updated_at: number;
+}
+
+export interface CreateInventoryInput {
+  name: string;
+  name_ta?: string;
+  category: string;
+  quantity: number;
+  unit: string;
+  reorder_level: number;
+  unit_cost_paise: number;
+  supplier: string;
+}
+
+export interface CreateOrderInput {
+  product_name: string;
+  product_name_ta?: string;
+  buyer_name: string;
+  buyer_phone?: string;
+  quantity: number;
+  rate_paise_per_unit: number;
+  order_value_paise: number;
+  materials_paise?: number;
+  other_expenses_paise?: number;
+  deadline: string;
+  notes?: string;
+  auto_allocate?: boolean;
+}
+
+export interface UpdateOrderInput {
+  status?: string;
+  buyer_name?: string;
+  deadline?: string;
+  notes?: string;
+}
+
+export interface UpdateAllocationInput {
+  lines: Array<{
+    member_id: string;
+    units: number;
+    reason_en?: string;
+    reason_ta?: string;
+  }>;
+}
+
+export interface RecordProgressInput {
+  member_id: string;
+  units: number;
+  work_date?: string;
+  notes?: string;
+}
+
+export interface CreateMemberInput {
+  display_name: string;
+  display_name_ta?: string;
+  phone_e164: string;
+  role?: string;
+  daily_rate_units?: number;
+  cloud_ai_consented?: boolean;
+}
+
+export interface UpdateMemberInput {
+  display_name?: string;
+  display_name_ta?: string;
+  role?: string;
+  daily_rate_units?: number;
+  active?: boolean;
+  cloud_ai_consented?: boolean;
+}
+
+export interface UpdateGroupInput {
+  name?: string;
+  village?: string;
+  district?: string;
+  language?: string;
 }
 
 export interface ApiErrorEnvelope {

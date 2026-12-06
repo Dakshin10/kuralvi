@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
-import { ShieldCheck } from 'lucide-react';
+import { Download, History, Search, ShieldCheck } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { PageHeader } from '../components/PageHeader';
 import { useApp } from '../context/AppContext';
 import { formatTimeHms } from '../domain/money';
 import { getTranslations } from '../i18n/translations';
@@ -9,6 +10,7 @@ export function AuditPage() {
   const { api, locale, session } = useApp();
   const t = getTranslations(locale);
   const [actorFilter, setActorFilter] = useState('all');
+  const [search, setSearch] = useState('');
 
   const { data: all = [], isLoading, error } = useQuery({
     queryKey: ['dashboard-audit'],
@@ -16,96 +18,121 @@ export function AuditPage() {
     enabled: Boolean(session),
   });
 
-  const items = useMemo(
-    () =>
-      actorFilter === 'all'
-        ? all
-        : all.filter((item) => item.actor_kind === actorFilter),
-    [all, actorFilter],
-  );
+  const items = useMemo(() => {
+    const q = search.trim().toLowerCase();
+    return all.filter((item) => {
+      if (actorFilter !== 'all' && item.actor_kind !== actorFilter) return false;
+      if (!q) return true;
+      return (
+        item.actor_name.toLowerCase().includes(q) ||
+        item.action.toLowerCase().includes(q) ||
+        item.entity.toLowerCase().includes(q) ||
+        item.entity_id.toLowerCase().includes(q)
+      );
+    });
+  }, [all, actorFilter, search]);
+
+  function exportCsv() {
+    const lines = [
+      'id,time_ms,actor,actor_kind,action,entity,entity_id',
+      ...items.map((a) => `${a.id},${a.at},${a.actor_name},${a.actor_kind},${a.action},${a.entity},${a.entity_id}`),
+    ].join('\n');
+    const blob = new Blob([lines], { type: 'text/csv;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'kuralvi_audit_log.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+  }
 
   if (isLoading) {
     return (
-      <div className="flex h-64 items-center justify-center text-sm" style={{ color: 'var(--text-secondary)' }}>
-        Loading audit log…
+      <div className="k-page" aria-busy="true">
+        <div className="k-skeleton h-12 w-72" />
+        <div className="k-skeleton h-80" />
       </div>
     );
   }
 
   if (error) {
     return (
-      <div className="kuralvi-card p-6 text-sm" style={{ color: 'var(--danger-500)' }}>
+      <div className="k-card p-6 text-sm" style={{ color: 'var(--danger-500)' }}>
         Error loading audit: {error instanceof Error ? error.message : String(error)}
       </div>
     );
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-bold" style={{ color: 'var(--text-primary)' }}>
-            {t.w10.title}
-          </h1>
+    <div className="k-page">
+      <PageHeader
+        icon={<History className="h-6 w-6" aria-hidden="true" />}
+        title={t.w10.title}
+        subtitle="Tamper-evident hash-chained record of all group, order, AI, and payout actions."
+        badge={
           <span
-            className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-bold"
-            style={{
-              backgroundColor: 'var(--success-100)',
-              color: 'var(--success-500)',
-            }}
+            className="k-chip"
+            style={{ backgroundColor: 'var(--success-100)', color: 'var(--success-500)' }}
           >
             <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Log intact ✓</span>
+            Log intact ✓
           </span>
+        }
+        actions={
+          <button type="button" onClick={exportCsv} className="k-btn k-btn-ghost">
+            <Download className="h-4 w-4" aria-hidden="true" />
+            Export CSV
+          </button>
+        }
+      />
+
+      <section className="k-card overflow-hidden">
+        <div className="flex flex-wrap items-center gap-2.5 p-4">
+          <div className="relative min-w-[200px] flex-1">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
+              style={{ color: 'var(--text-secondary)' }}
+              aria-hidden="true"
+            />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search actor, action, or entity ID…"
+              className="k-input w-full pl-9"
+            />
+          </div>
+          <select
+            aria-label="Filter audit log by actor"
+            value={actorFilter}
+            onChange={(e) => setActorFilter(e.target.value)}
+            className="k-input"
+          >
+            <option value="all">All actors</option>
+            <option value="human">Human</option>
+            <option value="agent">Agent</option>
+            <option value="system">System</option>
+          </select>
         </div>
 
-        <select
-          aria-label="Filter audit log by actor"
-          value={actorFilter}
-          onChange={(e) => setActorFilter(e.target.value)}
-          className="h-10 rounded-xl border bg-white px-3 text-sm"
-          style={{ borderColor: 'var(--border)' }}
-        >
-          <option value="all">All actors</option>
-          <option value="human">Human</option>
-          <option value="agent">Agent</option>
-          <option value="system">System</option>
-        </select>
-      </div>
-
-      <div className="kuralvi-card overflow-hidden">
         <div className="overflow-x-auto">
-          <table className="w-full border-collapse text-left text-sm">
-            <thead
-              className="text-xs font-bold"
-              style={{
-                backgroundColor: 'var(--primary-100)',
-                color: 'var(--primary-900)',
-              }}
-            >
+          <table className="k-table">
+            <thead>
               <tr>
-                <th className="px-4 py-3">Time</th>
-                <th className="px-4 py-3">Actor</th>
-                <th className="px-4 py-3">Action</th>
-                <th className="px-4 py-3">Entity</th>
+                <th>Time</th>
+                <th>Actor</th>
+                <th>Action</th>
+                <th>Entity</th>
               </tr>
             </thead>
-            <tbody className="divide-y" style={{ borderColor: 'var(--border)' }}>
-              {items.map((a, idx) => (
-                <tr
-                  key={a.id}
-                  style={{
-                    backgroundColor: idx % 2 === 0 ? 'var(--surface)' : '#FCFBF8',
-                  }}
-                >
-                  <td className="px-4 py-3 font-mono text-xs">
-                    {formatTimeHms(a.at)}
-                  </td>
-                  <td className="px-4 py-3">
+            <tbody>
+              {items.map((a) => (
+                <tr key={a.id}>
+                  <td className="font-mono text-xs">{formatTimeHms(a.at)}</td>
+                  <td className="font-medium">
                     {a.actor_name} ({a.actor_kind})
                   </td>
-                  <td className="px-4 py-3 font-medium">{a.action}</td>
-                  <td className="px-4 py-3 text-xs" style={{ color: 'var(--text-secondary)' }}>
+                  <td className="font-semibold">{a.action}</td>
+                  <td className="text-xs" style={{ color: 'var(--text-secondary)' }}>
                     {a.entity} · {a.entity_id}
                   </td>
                 </tr>
@@ -114,7 +141,7 @@ export function AuditPage() {
                 <tr>
                   <td
                     colSpan={4}
-                    className="px-4 py-8 text-center text-sm"
+                    className="py-10 text-center text-sm"
                     style={{ color: 'var(--text-secondary)' }}
                   >
                     No matching audit records.
@@ -124,7 +151,7 @@ export function AuditPage() {
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
     </div>
   );
 }
