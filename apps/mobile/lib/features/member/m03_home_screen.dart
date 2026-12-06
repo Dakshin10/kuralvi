@@ -367,7 +367,7 @@ class _M03HomeScreenState extends ConsumerState<M03HomeScreen> {
             children: [
               if (!online) ...[
                 header,
-                const OfflineBanner(),
+                OfflineBanner(onTap: () => context.push('/offline')),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     KuralviSpacing.screenPadding,

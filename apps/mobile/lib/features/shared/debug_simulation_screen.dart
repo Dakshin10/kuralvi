@@ -1,12 +1,14 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kuralvi_mobile/app/demo_config.dart';
-import 'package:kuralvi_mobile/widgets/kuralvi_widgets.dart';
+import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_ui/kuralvi_ui.dart';
 
 /// Debug-only simulation menu (`docs/20` step 4, Phase 6 #6) supporting
-/// time travel, "make Jaya behind", and "reset demo".
-class DebugSimulationScreen extends StatefulWidget {
+/// time travel, "make Jaya behind", "force offline", and "reset demo".
+class DebugSimulationScreen extends ConsumerStatefulWidget {
   const DebugSimulationScreen({
     this.onTimeTravelDays,
     this.onMakeJayaBehind,
@@ -19,10 +21,12 @@ class DebugSimulationScreen extends StatefulWidget {
   final Future<String> Function()? onResetDemo;
 
   @override
-  State<DebugSimulationScreen> createState() => _DebugSimulationScreenState();
+  ConsumerState<DebugSimulationScreen> createState() =>
+      _DebugSimulationScreenState();
 }
 
-class _DebugSimulationScreenState extends State<DebugSimulationScreen> {
+class _DebugSimulationScreenState
+    extends ConsumerState<DebugSimulationScreen> {
   int _offsetDays = 0;
   String _statusMessage = 'Ready (Debug/Demo flavour)';
   bool _busy = false;
@@ -47,15 +51,38 @@ class _DebugSimulationScreenState extends State<DebugSimulationScreen> {
       kDemoMode || kDebugMode,
       'DebugSimulationScreen must only run in demo or debug builds.',
     );
+    final isOnline = ref.watch(onlineConnectivityProvider);
     return Scaffold(
       appBar: const KuralviHeader(
         title: 'Demo Simulation Menu',
         showBack: true,
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(KuralviSpacing.s16),
+      body: Column(
         children: [
-          Wrap(
+          if (!isOnline) OfflineBanner(onTap: () => context.push('/offline')),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(KuralviSpacing.s16),
+              children: [
+                SwitchListTile(
+                  key: const Key('sim_force_offline_switch'),
+                  contentPadding: EdgeInsets.zero,
+                  secondary: const Icon(Icons.wifi_off_rounded),
+                  title: const Text('Force offline'),
+                  subtitle: const Text(
+                    'Test offline banner, queued sync & recovery',
+                  ),
+                  value: !isOnline,
+                  onChanged: (offline) {
+                    ref.read(onlineConnectivityProvider.notifier).state =
+                        !offline;
+                    ref.read(syncStateProvider.notifier).state = offline
+                        ? SyncVisualState.savedLocally
+                        : SyncVisualState.synced;
+                  },
+                ),
+                const Divider(height: KuralviSpacing.s24),
+                Wrap(
             spacing: KuralviSpacing.s8,
             runSpacing: KuralviSpacing.s8,
             crossAxisAlignment: WrapCrossAlignment.center,
@@ -123,6 +150,9 @@ class _DebugSimulationScreenState extends State<DebugSimulationScreen> {
                   }),
             icon: const Icon(Icons.restart_alt),
             label: const Text('Reset demo data'),
+          ),
+              ],
+            ),
           ),
         ],
       ),

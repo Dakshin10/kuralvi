@@ -9,6 +9,7 @@ import 'package:kuralvi_mobile/data/models/models.dart';
 import 'package:kuralvi_mobile/features/leader/order_detail/order_summary_card.dart';
 import 'package:kuralvi_mobile/features/leader/order_detail/progress_math.dart';
 import 'package:kuralvi_mobile/theme/kuralvi_theme.dart';
+import 'package:kuralvi_mobile/widgets/item_sync_badge.dart';
 import 'package:kuralvi_mobile/widgets/kuralvi_widgets.dart';
 
 String _dotted(String name) => name.endsWith('.') ? name : '$name.';
@@ -191,6 +192,8 @@ class _ProgressTabState extends ConsumerState<ProgressTab> {
                         '+${r.units} ${_order.unit}',
                         style: KuralviTypography.subtitle,
                       ),
+                      const SizedBox(width: KuralviSpacing.s4),
+                      ItemSyncBadge(itemId: r.id),
                       const SizedBox(width: KuralviSpacing.s12),
                       Expanded(
                         child: Text(

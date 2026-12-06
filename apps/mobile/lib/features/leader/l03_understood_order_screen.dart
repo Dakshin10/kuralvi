@@ -304,6 +304,13 @@ class _L03UnderstoodOrderScreenState
       final existingMap = ref.read(suggestedAllocationsByOrderProvider);
       ref.read(suggestedAllocationsByOrderProvider.notifier).state =
           <String, List<Allocation>>{...existingMap, created.id: suggested};
+      if (!ref.read(onlineConnectivityProvider)) {
+        ref.read(pendingSyncItemIdsProvider.notifier).state = {
+          ...ref.read(pendingSyncItemIdsProvider),
+          created.id,
+        };
+        ref.read(syncStateProvider.notifier).state = SyncVisualState.queued;
+      }
       ref.read(dataRevisionProvider.notifier).state += 1;
       unawaited(speakUiSummary(ref, '${created.id} created'));
       if (!mounted) return;
@@ -341,6 +348,13 @@ class _L03UnderstoodOrderScreenState
               : OrderSource.voice,
         ),
       );
+      if (!ref.read(onlineConnectivityProvider)) {
+        ref.read(pendingSyncItemIdsProvider.notifier).state = {
+          ...ref.read(pendingSyncItemIdsProvider),
+          created.id,
+        };
+        ref.read(syncStateProvider.notifier).state = SyncVisualState.queued;
+      }
       ref.read(dataRevisionProvider.notifier).state += 1;
       unawaited(speakUiSummary(ref, '${created.id} saved as draft'));
       if (!mounted) return;
@@ -608,16 +622,21 @@ class _L03UnderstoodOrderScreenState
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(KuralviSpacing.screenPadding),
+      body: Column(
         children: [
-          // 1. User transcript bubble (right-aligned, primaryLight)
-          Align(
-            alignment: Alignment.centerRight,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 310),
-              child: Container(
-                key: const Key('l03_user_bubble'),
+          if (!ref.watch(onlineConnectivityProvider))
+            OfflineBanner(onTap: () => context.push('/offline')),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(KuralviSpacing.screenPadding),
+              children: [
+                // 1. User transcript bubble (right-aligned, primaryLight)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 310),
+                    child: Container(
+                      key: const Key('l03_user_bubble'),
                 padding: const EdgeInsets.symmetric(
                   horizontal: KuralviSpacing.s16,
                   vertical: KuralviSpacing.s12,
@@ -845,6 +864,9 @@ class _L03UnderstoodOrderScreenState
                 ),
               ),
             ),
+          ),
+        ],
+      ),
           ),
         ],
       ),

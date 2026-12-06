@@ -365,58 +365,77 @@ class _RepoOrderDetailViewState extends ConsumerState<RepoOrderDetailView> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(KuralviSpacing.screenPadding),
+      body: Column(
         children: [
-          OrderSummaryCard(order: order, daysLeft: daysLeft, status: status),
-          const SizedBox(height: KuralviSpacing.s12),
-          SegmentedTabs<OrderDetailTab>(
-            selected: _tab,
-            onChanged: (t) => setState(() => _tab = t),
-            items: const [
-              SegmentedTabItem(
-                value: OrderDetailTab.allocation,
-                label: 'Allocation',
-              ),
-              SegmentedTabItem(
-                value: OrderDetailTab.progress,
-                label: 'Progress',
-              ),
-              SegmentedTabItem(value: OrderDetailTab.details, label: 'Details'),
-            ],
+          if (!ref.watch(onlineConnectivityProvider))
+            OfflineBanner(onTap: () => context.push('/offline')),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.all(KuralviSpacing.screenPadding),
+              children: [
+                OrderSummaryCard(
+                  order: order,
+                  daysLeft: daysLeft,
+                  status: status,
+                ),
+                const SizedBox(height: KuralviSpacing.s12),
+                SegmentedTabs<OrderDetailTab>(
+                  selected: _tab,
+                  onChanged: (t) => setState(() => _tab = t),
+                  items: const [
+                    SegmentedTabItem(
+                      value: OrderDetailTab.allocation,
+                      label: 'Allocation',
+                    ),
+                    SegmentedTabItem(
+                      value: OrderDetailTab.progress,
+                      label: 'Progress',
+                    ),
+                    SegmentedTabItem(
+                      value: OrderDetailTab.details,
+                      label: 'Details',
+                    ),
+                  ],
+                ),
+                const SizedBox(height: KuralviSpacing.s12),
+                switch (_tab) {
+                  OrderDetailTab.allocation => AllocationTab(
+                    order: order,
+                    lines: _lines,
+                    members: widget.members,
+                    mode: _mode,
+                    daysLeft: daysLeft,
+                    editRevision: _editRevision,
+                    onModeChanged: _onModeChanged,
+                    onStep: (id, delta) => _setLines(
+                      adjustUnits(_lines, id, delta),
+                      refreshFields: true,
+                    ),
+                    onSetUnits: (id, units) =>
+                        _setLines(setUnits(_lines, id, units)),
+                    onAddMember: () => unawaited(_addMember()),
+                    onSuggest: () => unawaited(_suggest()),
+                  ),
+                  OrderDetailTab.progress => ProgressTab(
+                    order: order,
+                    members: widget.members,
+                    alerts: widget.alerts,
+                    onOpenAllocation: () =>
+                        setState(() => _tab = OrderDetailTab.allocation),
+                  ),
+                  OrderDetailTab.details => DetailsTab(
+                    order: order,
+                    percentDone: computePace(
+                      order,
+                      ref.read(nowProvider)(),
+                    ).percent,
+                    busy: _busy,
+                    onComplete: () => unawaited(_complete()),
+                  ),
+                },
+              ],
+            ),
           ),
-          const SizedBox(height: KuralviSpacing.s12),
-          switch (_tab) {
-            OrderDetailTab.allocation => AllocationTab(
-              order: order,
-              lines: _lines,
-              members: widget.members,
-              mode: _mode,
-              daysLeft: daysLeft,
-              editRevision: _editRevision,
-              onModeChanged: _onModeChanged,
-              onStep: (id, delta) => _setLines(
-                adjustUnits(_lines, id, delta),
-                refreshFields: true,
-              ),
-              onSetUnits: (id, units) => _setLines(setUnits(_lines, id, units)),
-              onAddMember: () => unawaited(_addMember()),
-              onSuggest: () => unawaited(_suggest()),
-            ),
-            OrderDetailTab.progress => ProgressTab(
-              order: order,
-              members: widget.members,
-              alerts: widget.alerts,
-              onOpenAllocation: () =>
-                  setState(() => _tab = OrderDetailTab.allocation),
-            ),
-            OrderDetailTab.details => DetailsTab(
-              order: order,
-              percentDone: computePace(order, ref.read(nowProvider)()).percent,
-              busy: _busy,
-              onComplete: () => unawaited(_complete()),
-            ),
-          },
         ],
       ),
       bottomNavigationBar: _tab == OrderDetailTab.allocation && !completed

@@ -13,6 +13,7 @@ import 'package:kuralvi_mobile/core/voice/recorder/voice_recorder.dart';
 import 'package:kuralvi_mobile/data/models/models.dart';
 import 'package:kuralvi_mobile/features/member/direct_messages_section.dart';
 import 'package:kuralvi_mobile/theme/kuralvi_theme.dart';
+import 'package:kuralvi_mobile/widgets/item_sync_badge.dart';
 import 'package:kuralvi_mobile/widgets/kuralvi_widgets.dart';
 
 final class _MessagesViewData {
@@ -398,6 +399,13 @@ class _MessageThreadSheetState extends ConsumerState<_MessageThreadSheet> {
           senderName: widget.profile.name,
           body: transcript,
         );
+    if (!online) {
+      ref.read(pendingSyncItemIdsProvider.notifier).state = {
+        ...ref.read(pendingSyncItemIdsProvider),
+        saved.id,
+      };
+      ref.read(syncStateProvider.notifier).state = SyncVisualState.queued;
+    }
     ref.read(dataRevisionProvider.notifier).state++;
 
     if (!mounted) return;
@@ -500,11 +508,20 @@ class _MessageThreadSheetState extends ConsumerState<_MessageThreadSheet> {
                     color: KuralviColors.primaryLight,
                     borderRadius: BorderRadius.circular(16),
                   ),
-                  child: Text(
-                    reply.body,
-                    style: KuralviTypography.body.copyWith(
-                      color: KuralviColors.primaryDark,
-                    ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          reply.body,
+                          style: KuralviTypography.body.copyWith(
+                            color: KuralviColors.primaryDark,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: KuralviSpacing.s4),
+                      ItemSyncBadge(itemId: reply.id),
+                    ],
                   ),
                 ),
               ),

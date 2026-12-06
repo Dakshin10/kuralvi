@@ -317,12 +317,12 @@ void main() {
 
     expect(container.read(cloudAiBudgetExhaustedProvider), isTrue);
     expect(
-      find.byKey(const Key('offline_voice_still_works_chip')),
+      find.byKey(const Key('m07_local_fallback_badge')),
       findsOneWidget,
     );
   });
 
-  testWidgets('M04 offline chip appears on budget exhaustion & L15 drafts AI', (
+  testWidgets('M04 stays usable on budget exhaustion & L15 drafts AI', (
     tester,
   ) async {
     final db = await _seedDemoDb();
@@ -353,9 +353,10 @@ void main() {
       _wrapWithApp(m04Container, const M04ReportProgressScreen()),
     );
     await tester.pumpAndSettle();
+    expect(find.byType(M04ReportProgressScreen), findsOneWidget);
     expect(
       find.byKey(const Key('offline_voice_still_works_chip')),
-      findsOneWidget,
+      findsNothing,
     );
 
     final l15Container = ProviderContainer(

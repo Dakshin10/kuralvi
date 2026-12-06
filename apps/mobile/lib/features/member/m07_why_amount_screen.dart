@@ -208,11 +208,11 @@ class _M07WhyAmountScreenState extends ConsumerState<M07WhyAmountScreen> {
                                   ),
                                 if (_usedOfflineFallback)
                                   StatusPill(
-                                    key: const Key(
-                                      'offline_voice_still_works_chip',
-                                    ),
+                                    key: const Key('m07_local_fallback_badge'),
                                     variant: StatusPillVariant.pending,
-                                    label: l10n.offlineVoiceChip,
+                                    label: isTa
+                                        ? 'சாதன விளக்கம்'
+                                        : 'On-device explanation',
                                   ),
                               ],
                             ),

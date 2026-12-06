@@ -14,6 +14,7 @@ import 'package:kuralvi_mobile/core/voice/nlu/grammar.dart';
 import 'package:kuralvi_mobile/core/voice/nlu/nlu_router.dart';
 import 'package:kuralvi_mobile/data/models/models.dart';
 import 'package:kuralvi_mobile/theme/kuralvi_theme.dart';
+import 'package:kuralvi_mobile/widgets/item_sync_badge.dart';
 import 'package:kuralvi_mobile/widgets/kuralvi_widgets.dart';
 
 enum _InputMode { voice, type }
@@ -480,9 +481,16 @@ class _M04ReportProgressScreenState
               transcript: transcript,
             );
       } else {
-        await ref
+        final report = await ref
             .read(kuralviRepositoryProvider)
             .addProgress(selected.orderId, profile.id, units, transcript);
+        if (!online) {
+          ref.read(pendingSyncItemIdsProvider.notifier).state = {
+            ...ref.read(pendingSyncItemIdsProvider),
+            report.id,
+          };
+          ref.read(syncStateProvider.notifier).state = SyncVisualState.queued;
+        }
         ref.read(dataRevisionProvider.notifier).state++;
       }
 
@@ -567,7 +575,6 @@ class _M04ReportProgressScreenState
   @override
   Widget build(BuildContext context) {
     final isTa = ref.watch(localeProvider).languageCode == 'ta';
-    final online = ref.watch(onlineConnectivityProvider);
     final isDemo = ref.watch(demoModeProvider);
     final now = ref.watch(nowProvider)();
     ref.watch(dataRevisionProvider);
@@ -593,23 +600,6 @@ class _M04ReportProgressScreenState
           body: ListView(
             padding: kuralviScreenPadding(context),
             children: [
-              if (!online ||
-                  ref.watch(cloudAiBudgetExhaustedProvider) ||
-                  !ref.watch(appSettingsProvider).cloudAiConsented) ...[
-                Padding(
-                  padding: const EdgeInsets.only(bottom: KuralviSpacing.s12),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: StatusChip(
-                      key: const Key('offline_voice_still_works_chip'),
-                      kind: StatusChipKind.onTrack,
-                      labelOverride: isTa
-                          ? 'ஆஃப்லைனிலும் குரல் வேலை செய்யும்'
-                          : 'Offline voice still works',
-                    ),
-                  ),
-                ),
-              ],
               if (selected == null) ...[
                 EmptyState(
                   icon: Icons.work_outline_rounded,
@@ -1168,7 +1158,12 @@ class _HistoryRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: KuralviSpacing.s8),
-          SyncStateIcon(state: item.syncState, showLabel: false),
+          ItemSyncBadge(
+            itemId: item.id,
+            isPendingOverride:
+                item.syncState == SyncVisualState.queued ||
+                item.syncState == SyncVisualState.savedLocally,
+          ),
         ],
       ),
     );

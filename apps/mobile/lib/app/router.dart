@@ -40,6 +40,7 @@ import 'package:kuralvi_mobile/features/member/m12_more_screen.dart';
 import 'package:kuralvi_mobile/features/shared/component_gallery_screen.dart';
 import 'package:kuralvi_mobile/features/shared/debug_simulation_screen.dart';
 import 'package:kuralvi_mobile/features/shared/m05_voice_capture_modal.dart';
+import 'package:kuralvi_mobile/features/shared/offline_info_screen.dart';
 import 'package:kuralvi_mobile/features/shared/s01_language_screen.dart';
 import 'package:kuralvi_mobile/features/shared/s02_join_create_screen.dart';
 import 'package:kuralvi_mobile/features/shared/s03_add_profile_screen.dart';
@@ -116,6 +117,10 @@ GoRouter createKuralviRouter(WidgetRef ref, {String initialLocation = '/s01'}) {
       GoRoute(path: '/s06', builder: (_, __) => const S06MicTestScreen()),
       GoRoute(path: '/settings', builder: (_, __) => const S07SettingsScreen()),
       GoRoute(path: '/help', builder: (_, __) => const S08HelpScreen()),
+      GoRoute(
+        path: '/offline',
+        builder: (_, __) => const OfflineInfoScreen(),
+      ),
       GoRoute(path: '/m01', builder: (_, __) => const M01ProfilePickerScreen()),
       GoRoute(path: '/l00', builder: (_, __) => const L00LeaderSetupScreen()),
       GoRoute(

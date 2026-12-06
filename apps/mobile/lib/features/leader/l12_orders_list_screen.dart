@@ -9,6 +9,7 @@ import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/shells.dart';
 import 'package:kuralvi_mobile/data/models/models.dart';
 import 'package:kuralvi_mobile/theme/kuralvi_theme.dart';
+import 'package:kuralvi_mobile/widgets/item_sync_badge.dart';
 import 'package:kuralvi_mobile/widgets/kuralvi_widgets.dart';
 
 enum _OrdersTab { active, completed, drafts }
@@ -384,7 +385,18 @@ class _OrderCard extends StatelessWidget {
                                 overflow: TextOverflow.ellipsis,
                               ),
                               const SizedBox(height: 2),
-                              Text(o.id, style: KuralviTypography.caption),
+                              Row(
+                                children: [
+                                  Flexible(
+                                    child: Text(
+                                      o.id,
+                                      style: KuralviTypography.caption,
+                                    ),
+                                  ),
+                                  const SizedBox(width: KuralviSpacing.s4),
+                                  ItemSyncBadge(itemId: o.id),
+                                ],
+                              ),
                             ],
                           ),
                         ),

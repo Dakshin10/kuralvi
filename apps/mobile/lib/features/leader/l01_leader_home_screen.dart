@@ -193,7 +193,7 @@ class L01LeaderHomeScreen extends ConsumerWidget {
             children: [
               if (!online) ...[
                 header,
-                const OfflineBanner(),
+                OfflineBanner(onTap: () => context.push('/offline')),
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                     KuralviSpacing.screenPadding,

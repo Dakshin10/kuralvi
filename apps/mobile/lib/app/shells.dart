@@ -345,7 +345,8 @@ class KuralviPageScaffold extends ConsumerWidget {
         ),
         body: Column(
           children: [
-            if (!isOnline) const OfflineBanner(),
+            if (!isOnline)
+              OfflineBanner(onTap: () => context.push('/offline')),
             Expanded(child: body),
           ],
         ),

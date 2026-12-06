@@ -7,14 +7,16 @@ import 'package:kuralvi_ui/src/tokens/kuralvi_typography.dart';
 class OfflineBanner extends StatelessWidget {
   const OfflineBanner({
     this.message = 'Offline — your work is saved on this phone',
+    this.onTap,
     super.key,
   });
 
   final String message;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
+    final content = Container(
       width: double.infinity,
       padding: const EdgeInsets.symmetric(
         horizontal: KuralviSpacing.s16,
@@ -41,7 +43,28 @@ class OfflineBanner extends StatelessWidget {
               ),
             ),
           ),
+          if (onTap != null)
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 16,
+              color: KuralviColors.textSecondary,
+            ),
         ],
+      ),
+    );
+
+    if (onTap == null) return content;
+
+    return Semantics(
+      button: true,
+      label: message,
+      child: Material(
+        color: KuralviColors.transparent,
+        child: InkWell(
+          key: const Key('offline_banner_tap'),
+          onTap: onTap,
+          child: content,
+        ),
       ),
     );
   }
