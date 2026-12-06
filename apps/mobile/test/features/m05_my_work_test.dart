@@ -33,8 +33,8 @@ ProviderContainer _makeContainer({
 void main() {
   final fixedNow = DateTime.utc(2026, 12, 6, 9);
 
-  testWidgets('Meena sees active ORD-0108 card, finished ORD-0107, '
-      'and Update progress navigates to M04', (tester) async {
+  testWidgets('Meena sees ORD-0108 details, rate, total, report history, '
+      "finished work, and Tell today's work navigates to M04", (tester) async {
     final db = KuralviDatabase(NativeDatabase.memory());
     addTearDown(db.close);
     final container = _makeContainer(fixedNow: fixedNow, db: db);
@@ -51,32 +51,43 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('ORD-0108 – Jute Bags'), findsOneWidget);
-    expect(find.text('Your assignment'), findsOneWidget);
-    expect(find.text('120 bags'), findsOneWidget);
-    expect(find.text('60 / 120 completed'), findsOneWidget);
-    expect(find.text('50%'), findsOneWidget);
+    expect(find.text('My Work'), findsOneWidget);
+    expect(find.text('Jute Bags'), findsOneWidget);
+    expect(find.text('ORD-0108'), findsOneWidget);
+    expect(find.text('Your share: 120 bags'), findsOneWidget);
+    expect(find.text('60 of 120 bags done'), findsOneWidget);
+    // No bare percentage without words on member screens
+    expect(find.text('50%'), findsNothing);
     expect(find.textContaining('10 days left'), findsOneWidget);
-    expect(find.text('₹70 per bag · you will earn ₹8,400'), findsOneWidget);
+    expect(find.text('₹70 a bag · You will get ₹8,400'), findsOneWidget);
+
+    // History of reports
+    expect(find.text('History of reports'), findsOneWidget);
+    expect(find.text('+60 bags'), findsOneWidget);
 
     // Finished work section
+    await tester.drag(find.byType(ListView).first, const Offset(0, -300));
+    await tester.pumpAndSettle();
     expect(find.textContaining('Finished work'), findsOneWidget);
-    expect(find.text('ORD-0107 Cotton Masks'), findsOneWidget);
+    expect(find.text('ORD-0107 · Cotton Masks'), findsOneWidget);
     expect(find.text('100/100'), findsOneWidget);
     expect(find.text('₹3,000 paid ✓'), findsOneWidget);
 
     // Collapse finished work
     await tester.tap(find.byKey(const Key('m05_finished_toggle')));
     await tester.pumpAndSettle();
-    expect(find.text('ORD-0107 Cotton Masks'), findsNothing);
+    expect(find.text('ORD-0107 · Cotton Masks'), findsNothing);
 
-    // Update progress navigates to M04ReportProgressScreen with ORD-0108
-    await tester.tap(find.byKey(const Key('m05_update_btn_ORD-0108')));
+    // Scroll back up and tap Tell today's work -> M04
+    await tester.drag(find.byType(ListView).first, const Offset(0, 300));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('m05_update_btn_ORD-0108')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
     expect(find.byType(M04ReportProgressScreen), findsOneWidget);
   });
 
-  testWidgets('Selvi sees gentle amber behind caption on ORD-0108', (
+  testWidgets('Selvi sees gentle warn banner without red or "late"', (
     tester,
   ) async {
     final db = KuralviDatabase(NativeDatabase.memory());
@@ -101,7 +112,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.text('You are a little behind. 6 bags a day will finish on time.'),
+      find.text('A little behind. 6 bags a day will finish on time.'),
       findsOneWidget,
     );
   });

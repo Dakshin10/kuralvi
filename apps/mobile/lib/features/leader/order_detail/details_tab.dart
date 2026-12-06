@@ -141,6 +141,7 @@ Future<EditedOrderDetails?> showEditOrderSheet(
 ) {
   return showModalBottomSheet<EditedOrderDetails>(
     context: context,
+    useRootNavigator: true,
     isScrollControlled: true,
     backgroundColor: KuralviColors.surface,
     builder: (_) => _EditOrderSheet(order: order),

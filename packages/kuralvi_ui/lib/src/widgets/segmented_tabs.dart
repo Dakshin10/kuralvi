@@ -15,8 +15,9 @@ final class SegmentedTabItem<T> {
   final IconData? icon;
 }
 
-/// Pill-style segmented tabs. Selected tab uses [KuralviColors.primaryLight]
-/// background and [KuralviColors.primary] text.
+/// Pill-style segmented tabs (Material 3 segmented control). The selected
+/// tab uses the leaf container, a check icon and forest text. Labels wrap
+/// instead of overflowing at large font sizes.
 class SegmentedTabs<T> extends StatelessWidget {
   const SegmentedTabs({
     required this.items,
@@ -106,14 +107,20 @@ class _SegmentedTabButton<T> extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.center,
               mainAxisSize: MainAxisSize.min,
               children: [
-                if (item.icon != null) ...[
+                // Selected segment shows a check (Material 3), so state is
+                // never carried by colour alone.
+                if (isSelected) ...[
+                  Icon(Icons.check_rounded, size: 18, color: fg),
+                  const SizedBox(width: KuralviSpacing.s4),
+                ] else if (item.icon != null) ...[
                   Icon(item.icon, size: 18, color: fg),
                   const SizedBox(width: KuralviSpacing.s4),
                 ],
                 Flexible(
                   child: Text(
                     item.label,
-                    maxLines: 1,
+                    maxLines: 2,
+                    textAlign: TextAlign.center,
                     overflow: TextOverflow.ellipsis,
                     style: KuralviTypography.label.copyWith(
                       color: fg,

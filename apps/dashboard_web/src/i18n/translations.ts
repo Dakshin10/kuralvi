@@ -113,17 +113,17 @@ const en: Translations = {
   empoweringTagline: 'Empowering Women Collectives',
   nav: {
     dashboard: 'Dashboard',
-    orders: 'Orders & Production',
-    members: 'Members & Group',
-    finance: 'Finance & Ledger',
+    orders: 'Clients & Orders',
+    members: 'Members & Work',
+    finance: 'Payments & Ledger',
     approvals: 'Approvals',
     announcements: 'Announcements',
     inventory: 'Inventory',
     loans: 'Loans & Support',
     meetings: 'Meetings & Decisions',
     learning: 'Learning',
-    reports: 'Reports',
-    audit: 'Activity (Audit)',
+    reports: 'Analytics & Reports',
+    audit: 'Activity log',
     settings: 'Settings',
   },
   topbar: {
@@ -147,7 +147,7 @@ const en: Translations = {
     signingIn: 'Signing in...',
   },
   w02: {
-    title: 'W02 · SHG Overview',
+    title: 'Vanakkam',
     refreshLabel: 'Refresh (15s auto-poll)',
     kpiActiveOrders: 'Active Orders',
     kpiProgress: 'Group Progress',
@@ -161,7 +161,7 @@ const en: Translations = {
     noAudit: 'No audit entries yet.',
   },
   w03: {
-    title: 'W03 · Orders & Production',
+    title: 'Clients & Orders',
     allStatuses: 'All statuses',
     inProgress: 'In Progress',
     paid: 'Paid',
@@ -170,11 +170,11 @@ const en: Translations = {
     searchPlaceholder: 'Filter by product or buyer…',
   },
   w05: {
-    title: 'W05 · Members & Group',
+    title: 'Members & Work',
     allMembers: 'All members',
   },
   w06: {
-    title: 'W06 · Finance & Ledger',
+    title: 'Payments & Ledger',
     verify: 'Verify',
     verifying: 'Verifying...',
     verifiedBadge: 'Verified ✓',
@@ -182,19 +182,19 @@ const en: Translations = {
     waterfallTitle: 'Pool Waterfall Breakdown',
   },
   w07: {
-    title: 'W07 · Quorum & Payout',
+    title: 'Approvals & Payout',
     releaseBtn: 'Release Payout (Simulated UPI)',
     releasing: 'Releasing...',
     txnsTitle: 'Payout Batch Transactions (Simulated UPI)',
   },
   w08: {
-    title: 'W08 · Monthly Summary & Export',
+    title: 'Analytics & Reports',
     copyCsv: 'Copy CSV',
     copied: 'Copied!',
     downloadCsv: 'Download CSV',
   },
   w09: {
-    title: 'W09 · AI Coordinator',
+    title: 'AI Coordinator',
     disabledOffline: 'AI Coordinator disabled while offline.',
     disabledConsent: 'AI Coordinator disabled: Cloud AI consent required (Settings).',
     askPlaceholder: 'Ask in Tamil or English...',
@@ -202,10 +202,10 @@ const en: Translations = {
     sentToPhone: "Sent to leader's phone",
   },
   w10: {
-    title: 'W10 · Activity (Audit Log)',
+    title: 'Activity log',
   },
   w11: {
-    title: 'W11 · Settings & Disclosures',
+    title: 'Settings & Disclosures',
     connectivityTitle: 'Dashboard Connectivity',
     onlineDesc: 'Online — polling /v1/dashboard/summary every 15s',
     offlineDesc: 'Offline simulation — payout & AI chat disabled',
@@ -220,7 +220,7 @@ const ta: Translations = {
   empoweringTagline: 'மகளிர் கூட்டமைப்பு வலுப்படுத்தல்',
   nav: {
     dashboard: 'முகப்பு',
-    orders: 'ஆர்டர்கள் & உற்பத்தி',
+    orders: 'வாடிக்கையாளர் & ஆர்டர்கள்',
     members: 'உறுப்பினர்கள்',
     finance: 'நிதி & கணக்கு',
     approvals: 'ஒப்புதல்கள்',
@@ -254,7 +254,7 @@ const ta: Translations = {
     signingIn: 'உள்நுழைகிறது...',
   },
   w02: {
-    title: 'W02 · குழு நிலை டாஷ்போர்டு',
+    title: 'வணக்கம்',
     refreshLabel: 'புதுப்பி (15 வினாடி)',
     kpiActiveOrders: 'செயலில் உள்ள ஆர்டர்கள்',
     kpiProgress: 'குழு முன்னேற்றம்',
@@ -268,7 +268,7 @@ const ta: Translations = {
     noAudit: 'தணிக்கை பதிவுகள் இல்லை.',
   },
   w03: {
-    title: 'W03 · ஆர்டர்கள் & உற்பத்தி',
+    title: 'ஆர்டர்கள் & உற்பத்தி',
     allStatuses: 'அனைத்து நிலைகள்',
     inProgress: 'செயல்பாட்டில்',
     paid: 'செலுத்தப்பட்டது',
@@ -277,11 +277,11 @@ const ta: Translations = {
     searchPlaceholder: 'பொருள் அல்லது வாங்குபவர் தேடுக…',
   },
   w05: {
-    title: 'W05 · உறுப்பினர்கள்',
+    title: 'உறுப்பினர்கள்',
     allMembers: 'அனைத்து உறுப்பினர்கள்',
   },
   w06: {
-    title: 'W06 · நிதி & பட்டுவாடா கணக்கு',
+    title: 'நிதி & பட்டுவாடா கணக்கு',
     verify: 'சரிபார்',
     verifying: 'சரிபார்க்கிறது...',
     verifiedBadge: 'சரிபார்க்கப்பட்டது ✓',
@@ -289,19 +289,19 @@ const ta: Translations = {
     waterfallTitle: 'பட்டுவாடா நிதி பிரிவு',
   },
   w07: {
-    title: 'W07 · குழு ஒப்புதல் & பட்டுவாடா',
+    title: 'குழு ஒப்புதல் & பட்டுவாடா',
     releaseBtn: 'பட்டுவாடா வெளியிடு (Simulated UPI)',
     releasing: 'வெளியிடுகிறது...',
     txnsTitle: 'பட்டுவாடா பரிவர்த்தனைகள் (Simulated UPI)',
   },
   w08: {
-    title: 'W08 · மாதாந்திர அறிக்கை & ஏற்றுமதி',
+    title: 'மாதாந்திர அறிக்கை & ஏற்றுமதி',
     copyCsv: 'CSV நகலெடு',
     copied: 'நகலெடுக்கப்பட்டது!',
     downloadCsv: 'CSV பதிவிறக்கு',
   },
   w09: {
-    title: 'W09 · AI ஒருங்கிணைப்பாளர்',
+    title: 'AI ஒருங்கிணைப்பாளர்',
     disabledOffline: 'ஆஃப்லைன் நிலையில் AI ஒருங்கிணைப்பாளர் முடக்கப்பட்டுள்ளது.',
     disabledConsent: 'மேகக்கணி AI அனுமதி தேவை (அமைப்புகள்).',
     askPlaceholder: 'தமிழ் / English கேள்வி...',
@@ -309,10 +309,10 @@ const ta: Translations = {
     sentToPhone: 'தலைவர் தொலைபேசிக்கு அனுப்பப்பட்டது',
   },
   w10: {
-    title: 'W10 · செயல்பாட்டுத் தணிக்கை',
+    title: 'செயல்பாட்டுத் தணிக்கை',
   },
   w11: {
-    title: 'W11 · அமைப்புகள் & வெளிப்படைத்தன்மை',
+    title: 'அமைப்புகள் & வெளிப்படைத்தன்மை',
     connectivityTitle: 'டாஷ்போர்டு இணைப்பு',
     onlineDesc: 'இணைப்பில் — 15 வினாடிகளுக்கு ஒருமுறை புதுப்பிக்கப்படும்',
     offlineDesc: 'ஆஃப்லைன் மாதிரி — பட்டுவாடா & AI முடக்கப்பட்டுள்ளது',

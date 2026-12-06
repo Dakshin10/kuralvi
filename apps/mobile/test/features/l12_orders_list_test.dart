@@ -5,7 +5,6 @@ import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_mobile/app/bootstrap.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/data/repositories/mock_kuralvi_repository.dart';
-import 'package:kuralvi_mobile/features/leader/l02_voice_intake_screen.dart';
 import 'package:kuralvi_mobile/features/leader/l06_order_detail_screen.dart';
 import 'package:kuralvi_mobile/features/leader/l12_orders_list_screen.dart';
 import 'package:kuralvi_mobile/features/leader/order_detail/allocation_tab.dart';
@@ -53,14 +52,14 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.byType(L12OrdersListScreen), findsOneWidget);
-      expect(find.text('Active (2)'), findsOneWidget);
-      expect(find.text('Completed (2)'), findsOneWidget);
-      expect(find.text('Drafts (0)'), findsOneWidget);
+      expect(find.text('Active 2'), findsOneWidget);
+      expect(find.text('Completed 2'), findsOneWidget);
+      expect(find.text('Drafts 0'), findsOneWidget);
 
       // ORD-0108 card details
       expect(find.text('Jute Bags (Handicraft)'), findsOneWidget);
       expect(find.text('ORD-0108'), findsOneWidget);
-      expect(find.text('205 / 500 bags'), findsOneWidget);
+      expect(find.text('205 of 500 bags'), findsOneWidget);
       expect(find.text('41%'), findsOneWidget);
       expect(find.text('10 days left'), findsOneWidget);
       expect(find.text('5 members'), findsOneWidget);
@@ -71,19 +70,19 @@ void main() {
       expect(find.text('Palm-leaf Baskets'), findsOneWidget);
       expect(find.text('ORD-0109'), findsOneWidget);
 
-      // Bottom CTA
-      expect(find.text('Speak a new order'), findsOneWidget);
+      // The centre mic is the create action; no inline button in the list
+      expect(find.text('Speak a new order'), findsNothing);
       expect(find.text('+ New Order'), findsNothing);
 
       // Switch to Completed tab
-      await tester.tap(find.text('Completed (2)'));
+      await tester.tap(find.text('Completed 2'));
       await tester.pumpAndSettle();
       expect(find.text('ORD-0107'), findsOneWidget);
       expect(find.text('Cotton Masks'), findsOneWidget);
-      expect(find.text('Completed 6 days ago · all paid ✓'), findsOneWidget);
+      expect(find.text('Completed 6 days ago, all members paid'), findsOneWidget);
 
       // Switch to Drafts tab -> EmptyState
-      await tester.tap(find.text('Drafts (0)'));
+      await tester.tap(find.text('Drafts 0'));
       await tester.pumpAndSettle();
       expect(find.byType(EmptyState), findsOneWidget);
       expect(find.text('No drafts'), findsOneWidget);
@@ -126,8 +125,7 @@ void main() {
     );
 
     testWidgets(
-      'tapping behind order opens Progress tab; CTA tap opens L02 and '
-      'long-press opens manual sheet',
+      'tapping behind order opens Progress tab; manual entry opens the sheet',
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(360, 800));
         addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -145,31 +143,14 @@ void main() {
         await tester.pageBack();
         await tester.pumpAndSettle();
 
-        // Scroll to bottom and press left side of full-width CTA (clear of FAB)
+        // Manual order entry sits at the end of the Active list
         await tester.drag(find.byType(ListView), const Offset(0, -300));
         await tester.pumpAndSettle();
-        final ctaTopLeft = tester.getTopLeft(
-          find.byKey(const Key('l12_speak_order_btn')),
-        );
-        await tester.longPressAt(ctaTopLeft + const Offset(40, 26));
+        await tester.tap(find.byKey(const Key('l12_manual_btn')));
         await tester.pumpAndSettle();
         expect(find.byKey(const Key('l12_manual_order_sheet')), findsOneWidget);
 
-        await tester.tap(find.byKey(const Key('l12_manual_create_btn')));
-        await tester.pumpAndSettle();
-        expect(find.byType(L06OrderDetailScreen), findsOneWidget);
-
-        // Return and tap "Speak a new order" -> opens L02VoiceIntakeScreen
-        await tester.pageBack();
-        await tester.pumpAndSettle();
-        await tester.drag(find.byType(ListView), const Offset(0, -300));
-        await tester.pumpAndSettle();
-        final ctaTopLeft2 = tester.getTopLeft(
-          find.byKey(const Key('l12_speak_order_btn')),
-        );
-        await tester.tapAt(ctaTopLeft2 + const Offset(40, 26));
-        await tester.pumpAndSettle();
-        expect(find.byType(L02VoiceIntakeScreen), findsOneWidget);
+        expect(find.byKey(const Key('l12_manual_create_btn')), findsOneWidget);
       },
     );
 

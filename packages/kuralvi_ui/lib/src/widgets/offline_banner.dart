@@ -3,10 +3,11 @@ import 'package:kuralvi_ui/src/tokens/kuralvi_colors.dart';
 import 'package:kuralvi_ui/src/tokens/kuralvi_spacing.dart';
 import 'package:kuralvi_ui/src/tokens/kuralvi_typography.dart';
 
-/// Slim full-width banner displayed when the device is offline.
+/// Slim strip under the app bar shown when the device is offline. It
+/// replaces any offline icon in the header. Ink text on warnContainer.
 class OfflineBanner extends StatelessWidget {
   const OfflineBanner({
-    this.message = 'Offline — your work is saved on this phone',
+    this.message = 'Offline. Your work is saved on this phone.',
     this.onTap,
     super.key,
   });
@@ -18,36 +19,36 @@ class OfflineBanner extends StatelessWidget {
   Widget build(BuildContext context) {
     final content = Container(
       width: double.infinity,
+      constraints: const BoxConstraints(minHeight: 40),
       padding: const EdgeInsets.symmetric(
         horizontal: KuralviSpacing.s16,
         vertical: KuralviSpacing.s8,
       ),
       decoration: const BoxDecoration(
-        color: KuralviColors.tintSand,
+        color: KuralviColors.accentLight,
         border: Border(bottom: BorderSide(color: KuralviColors.border)),
       ),
       child: Row(
         children: [
           const Icon(
             Icons.wifi_off_rounded,
-            size: 16,
-            color: KuralviColors.textSecondary,
+            size: 18,
+            color: KuralviColors.textPrimary,
           ),
           const SizedBox(width: KuralviSpacing.s8),
           Expanded(
             child: Text(
               message,
-              style: KuralviTypography.caption.copyWith(
+              style: KuralviTypography.bodyMd.copyWith(
                 color: KuralviColors.textPrimary,
-                fontWeight: FontWeight.w500,
               ),
             ),
           ),
           if (onTap != null)
             const Icon(
               Icons.chevron_right_rounded,
-              size: 16,
-              color: KuralviColors.textSecondary,
+              size: 18,
+              color: KuralviColors.textPrimary,
             ),
         ],
       ),

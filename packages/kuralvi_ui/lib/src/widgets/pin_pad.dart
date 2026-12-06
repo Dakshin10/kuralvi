@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:kuralvi_l10n/kuralvi_l10n.dart';
 import 'package:kuralvi_ui/src/tokens/kuralvi_colors.dart';
 import 'package:kuralvi_ui/src/tokens/kuralvi_spacing.dart';
@@ -29,7 +28,6 @@ class _PinPadState extends State<PinPad> {
 
   void _pressDigit(String digit) {
     if (_pin.length >= widget.pinLength) return;
-    HapticFeedback.lightImpact();
     setState(() {
       _pin = '$_pin$digit';
     });
@@ -45,7 +43,6 @@ class _PinPadState extends State<PinPad> {
 
   void _pressBackspace() {
     if (_pin.isEmpty) return;
-    HapticFeedback.selectionClick();
     setState(() {
       _pin = _pin.substring(0, _pin.length - 1);
     });

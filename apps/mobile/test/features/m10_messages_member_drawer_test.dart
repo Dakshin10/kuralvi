@@ -12,7 +12,7 @@ import 'package:kuralvi_mobile/core/db/kuralvi_database.dart';
 import 'package:kuralvi_mobile/core/voice/recorder/voice_recorder.dart';
 import 'package:kuralvi_mobile/core/voice/stt/stt_engine.dart';
 import 'package:kuralvi_mobile/data/repositories/mock_kuralvi_repository.dart';
-import 'package:kuralvi_mobile/widgets/kuralvi_drawer.dart';
+import 'package:kuralvi_mobile/features/member/m10_messages_screen.dart';
 import 'package:kuralvi_ui/kuralvi_ui.dart';
 
 final class _FakePcmSource implements PcmAudioSource {
@@ -93,8 +93,9 @@ ProviderContainer _makeContainer({
 void main() {
   final fixedNow = DateTime.utc(2026, 12, 6, 9);
 
-  testWidgets('Member nav shows Home, My Work, mic, Earnings, Messages '
-      'and drawer has no debug items', (tester) async {
+  testWidgets('Member Home has no nav bar or drawer; avatar opens Me', (
+    tester,
+  ) async {
     final db = KuralviDatabase(NativeDatabase.memory());
     addTearDown(db.close);
     final repo = MockKuralviRepository(nowProvider: () => fixedNow);
@@ -111,82 +112,19 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-
-    // Member nav = Home · My Work · [mic] · Earnings · Messages
-    expect(find.text('Home'), findsOneWidget);
-    expect(find.text('My Work'), findsAtLeastNWidgets(1));
-    expect(find.text('Earnings'), findsOneWidget);
-    expect(find.text('Messages'), findsAtLeastNWidgets(1));
-    expect(find.byType(VoiceOrb), findsOneWidget);
-
-    // Open drawer in normal mode -> demo items hidden
-    await tester.tap(find.byIcon(Icons.menu_rounded));
+    expect(find.byType(BottomAppBar), findsNothing);
+    expect(find.byType(VoiceOrb), findsNothing);
+    expect(find.byType(Drawer), findsNothing);
+    await tester.tap(find.byKey(const Key('m03_avatar')));
     await tester.pumpAndSettle();
-
-    expect(
-      find.descendant(
-        of: find.byType(KuralviDrawer),
-        matching: find.text('Meena K'),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: find.byType(KuralviDrawer),
-        matching: find.text('Member · Mullai SHG'),
-      ),
-      findsOneWidget,
-    );
-    expect(find.byKey(const Key('drawer_lang_toggle')), findsOneWidget);
-    expect(find.text('தமிழ்'), findsOneWidget);
-    expect(find.text('EN'), findsOneWidget);
-    expect(find.byKey(const Key('drawer_sync_card')), findsOneWidget);
-    expect(find.text('My records (savings & loans)'), findsOneWidget);
-    expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('Help (short video tips)'), findsOneWidget);
-    expect(find.text('About Kuralvi'), findsOneWidget);
-    expect(find.text('Switch profile'), findsNothing);
-    expect(find.text('Mocks & integrations disclosure'), findsNothing);
-  });
-
-  testWidgets('Member drawer ends with Log out / switch user', (tester) async {
-    final db = KuralviDatabase(NativeDatabase.memory());
-    addTearDown(db.close);
-    final repo = MockKuralviRepository(nowProvider: () => fixedNow);
-    final container = _makeContainer(fixedNow: fixedNow, db: db, repo: repo);
-    addTearDown(container.dispose);
-
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: const MediaQuery(
-          data: MediaQueryData(size: Size(390, 844)),
-          child: KuralviMobileApp(initialLocation: '/m/home'),
-        ),
-      ),
-    );
+    await tester.ensureVisible(find.byKey(const Key('m12_logout')));
     await tester.pumpAndSettle();
-
-    await tester.tap(find.byIcon(Icons.menu_rounded));
-    await tester.pumpAndSettle();
-
-    await tester.drag(
-      find.descendant(
-        of: find.byType(KuralviDrawer),
-        matching: find.byType(ListView),
-      ),
-      const Offset(0, -300),
-    );
-    await tester.pumpAndSettle();
-
-    expect(find.text('Log out / switch user'), findsOneWidget);
-    expect(find.text('Switch profile'), findsNothing);
-    expect(find.text('Demo simulation'), findsNothing);
+    expect(find.byKey(const Key('m12_logout')), findsOneWidget);
   });
 
   testWidgets(
-    'Messages tab lists seed messages, marks read & updates Home badge, '
-    'and supports TTS + Reply by voice',
+    'Messages lists seed messages, opens 20sp detail screen with Listen & '
+    'Reply by voice, and updates Home unread count',
     (tester) async {
       final db = KuralviDatabase(NativeDatabase.memory());
       addTearDown(db.close);
@@ -224,24 +162,25 @@ void main() {
         findsOneWidget,
       );
 
-      // Open message -> marks as read, opens bubble + speaker + Reply by voice
+      // Tap message -> marks read, opens M10MessageDetailScreen at 20sp
       await tester.tap(find.byKey(const Key('m10_msg_msg_meena_paid')));
       await tester.pumpAndSettle();
 
-      expect(
-        find.byKey(const Key('m10_unread_dot_msg_meena_paid')),
-        findsNothing,
+      expect(find.byType(M10MessageDetailScreen), findsOneWidget);
+      final bodyText = tester.widget<Text>(
+        find.byKey(const Key('m10_detail_body_msg_meena_paid')),
       );
+      expect(bodyText.style?.fontSize, 20);
 
-      await tester.tap(
-        find.byKey(const Key('m10_bubble_speak_msg_meena_paid')),
-      );
+      // Listen button speaks rupees in words
+      await tester.tap(find.byKey(const Key('m10_detail_listen_btn')));
       await tester.pump();
       expect(
         container.read(lastSpokenTextProvider),
-        '₹4,200 sent to your UPI.',
+        '4,200 rupees sent to your UPI.',
       );
 
+      // Reply by voice -> calm confirmation -> Done -> Home
       await tester.tap(find.byKey(const Key('m10_reply_voice_btn')));
       await tester.pump(const Duration(milliseconds: 100));
       await tester.runAsync(
@@ -251,19 +190,15 @@ void main() {
       await tester.runAsync(
         () => Future<void>.delayed(const Duration(milliseconds: 100)),
       );
-      await tester.pump();
-      final afterReply = await repo.getMessages('mem_meena');
-      expect(afterReply.any((m) => m.senderName == 'Meena K'), isTrue);
-
-      // Close sheet and navigate to Home -> badge updated from 2 new to 1 new
-      Navigator.of(
-        tester.element(find.byKey(const Key('m10_reply_voice_btn'))),
-      ).pop();
-      await tester.pump(const Duration(milliseconds: 300));
-      await tester.tap(find.text('Home'));
       await tester.pumpAndSettle();
 
-      expect(find.text('1 new'), findsOneWidget);
+      final afterReply = await repo.getMessages('mem_meena');
+      expect(afterReply.any((m) => m.senderName == 'Meena K'), isTrue);
+      expect(find.byKey(const Key('m10_reply_done')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('m10_reply_done_btn')));
+      await tester.pumpAndSettle();
+      expect(find.text('(1 new)'), findsOneWidget);
     },
   );
 }

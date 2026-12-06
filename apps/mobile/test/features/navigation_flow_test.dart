@@ -16,11 +16,13 @@ import 'package:kuralvi_mobile/features/leader/l19_payments_screen.dart';
 import 'package:kuralvi_mobile/features/member/m03_home_screen.dart';
 import 'package:kuralvi_mobile/features/member/m04_report_progress_screen.dart';
 import 'package:kuralvi_mobile/features/member/m05_my_work_screen.dart';
+import 'package:kuralvi_mobile/features/member/m10_messages_screen.dart';
 import 'package:kuralvi_ui/kuralvi_ui.dart';
 
 import '../helpers/fake_voice.dart';
 
 final _now = DateTime.utc(2026, 12, 6, 9);
+var _pumpSeq = 0;
 
 Future<void> _pump(
   WidgetTester tester, {
@@ -57,7 +59,10 @@ Future<void> _pump(
       container: container,
       child: MediaQuery(
         data: const MediaQueryData(size: Size(390, 844)),
-        child: KuralviMobileApp(initialLocation: location),
+        child: KuralviMobileApp(
+          key: ValueKey('flow_${++_pumpSeq}'),
+          initialLocation: location,
+        ),
       ),
     ),
   );
@@ -119,22 +124,80 @@ void main() {
       expect(find.byType(L01LeaderHomeScreen), findsOneWidget);
     });
 
-    testWidgets('back on Home asks before exiting', (tester) async {
+    testWidgets('back on Home leaves the app with no exit dialog', (
+      tester,
+    ) async {
       await _pump(tester, role: Role.leader, location: '/l/home');
       await _systemBack(tester);
-      expect(find.byType(AlertDialog), findsOneWidget);
-      expect(find.text('Exit Kuralvi?'), findsOneWidget);
+      // Material 3: back never asks for confirmation.
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('Exit Kuralvi?'), findsNothing);
+    });
+
+    testWidgets(
+      'member notification deep links land on Home on back and top-bar Home',
+      (tester) async {
+        for (final loc in const [
+          '/m/work',
+          '/m/work/ORD-0108/report',
+          '/m/earnings',
+          '/m/messages',
+          '/m/messages/msg_meena_paid',
+          '/m/me',
+        ]) {
+          await _pump(tester, role: Role.member, location: loc);
+          expect(find.text('Home'), findsOneWidget);
+          await _systemBack(tester);
+          expect(
+            find.byType(M03HomeScreen),
+            findsOneWidget,
+            reason: 'System back from $loc did not land on Home',
+          );
+
+          await _pump(tester, role: Role.member, location: loc);
+          await tester.tap(find.byKey(const Key('header_back_home')));
+          await tester.pumpAndSettle();
+          expect(
+            find.byType(M03HomeScreen),
+            findsOneWidget,
+            reason: 'Top-bar Home from $loc did not land on Home',
+          );
+        }
+      },
+    );
+
+    testWidgets('member depth-2 navigation pops one level back to Messages, '
+        'then back to Home', (tester) async {
+      await _pump(tester, role: Role.member, location: '/m/home');
+      await tester.tap(find.byKey(const Key('m03_row_messages')));
+      await tester.pumpAndSettle();
+      expect(find.byType(M10MessagesScreen), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('m10_msg_msg_meena_paid')));
+      await tester.pumpAndSettle();
+      expect(find.byType(M10MessageDetailScreen), findsOneWidget);
+
+      await _systemBack(tester);
+      expect(find.byType(M10MessagesScreen), findsOneWidget);
+
+      await _systemBack(tester);
+      expect(find.byType(M03HomeScreen), findsOneWidget);
+
+      await _systemBack(tester);
+      expect(find.byType(AlertDialog), findsNothing);
     });
   });
 
   group('Centre mic', () {
-    testWidgets('member mic opens Report Progress with one orb', (
+    testWidgets('member Home voice button opens Report, back lands on Home', (
       tester,
     ) async {
       await _pump(tester, role: Role.member, location: '/m/home');
-      expect(find.byType(VoiceOrb), findsOneWidget);
-      await tester.tap(find.byType(VoiceOrb));
-      await tester.pumpAndSettle();
+      // No centre mic on the member side
+      expect(find.byType(VoiceOrb), findsNothing);
+      await tester.tap(find.byKey(const Key('m03_tell_work')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
       expect(find.byType(M04ReportProgressScreen), findsOneWidget);
       expect(find.byType(VoiceOrb), findsOneWidget);
 
@@ -142,11 +205,11 @@ void main() {
       expect(find.byType(M03HomeScreen), findsOneWidget);
     });
 
-    testWidgets('leader mic opens voice order and close returns Home', (
+    testWidgets('leader voice card opens voice order and close returns Home', (
       tester,
     ) async {
       await _pump(tester, role: Role.leader, location: '/l/home');
-      await tester.tap(find.byType(VoiceOrb).last);
+      await tester.tap(find.byKey(const Key('l01_voice_hero_card')));
       await tester.pumpAndSettle();
       expect(find.text('SHG Assistant'), findsOneWidget);
 

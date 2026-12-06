@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kuralvi_api/kuralvi_api.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
@@ -50,8 +51,11 @@ final class AppSettingsState {
     this.wifiOnlyDownloads = true,
     this.voiceSkippedForNow = false,
     this.reduceMotion = false,
+    this.readHomeAloud = false,
   });
 
+  /// Member opt-in: read Home aloud when the app opens (default off).
+  final bool readHomeAloud;
   final bool slowSpeech;
   final double textScaleFactor;
   final bool cloudAiConsented;
@@ -66,8 +70,10 @@ final class AppSettingsState {
     bool? wifiOnlyDownloads,
     bool? voiceSkippedForNow,
     bool? reduceMotion,
+    bool? readHomeAloud,
   }) {
     return AppSettingsState(
+      readHomeAloud: readHomeAloud ?? this.readHomeAloud,
       slowSpeech: slowSpeech ?? this.slowSpeech,
       textScaleFactor: textScaleFactor ?? this.textScaleFactor,
       cloudAiConsented: cloudAiConsented ?? this.cloudAiConsented,
@@ -337,6 +343,33 @@ final launchPreferencesStoreProvider = Provider<LaunchPreferencesStore>((ref) {
   );
 });
 
+final appSettingsStoreProvider = Provider<AppSettingsStore>((ref) {
+  return DatabaseAppSettingsStore(
+    ref.watch(appDbProvider),
+    nowProvider: ref.watch(nowProvider),
+  );
+});
+
+const MethodChannel _kuralviDialerChannel = MethodChannel('kuralvi/dialer');
+
+final phoneDialerProvider = Provider<Future<bool> Function(String phone)>((
+  ref,
+) {
+  return (String phone) async {
+    try {
+      final launched = await _kuralviDialerChannel.invokeMethod<bool>(
+        'dial',
+        <String, Object?>{'phone': phone},
+      );
+      return launched ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  };
+});
+
 final kuralviRepositoryProvider = Provider<KuralviRepository>((ref) {
   return MockKuralviRepository(
     store: ref.watch(demoSnapshotStoreProvider),
@@ -503,11 +536,26 @@ Future<void> speakUiSummary(WidgetRef ref, String text) async {
   final settings = ref.read(appSettingsProvider);
   final locale = ref.read(localeProvider);
   final tts = ref.read(ttsEngineProvider);
-  await tts.speak(
-    text,
-    locale: locale.languageCode == 'ta' ? 'ta-IN' : 'en-IN',
-    speechRate: settings.slowSpeech ? 0.35 : 0.5,
-  );
+  final speaking = ref.read(uiSpeakingProvider.notifier);
+  speaking.state = true;
+  try {
+    await tts.speak(
+      text,
+      locale: locale.languageCode == 'ta' ? 'ta-IN' : 'en-IN',
+      speechRate: settings.slowSpeech ? 0.35 : 0.5,
+    );
+  } finally {
+    speaking.state = false;
+  }
+}
+
+/// True while a screen summary is being read aloud (drives the stop icon).
+final uiSpeakingProvider = StateProvider<bool>((ref) => false);
+
+/// Stops any read-aloud in progress.
+Future<void> stopUiSpeech(WidgetRef ref) async {
+  await ref.read(ttsEngineProvider).stop();
+  ref.read(uiSpeakingProvider.notifier).state = false;
 }
 
 enum VoiceNavKind { navigate, readAloud, back, unknown }

@@ -9,6 +9,7 @@ import 'package:kuralvi_mobile/core/voice/nlu/grammar.dart';
 import 'package:kuralvi_mobile/core/voice/recorder/voice_recorder.dart';
 import 'package:kuralvi_mobile/theme/kuralvi_theme.dart';
 import 'package:kuralvi_mobile/widgets/kuralvi_widgets.dart';
+import 'package:kuralvi_mobile/widgets/leader_ui_chrome.dart';
 
 /// Leader full-screen green Voice Order Intake screen (`/l/intake`).
 class L02VoiceIntakeScreen extends ConsumerStatefulWidget {
@@ -333,19 +334,7 @@ class _L02VoiceIntakeScreenState extends ConsumerState<L02VoiceIntakeScreen> {
                 ),
                 child: Row(
                   children: [
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: const BoxDecoration(
-                        color: KuralviColors.onPrimaryMuted,
-                        shape: BoxShape.circle,
-                      ),
-                      child: const Icon(
-                        Icons.graphic_eq_rounded,
-                        size: 18,
-                        color: KuralviColors.onPrimary,
-                      ),
-                    ),
+                    const KuralviCollectiveMark(),
                     const SizedBox(width: KuralviSpacing.s12),
                     Expanded(
                       child: Text(

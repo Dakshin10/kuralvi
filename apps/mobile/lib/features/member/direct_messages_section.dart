@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/data/models/models.dart';
+import 'package:kuralvi_mobile/features/member/member_comfort.dart';
 import 'package:kuralvi_mobile/theme/kuralvi_theme.dart';
 import 'package:kuralvi_mobile/widgets/kuralvi_widgets.dart';
 
@@ -42,18 +43,19 @@ class DirectMessagesSection extends ConsumerWidget {
                     Expanded(
                       child: Text(
                         m.senderName,
-                        style: KuralviTypography.caption,
+                        style: memberSecondary14,
                       ),
                     ),
                     if (!m.isRead)
                       const StatusPill(
+                        fontSize: 14,
                         variant: StatusPillVariant.payNow,
                         label: 'New',
                       ),
                   ],
                 ),
                 const SizedBox(height: KuralviSpacing.s8),
-                Text(m.body, style: KuralviTypography.body),
+                Text(m.body, style: memberBody18),
               ],
             ),
           ),

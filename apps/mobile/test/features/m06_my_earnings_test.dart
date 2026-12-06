@@ -32,8 +32,8 @@ ProviderContainer _makeContainer({
 void main() {
   final fixedNow = DateTime.utc(2026, 12, 6, 9);
 
-  testWidgets('Meena sees ₹18,750 total, ORD-0108 breakdown, calculation, '
-      'payment history, and receipt sheet', (tester) async {
+  testWidgets('Meena sees My Earnings hero, no autoplay, speakable rows, '
+      'calculation, and receipt sheet', (tester) async {
     final db = KuralviDatabase(NativeDatabase.memory());
     addTearDown(db.close);
     final container = _makeContainer(fixedNow: fixedNow, db: db);
@@ -50,25 +50,15 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(
-      container.read(lastSpokenTextProvider),
-      'You earned ₹18,750 in total. ₹4,200 from jute bags is paid.',
-    );
+    // Never autoplay on open
+    expect(container.read(lastSpokenTextProvider), isNull);
 
-    expect(find.text('This order (ORD-0108 · Jute Bags)'), findsOneWidget);
-    expect(find.text('Earned so far'), findsOneWidget);
-    expect(find.text('₹4,200 ✓'), findsOneWidget);
-    expect(find.text('Still to come on completion'), findsOneWidget);
-    expect(find.text('₹8,400'), findsOneWidget);
-    expect(find.text('₹70 per bag × 60 bags'), findsOneWidget);
-
-    expect(find.text('Total earnings'), findsOneWidget);
-    expect(find.text('₹18,750'), findsOneWidget);
-    expect(find.text('Last 30 days ₹7,200'), findsOneWidget);
+    expect(find.text('My Earnings'), findsOneWidget);
+    expect(find.text('₹4,200 received'), findsOneWidget);
+    expect(find.text('₹4,200 more when you finish'), findsOneWidget);
+    expect(find.text('Total earned so far: ₹18,750'), findsOneWidget);
 
     // Expand "How it is calculated"
-    await tester.drag(find.byType(ListView).first, const Offset(0, -300));
-    await tester.pumpAndSettle();
     final calcToggle = find.byKey(const Key('m06_calc_toggle'));
     await tester.tap(calcToggle);
     await tester.pumpAndSettle();
@@ -76,9 +66,17 @@ void main() {
     expect(find.text('₹30 × 100 = ₹3,000'), findsOneWidget);
     expect(find.text('₹70 × 165 = ₹11,550'), findsOneWidget);
 
-    // Payment history & receipt sheet
+    // Speak a payment row (amount spoken in words)
     await tester.drag(find.byType(ListView).first, const Offset(0, -300));
     await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('m06_pay_speak_pay_0108_meena')));
+    await tester.pump();
+    expect(
+      container.read(lastSpokenTextProvider),
+      'Jute Bags. 4,200 rupees, Paid.',
+    );
+
+    // Tap row -> receipt sheet
     final payRow = find.byKey(const Key('m06_pay_row_pay_0108_meena'));
     await tester.tap(payRow);
     await tester.pumpAndSettle();
@@ -89,11 +87,15 @@ void main() {
     await tester.pump();
     expect(
       container.read(lastSpokenTextProvider),
+      contains('4,200 rupees Paid'),
+    );
+    expect(
+      container.read(lastSpokenTextProvider),
       contains('UPI-PAY_0108_MEENA'),
     );
   });
 
-  testWidgets('New member sees ₹0 cards and EmptyState instead of blank page', (
+  testWidgets('New member sees ₹0 card and EmptyState instead of blank page', (
     tester,
   ) async {
     final db = KuralviDatabase(NativeDatabase.memory());
@@ -117,11 +119,10 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Total earnings'), findsOneWidget);
-    expect(find.text('₹0'), findsAtLeastNWidgets(2));
+    expect(find.text('₹0 received'), findsOneWidget);
     expect(
       find.text(
-        'No earnings yet. When you finish work, your money shows here.',
+        'No payments yet. When you finish work, your money shows here.',
       ),
       findsOneWidget,
     );

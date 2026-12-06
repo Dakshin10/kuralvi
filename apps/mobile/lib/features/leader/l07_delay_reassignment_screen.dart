@@ -135,6 +135,7 @@ class _L07DelayReassignmentScreenState
     var adjustedUnits = moves.first.units;
     final confirmed = await showModalBottomSheet<int>(
       context: context,
+      useRootNavigator: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
           top: Radius.circular(KuralviSpacing.radiusSheet),

@@ -74,7 +74,7 @@ void main() {
 
     expect(find.byType(OfflineBanner), findsOneWidget);
     expect(
-      find.text('Offline — your work is saved on this phone'),
+      find.text('Offline. Your work is saved on this phone.'),
       findsOneWidget,
     );
 
@@ -137,7 +137,16 @@ void main() {
       expect(pendingIds, hasLength(1));
       final savedId = pendingIds.first;
 
-      await tester.drag(find.byType(ListView).first, const Offset(0, -600));
+      // Calm confirmation -> Done -> Home shows "Will send when online"
+      expect(find.byKey(const Key('m04_done')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('m04_done_btn')));
+      await tester.pumpAndSettle();
+      expect(find.text('Will send when online'), findsOneWidget);
+
+      // Open My work to inspect the pending item sync icon
+      await tester.tap(find.byKey(const Key('m03_today_details')));
+      await tester.pumpAndSettle();
+      await tester.drag(find.byType(ListView).first, const Offset(0, -350));
       await tester.pumpAndSettle();
       expect(find.byKey(Key('item_sync_pending_$savedId')), findsOneWidget);
 

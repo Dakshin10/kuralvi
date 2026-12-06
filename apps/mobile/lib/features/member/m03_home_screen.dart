@@ -2,16 +2,15 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/semantics.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart' show Ok, OrderStatus, Role;
-import 'package:kuralvi_l10n/kuralvi_l10n.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
-import 'package:kuralvi_mobile/app/shells.dart';
 import 'package:kuralvi_mobile/core/repositories/role_scoped_repository.dart';
 import 'package:kuralvi_mobile/data/models/models.dart';
+import 'package:kuralvi_mobile/features/member/member_comfort.dart';
 import 'package:kuralvi_mobile/theme/kuralvi_theme.dart';
-import 'package:kuralvi_mobile/widgets/kuralvi_drawer.dart';
 import 'package:kuralvi_mobile/widgets/kuralvi_widgets.dart';
 
 final class _MemberAssignment {
@@ -23,6 +22,7 @@ final class _MemberAssignment {
     required this.completedUnits,
     required this.daysLeft,
     required this.perDayTarget,
+    this.isBehind = false,
   });
 
   final String orderId;
@@ -32,6 +32,7 @@ final class _MemberAssignment {
   final int completedUnits;
   final int daysLeft;
   final int perDayTarget;
+  final bool isBehind;
 
   int get remainingUnits => math.max(0, assignedUnits - completedUnits);
 
@@ -47,6 +48,8 @@ final class _MemberHomeViewData {
     required this.earnedInr,
     required this.unreadMessagesCount,
     required this.publishedLedgerId,
+    required this.leaderFirstName,
+    required this.leaderPhone,
     this.approverOrderId,
   });
 
@@ -57,13 +60,13 @@ final class _MemberHomeViewData {
   final int unreadMessagesCount;
   final String? publishedLedgerId;
   final String? approverOrderId;
-
-  int get totalAssignedUnits =>
-      assignments.fold<int>(0, (sum, a) => sum + a.assignedUnits);
+  final String leaderFirstName;
+  final String leaderPhone;
 }
 
-/// Member Home ("M03") designed for low-literacy usability with large icons,
-/// clear numbers, and speaker/long-press TTS affordances on every element.
+/// Member Home ("M03"): calm forest brand bar, curved white sheet, 2x2 pastel
+/// action grid (My Work, Report Progress, My Earnings, Messages), compact
+/// utility strip, and warm SHG footer illustration.
 class M03HomeScreen extends ConsumerStatefulWidget {
   const M03HomeScreen({super.key});
 
@@ -72,14 +75,10 @@ class M03HomeScreen extends ConsumerStatefulWidget {
 }
 
 class _M03HomeScreenState extends ConsumerState<M03HomeScreen> {
-  final PageController _pageController = PageController();
-  int _activePage = 0;
-
-  @override
-  void dispose() {
-    _pageController.dispose();
-    super.dispose();
-  }
+  Future<_MemberHomeViewData>? _future;
+  int _loadedRevision = -1;
+  String? _loadedLang;
+  String? _loadedProfileId;
 
   Future<_MemberHomeViewData> _loadSnapshot() async {
     final profile = ref.read(activeProfileProvider);
@@ -89,6 +88,15 @@ class _M03HomeScreenState extends ConsumerState<M03HomeScreen> {
     final isTa = ref.read(localeProvider).languageCode == 'ta';
 
     final shg = await repo.getShg();
+    var leaderFirst = 'Kavitha';
+    var leaderPhone = '';
+    for (final m in await repo.getMembers()) {
+      if (m.id == shg.leaderId || m.role == MemberRole.leader) {
+        leaderFirst = _firstName(m.name);
+        leaderPhone = m.phone;
+        break;
+      }
+    }
     final dbOrders = await db.getOrdersForGroup(profile.groupId);
     final today = DateTime.utc(now.year, now.month, now.day);
     final assignments = <_MemberAssignment>[];
@@ -147,7 +155,7 @@ class _M03HomeScreenState extends ConsumerState<M03HomeScreen> {
           _MemberAssignment(
             orderId: o.id,
             shortProduct: rawProduct.split(' (').first.trim(),
-            unit: 'bags',
+            unit: isTa ? 'பைகள்' : 'bags',
             assignedUnits: assigned,
             completedUnits: done,
             daysLeft: daysLeft,
@@ -166,6 +174,9 @@ class _M03HomeScreenState extends ConsumerState<M03HomeScreen> {
             .firstOrNull;
         if (alloc == null) continue;
         activeOrderIds.add(order.id);
+        final myAlerts = (await repo.delayAlerts(
+          order.id,
+        )).where((x) => x.memberId == profile.id);
 
         final remaining = math.max(0, alloc.assigned - alloc.completed);
         final due = DateTime.utc(
@@ -185,11 +196,12 @@ class _M03HomeScreenState extends ConsumerState<M03HomeScreen> {
           _MemberAssignment(
             orderId: order.id,
             shortProduct: shortProduct,
-            unit: order.unit,
+            unit: isTa ? _unitTa(order.unit) : order.unit,
             assignedUnits: alloc.assigned,
             completedUnits: alloc.completed,
             daysLeft: daysLeft,
             perDayTarget: perDay,
+            isBehind: myAlerts.isNotEmpty,
           ),
         );
       }
@@ -208,7 +220,9 @@ class _M03HomeScreenState extends ConsumerState<M03HomeScreen> {
     }
 
     final messages = await repo.getMessages(profile.id);
-    final unreadCount = messages.where((m) => !m.isRead).length;
+    final unreadCount = messages
+        .where((m) => !m.isRead && m.senderName != profile.name)
+        .length;
 
     String? publishedLedgerId;
     String? approverOrderId;
@@ -231,22 +245,33 @@ class _M03HomeScreenState extends ConsumerState<M03HomeScreen> {
       unreadMessagesCount: unreadCount,
       publishedLedgerId: publishedLedgerId,
       approverOrderId: approverOrderId,
+      leaderFirstName: leaderFirst,
+      leaderPhone: leaderPhone,
     );
   }
 
-  void _maybeSpeakFirstOpenGreeting(_MemberHomeViewData data) {
+  static String _unitTa(String unit) {
+    if (unit == 'bags') return 'பைகள்';
+    if (unit == 'pcs') return 'எண்ணிக்கை';
+    return unit;
+  }
+
+  void _maybeSpeakFirstOpenGreeting(_MemberHomeViewData data, bool isTa) {
     final profile = ref.read(activeProfileProvider);
     final now = ref.read(nowProvider)().toLocal();
     final todayKey = '${profile.id}:${now.year}-${now.month}-${now.day}';
     final spokenSet = ref.read(firstOpenGreetingSpokenProvider);
+    // Never autoplay without the member's opt-in (set in Me).
+    if (!ref.read(appSettingsProvider).readHomeAloud) return;
     if (spokenSet.contains(todayKey) || data.assignments.isEmpty) return;
 
     final first = data.assignments.first;
-    final targetWords = verbaliseTamilNumber(first.perDayTarget);
-    final doneWords = verbaliseTamilNumber(first.completedUnits);
-    final text =
-        '${data.firstName}, இன்று $targetWords பைகள் செய்ய வேண்டும். '
-        '$doneWords முடிந்தது.';
+    final text = isTa
+        ? 'வணக்கம் ${data.firstName}. இன்று ${first.perDayTarget} '
+              '${first.unit} செய்ய வேண்டும். '
+              '${first.completedUnits} முடிந்தது.'
+        : 'Vanakkam ${data.firstName}. About ${first.perDayTarget} '
+              '${first.unit} today. ${first.completedUnits} done.';
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       ref.read(firstOpenGreetingSpokenProvider.notifier).state = {
@@ -259,421 +284,388 @@ class _M03HomeScreenState extends ConsumerState<M03HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final l10n = KuralviLocalizations.of(context);
     final profile = ref.watch(activeProfileProvider);
-    final isTa = ref.watch(localeProvider).languageCode == 'ta';
+    final lang = ref.watch(localeProvider).languageCode;
+    final isTa = lang == 'ta';
     final online = ref.watch(onlineConnectivityProvider);
-    final syncState = ref.watch(syncStateProvider);
-    final insideShell = KuralviShellScope.of(context)?.isInsideShell ?? false;
-    final navPadding = kuralviScreenPadding(context);
-    final topInset = MediaQuery.paddingOf(context).top;
-    ref.watch(dataRevisionProvider);
+    final pending = ref.watch(pendingSyncItemIdsProvider);
+    final revision = ref.watch(dataRevisionProvider);
+    if (_future == null ||
+        revision != _loadedRevision ||
+        lang != _loadedLang ||
+        profile.id != _loadedProfileId) {
+      _loadedRevision = revision;
+      _loadedLang = lang;
+      _loadedProfileId = profile.id;
+      _future = _loadSnapshot();
+    }
 
     return FutureBuilder<_MemberHomeViewData>(
-      future: _loadSnapshot(),
+      future: _future,
       builder: (context, snapshot) {
         final data = snapshot.data;
-        if (data != null) {
-          _maybeSpeakFirstOpenGreeting(data);
-        }
+        if (data != null) _maybeSpeakFirstOpenGreeting(data, isTa);
 
         final firstName = data?.firstName ?? _firstName(profile.name);
         final shgName = data?.shg.name ?? profile.groupName;
         final assignments = data?.assignments ?? const <_MemberAssignment>[];
-        final earnedInr = data?.earnedInr ?? 0;
-        final unreadCount = data?.unreadMessagesCount ?? 0;
-        final spokenSummary = _buildSpokenSummary(
+        final earned = data?.earnedInr ?? 0;
+        final unread = data?.unreadMessagesCount ?? 0;
+        final leaderName = data?.leaderFirstName ?? 'Kavitha';
+        final spoken = _buildSpokenSummary(
           firstName: firstName,
           assignments: assignments,
-          earnedInr: earnedInr,
+          earnedInr: earned,
           isTa: isTa,
         );
+        final scale = MediaQuery.textScalerOf(context).scale(1);
+        final bottomInset = MediaQuery.paddingOf(context).bottom;
 
-        final header = KuralviHeader(
-          title: isTa ? 'குரல்வி' : 'Kuralvi',
-          centerTitle: true,
-          roundedBottom: true,
-          extraBottomPadding: online ? 24 : 0,
-          showDrawer: true,
-          onMenuPressed: () => KuralviShellScope.openDrawer(context),
-          showBell: true,
-          hasUnreadNotifications: unreadCount > 0,
-          onBellPressed: () => context.go('/m/messages'),
-          readAloudSemanticLabel: l10n.readAloud,
-          onReadAloud: () => unawaited(speakUiSummary(ref, spokenSummary)),
-          titleWidget: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Container(
-                width: 28,
-                height: 28,
-                decoration: const BoxDecoration(
-                  color: KuralviColors.onPrimaryMuted,
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(
-                  Icons.graphic_eq_rounded,
-                  size: 16,
-                  color: KuralviColors.onPrimary,
-                ),
-              ),
-              const SizedBox(width: KuralviSpacing.s8),
-              Flexible(
-                child: Text(
-                  isTa ? 'குரல்வி' : 'Kuralvi',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: KuralviTypography.title.copyWith(
-                    color: KuralviColors.onPrimary,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          extraActions: [
-            Container(
-              margin: const EdgeInsets.only(right: KuralviSpacing.s4),
-              padding: const EdgeInsets.all(4),
-              decoration: const BoxDecoration(
-                color: KuralviColors.surface,
-                shape: BoxShape.circle,
-              ),
-              child: SyncStateIcon(state: syncState, showLabel: false),
+        final workSubtitle = _workSubtitle(assignments, isTa: isTa);
+        final workSpoken = assignments.isEmpty
+            ? (isTa ? 'என் வேலை. இன்னும் வேலை இல்லை.' : 'My Work. No work yet.')
+            : (isTa
+                  ? 'என் வேலை. ${assignments.first.shortProduct}. '
+                        '${assignments.first.assignedUnits} இல் '
+                        '${assignments.first.completedUnits} '
+                        '${assignments.first.unit} முடிந்தது.'
+                  : 'My Work, ${assignments.first.completedUnits} of '
+                        '${assignments.first.assignedUnits} '
+                        '${assignments.first.unit}');
+        final reportSpoken = isTa
+            ? 'இன்றைய வேலையைச் சொல்லுங்கள்'
+            : "Report Progress, tell today's work";
+        final earningsSpoken = isTa
+            ? 'என் வருமானம், ${spokenRupees(earned, isTa: true)}'
+            : 'My Earnings, ${spokenRupees(earned, isTa: false)}';
+        final messagesSubtitle = unread > 0
+            ? (isTa ? '($unread புதியவை)' : '($unread new)')
+            : (isTa ? 'புதியவை இல்லை' : 'No new');
+        final messagesSpoken = unread > 0
+            ? (isTa
+                  ? 'செய்திகள், $unread புதியவை.'
+                  : 'Messages, $unread new.')
+            : (isTa
+                  ? 'செய்திகள், புதியவை இல்லை.'
+                  : 'Messages, no new messages.');
+
+        final workTile = _PastelHomeTile(
+          key: const Key('m03_today_details'),
+          backgroundColor: memberMintBg,
+          icon: Icons.shopping_bag_outlined,
+          iconColor: memberMintAccent,
+          title: isTa ? 'என் வேலை' : 'My Work',
+          subtitle: workSubtitle,
+          spoken: workSpoken,
+          onTap: () => unawaited(context.push('/m/work')),
+          onSpeak: (t) => unawaited(speakUiSummary(ref, t)),
+        );
+
+        final reportTile = _PastelHomeTile(
+          key: const Key('m03_tell_work'),
+          backgroundColor: memberBlushBg,
+          icon: Icons.mic_none_rounded,
+          iconColor: memberBlushAccent,
+          title: isTa ? 'வேலை சொல்' : 'Report Progress',
+          spoken: reportSpoken,
+          onTap: () => unawaited(
+            context.push(
+              assignments.isNotEmpty
+                  ? '/m/work/${assignments.first.orderId}/report?listen=1'
+                  : '/m/work/report?listen=1',
             ),
-          ],
+          ),
+          onSpeak: (t) => unawaited(speakUiSummary(ref, t)),
         );
 
-        final greetingCard = GreetingCard(
-          name: firstName,
-          shgName: shgName,
-          greetingOverride: isTa
-              ? 'வணக்கம், $firstName! 👋'
-              : 'Vanakkam, $firstName! 👋',
-          subtitle: isTa ? 'உறுப்பினர் · $shgName' : 'Member · $shgName',
-          illustration: const _MemberCraftIllustration(),
+        final earningsTile = _PastelHomeTile(
+          key: const Key('m03_row_money'),
+          backgroundColor: memberCreamBg,
+          icon: Icons.currency_rupee_rounded,
+          iconColor: memberCreamAccent,
+          title: isTa ? 'என் வருமானம்' : 'My Earnings',
+          subtitle: '₹${formatInr(earned)}',
+          subtitleBold: true,
+          spoken: earningsSpoken,
+          onTap: () => unawaited(context.push('/m/earnings')),
+          onSpeak: (t) => unawaited(speakUiSummary(ref, t)),
         );
 
-        final showSavedChip =
-            !online ||
-            (syncState != SyncVisualState.synced &&
-                syncState != SyncVisualState.delivered);
+        final messagesTile = _PastelHomeTile(
+          key: const Key('m03_row_messages'),
+          backgroundColor: memberLavenderBg,
+          icon: Icons.chat_bubble_outline_rounded,
+          iconColor: memberLavenderAccent,
+          title: isTa ? 'செய்திகள்' : 'Messages',
+          subtitle: messagesSubtitle,
+          showUnreadDot: unread > 0,
+          spoken: messagesSpoken,
+          onTap: () => unawaited(context.push('/m/messages')),
+          onSpeak: (t) => unawaited(speakUiSummary(ref, t)),
+        );
 
         return Scaffold(
-          backgroundColor: KuralviColors.background,
-          drawer: insideShell ? null : const KuralviDrawer(),
-          body: ListView(
-            padding: EdgeInsets.only(bottom: navPadding.bottom),
+          backgroundColor: KuralviColors.primary,
+          body: Column(
             children: [
-              if (!online) ...[
-                header,
-                OfflineBanner(onTap: () => context.push('/offline')),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    KuralviSpacing.screenPadding,
-                    KuralviSpacing.cardGap,
-                    KuralviSpacing.screenPadding,
-                    0,
+              _HomeHeader(
+                avatarName: profile.name,
+                isTa: isTa,
+                isSpeaking: ref.watch(uiSpeakingProvider),
+                onAvatar: () => unawaited(context.push('/m/me')),
+                onListen: () => ref.read(uiSpeakingProvider)
+                    ? unawaited(stopUiSpeech(ref))
+                    : unawaited(speakUiSummary(ref, spoken)),
+              ),
+              Expanded(
+                child: ClipRRect(
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(24),
                   ),
-                  child: greetingCard,
-                ),
-              ] else
-                Stack(
-                  children: [
-                    header,
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        KuralviSpacing.screenPadding,
-                        topInset + kToolbarHeight + 8,
-                        KuralviSpacing.screenPadding,
-                        0,
-                      ),
-                      child: greetingCard,
-                    ),
-                  ],
-                ),
-              if (showSavedChip)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(
-                    KuralviSpacing.screenPadding,
-                    KuralviSpacing.s8,
-                    KuralviSpacing.screenPadding,
-                    0,
-                  ),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Container(
-                      key: const Key('m03_saved_on_phone_chip'),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: KuralviSpacing.s12,
-                        vertical: KuralviSpacing.s4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: KuralviColors.tintSand,
-                        borderRadius: BorderRadius.circular(
-                          KuralviSpacing.radiusPill,
-                        ),
-                        border: Border.all(color: KuralviColors.border),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.phone_android_rounded,
-                            size: 14,
-                            color: KuralviColors.primary,
-                          ),
-                          const SizedBox(width: KuralviSpacing.s4),
-                          Flexible(
-                            child: Text(
-                              isTa
-                                  ? 'போனில் சேமிக்கப்பட்டது'
-                                  : 'Saved on phone',
-                              style: KuralviTypography.caption.copyWith(
-                                color: KuralviColors.textPrimary,
-                                fontWeight: FontWeight.w600,
+                  child: ColoredBox(
+                    color: KuralviColors.surface,
+                    child: RefreshIndicator(
+                      color: KuralviColors.primary,
+                      onRefresh: () async {
+                        setState(() => _future = _loadSnapshot());
+                        await _future;
+                      },
+                      child: LayoutBuilder(
+                        builder: (context, constraints) {
+                          return SingleChildScrollView(
+                            physics: const AlwaysScrollableScrollPhysics(),
+                            child: ConstrainedBox(
+                              constraints: BoxConstraints(
+                                minHeight: constraints.maxHeight,
+                              ),
+                              child: Column(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Padding(
+                                    padding: const EdgeInsets.fromLTRB(
+                                      20,
+                                      20,
+                                      20,
+                                      8,
+                                    ),
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.stretch,
+                                      children: [
+                                        Semantics(
+                                          sortKey: const OrdinalSortKey(1),
+                                          child: Column(
+                                            crossAxisAlignment:
+                                                CrossAxisAlignment.start,
+                                            children: [
+                                              FittedBox(
+                                                fit: BoxFit.scaleDown,
+                                                alignment: Alignment.centerLeft,
+                                                child: Text(
+                                                  isTa
+                                                      ? 'வணக்கம், '
+                                                            '$firstName! 👋'
+                                                      : 'Vanakkam, '
+                                                            '$firstName! 👋',
+                                                  style: KuralviTypography
+                                                      .display
+                                                      .copyWith(
+                                                        fontSize: 24,
+                                                        fontWeight:
+                                                            FontWeight.w800,
+                                                        height:
+                                                            isTa ? 1.4 : 1.2,
+                                                        color: KuralviColors
+                                                            .textPrimary,
+                                                      ),
+                                                ),
+                                              ),
+                                              const SizedBox(height: 2),
+                                              Text(
+                                                shgName,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: memberBody16.copyWith(
+                                                  color: KuralviColors
+                                                      .textSecondary,
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                        const SizedBox(height: 18),
+                                        if (snapshot.hasError)
+                                          Container(
+                                            padding: const EdgeInsets.all(
+                                              KuralviSpacing.s16,
+                                            ),
+                                            decoration: BoxDecoration(
+                                              color: memberCreamBg,
+                                              borderRadius:
+                                                  BorderRadius.circular(20),
+                                            ),
+                                            child: Text(
+                                              isTa
+                                                  ? 'ஏற்ற முடியவில்லை. கீழே '
+                                                        'இழுத்து மீண்டும் '
+                                                        'முயலுங்கள்.'
+                                                  : "Couldn't load. Pull down "
+                                                        'to try again.',
+                                              style: memberBody18,
+                                            ),
+                                          )
+                                        else if (data == null)
+                                          const SkeletonRows(
+                                            rows: 2,
+                                            leading: false,
+                                          )
+                                        else ...[
+                                          if (scale < 1.6) ...[
+                                            IntrinsicHeight(
+                                              child: Row(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.stretch,
+                                                children: [
+                                                  Expanded(child: workTile),
+                                                  const SizedBox(width: 16),
+                                                  Expanded(child: reportTile),
+                                                ],
+                                              ),
+                                            ),
+                                            const SizedBox(height: 16),
+                                            IntrinsicHeight(
+                                              child: Row(
+                                                crossAxisAlignment:
+                                                    CrossAxisAlignment.stretch,
+                                                children: [
+                                                  Expanded(child: earningsTile),
+                                                  const SizedBox(width: 16),
+                                                  Expanded(child: messagesTile),
+                                                ],
+                                              ),
+                                            ),
+                                          ] else ...[
+                                            workTile,
+                                            const SizedBox(height: 16),
+                                            reportTile,
+                                            const SizedBox(height: 16),
+                                            earningsTile,
+                                            const SizedBox(height: 16),
+                                            messagesTile,
+                                          ],
+                                          if (assignments.isEmpty) ...[
+                                            const SizedBox(height: 12),
+                                            Container(
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                    horizontal:
+                                                        KuralviSpacing.s16,
+                                                    vertical:
+                                                        KuralviSpacing.s12,
+                                                  ),
+                                              decoration: BoxDecoration(
+                                                color: memberCreamBg,
+                                                borderRadius:
+                                                    BorderRadius.circular(20),
+                                              ),
+                                              child: Text(
+                                                isTa
+                                                    ? 'இன்னும் வேலை இல்லை. '
+                                                          '$leaderName இங்கே '
+                                                          'அனுப்புவார்.'
+                                                    : 'No work yet. '
+                                                          '$leaderName will '
+                                                          'send it here.',
+                                                key: const Key('m03_no_work'),
+                                                style: memberBody16,
+                                              ),
+                                            ),
+                                          ],
+                                        ],
+                                        if (data?.approverOrderId != null) ...[
+                                          const SizedBox(height: 12),
+                                          _ApproverQuickCard(
+                                            key: const Key('m03_approver_card'),
+                                            isTa: isTa,
+                                            onTap: () => unawaited(
+                                              context.push(
+                                                '/l/orders/'
+                                                '${data!.approverOrderId}'
+                                                '/payout',
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                        const SizedBox(height: 16),
+                                        Wrap(
+                                          alignment:
+                                              WrapAlignment.spaceBetween,
+                                          crossAxisAlignment:
+                                              WrapCrossAlignment.center,
+                                          spacing: 8,
+                                          runSpacing: 8,
+                                          children: [
+                                            _StatusLine(
+                                              isTa: isTa,
+                                              waiting:
+                                                  !online || pending.isNotEmpty,
+                                            ),
+                                            FilledButton.tonalIcon(
+                                              key: const Key('m03_row_call'),
+                                              style: FilledButton.styleFrom(
+                                                minimumSize: const Size(0, 48),
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      horizontal: 14,
+                                                      vertical: 8,
+                                                    ),
+                                                backgroundColor:
+                                                    KuralviColors.primaryLight,
+                                                foregroundColor:
+                                                    KuralviColors.primaryDark,
+                                              ),
+                                              onPressed: data == null
+                                                  ? null
+                                                  : () => unawaited(
+                                                      _confirmCall(data, isTa),
+                                                    ),
+                                              icon: const Icon(
+                                                Icons.phone_outlined,
+                                                size: 20,
+                                              ),
+                                              label: Text(
+                                                isTa
+                                                    ? '$leaderName ஐ அழை'
+                                                    : 'Call $leaderName',
+                                                style: memberSecondary14
+                                                    .copyWith(
+                                                      color: KuralviColors
+                                                          .primaryDark,
+                                                      fontWeight:
+                                                          FontWeight.w700,
+                                                    ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  _MemberHomeFooterArt(
+                                    bottomInset: bottomInset,
+                                  ),
+                                ],
                               ),
                             ),
-                          ),
-                        ],
+                          );
+                        },
                       ),
                     ),
                   ),
-                ),
-              const SizedBox(height: KuralviSpacing.cardGap),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: KuralviSpacing.screenPadding,
-                ),
-                child: Text(
-                  isTa ? 'இன்றைய வேலை' : 'My work today',
-                  style: KuralviTypography.subtitle,
                 ),
               ),
-              const SizedBox(height: KuralviSpacing.s8),
-              if (assignments.isEmpty)
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: KuralviSpacing.screenPadding,
-                  ),
-                  child: EmptyState(
-                    icon: Icons.work_outline_rounded,
-                    title: isTa ? 'இன்றைய வேலை' : 'My work today',
-                    hint: isTa
-                        ? 'இன்னும் வேலை இல்லை. தலைவி இங்கே அனுப்புவார்.'
-                        : 'No work yet. Your leader will send it here.',
-                  ),
-                )
-              else if (assignments.length == 1)
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: KuralviSpacing.screenPadding,
-                  ),
-                  child: _WorkTodayCard(
-                    assignment: assignments.first,
-                    isTa: isTa,
-                    onSpeak: () => unawaited(
-                      speakUiSummary(
-                        ref,
-                        _assignmentSpeech(assignments.first, isTa: isTa),
-                      ),
-                    ),
-                    onReport: () => context.push(
-                      '/m/work/${assignments.first.orderId}/report',
-                    ),
-                  ),
-                )
-              else ...[
-                SizedBox(
-                  height: 236,
-                  child: PageView.builder(
-                    controller: _pageController,
-                    itemCount: assignments.length,
-                    onPageChanged: (index) {
-                      setState(() => _activePage = index);
-                    },
-                    itemBuilder: (context, index) {
-                      final assignment = assignments[index];
-                      return Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: KuralviSpacing.screenPadding,
-                        ),
-                        child: _WorkTodayCard(
-                          assignment: assignment,
-                          isTa: isTa,
-                          onSpeak: () => unawaited(
-                            speakUiSummary(
-                              ref,
-                              _assignmentSpeech(assignment, isTa: isTa),
-                            ),
-                          ),
-                          onReport: () => context.push(
-                            '/m/work/${assignment.orderId}/report',
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-                const SizedBox(height: KuralviSpacing.s8),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(assignments.length, (i) {
-                    final selected = i == _activePage;
-                    return Container(
-                      width: selected ? 18 : 8,
-                      height: 8,
-                      margin: const EdgeInsets.symmetric(horizontal: 3),
-                      decoration: BoxDecoration(
-                        color: selected
-                            ? KuralviColors.primary
-                            : KuralviColors.border,
-                        borderRadius: BorderRadius.circular(
-                          KuralviSpacing.radiusPill,
-                        ),
-                      ),
-                    );
-                  }),
-                ),
-              ],
-              if (profile.role == Role.approver &&
-                  data?.publishedLedgerId != null) ...[
-                const SizedBox(height: KuralviSpacing.cardGap),
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: KuralviSpacing.screenPadding,
-                  ),
-                  child: AlertCard(
-                    key: const Key('m03_approver_card'),
-                    leadingIcon: Icons.verified_outlined,
-                    title: 'Approvals · ${l10n.quorumTitle}',
-                    body: l10n.m03AgreePayoutCard,
-                    onTap: () {
-                      final targetId =
-                          data?.approverOrderId ??
-                          assignments.firstOrNull?.orderId ??
-                          'ORD-0108';
-                      context.push('/l/orders/$targetId/payout');
-                    },
-                  ),
-                ),
-              ],
-              const SizedBox(height: KuralviSpacing.cardGap),
-              Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: KuralviSpacing.screenPadding,
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _MemberBigTile(
-                            key: const Key('m03_tile_work'),
-                            icon: Icons.shopping_bag_rounded,
-                            iconColor: KuralviColors.primary,
-                            backgroundColor: KuralviColors.tintMint,
-                            label: isTa ? 'என் வேலை' : 'My Work',
-                            value:
-                                '${data?.totalAssignedUnits ?? 0} '
-                                '${assignments.firstOrNull?.unit ?? 'bags'}',
-                            onTap: () => context.go('/m/work'),
-                            onSpeak: () {
-                              final total = data?.totalAssignedUnits ?? 0;
-                              final unit =
-                                  assignments.firstOrNull?.unit ?? 'bags';
-                              unawaited(
-                                speakUiSummary(
-                                  ref,
-                                  isTa
-                                      ? 'என் வேலை. $total பைகள்.'
-                                      : 'My Work. $total $unit.',
-                                ),
-                              );
-                            },
-                          ),
-                        ),
-                        const SizedBox(width: KuralviSpacing.s12),
-                        Expanded(
-                          child: _MemberBigTile(
-                            key: const Key('m03_tile_report'),
-                            icon: Icons.mic_rounded,
-                            iconColor: KuralviColors.danger,
-                            backgroundColor: KuralviColors.tintPeach,
-                            label: isTa ? 'வேலை சொல்' : 'Report Progress',
-                            value: isTa ? 'குரலில் பதிவு' : 'Tap to speak',
-                            onTap: () {
-                              if (assignments.isNotEmpty) {
-                                context.push(
-                                  '/m/work/${assignments.first.orderId}/report',
-                                );
-                              } else {
-                                context.go('/m/work');
-                              }
-                            },
-                            onSpeak: () => unawaited(
-                              speakUiSummary(
-                                ref,
-                                isTa
-                                    ? 'வேலை சொல். குரலில் பதிவு செய்ய தட்டவும்.'
-                                    : 'Report Progress. Tap to speak.',
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: KuralviSpacing.s12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _MemberBigTile(
-                            key: const Key('m03_tile_earnings'),
-                            icon: Icons.currency_rupee_rounded,
-                            iconColor: KuralviColors.primaryDark,
-                            backgroundColor: KuralviColors.tintSand,
-                            label: isTa ? 'என் வருமானம்' : 'My Earnings',
-                            value: '₹${_formatInr(earnedInr)}',
-                            onTap: () => context.go('/m/earnings'),
-                            onSpeak: () => unawaited(
-                              speakUiSummary(
-                                ref,
-                                isTa
-                                    ? 'என் வருமானம். ₹${_formatInr(earnedInr)}.'
-                                    : 'My Earnings. ₹${_formatInr(earnedInr)}.',
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: KuralviSpacing.s12),
-                        Expanded(
-                          child: _MemberBigTile(
-                            key: const Key('m03_tile_messages'),
-                            icon: Icons.chat_bubble_rounded,
-                            iconColor: KuralviColors.primaryDark,
-                            backgroundColor: KuralviColors.tintLilac,
-                            label: isTa ? 'செய்திகள்' : 'Messages',
-                            value: isTa
-                                ? '$unreadCount புதியது'
-                                : '$unreadCount new',
-                            showBadgeDot: unreadCount > 0,
-                            onTap: () => context.go('/m/messages'),
-                            onSpeak: () => unawaited(
-                              speakUiSummary(
-                                ref,
-                                isTa
-                                    ? 'செய்திகள். $unreadCount புதிய செய்திகள்.'
-                                    : 'Messages. $unreadCount new.',
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: KuralviSpacing.s16),
-              const _VillageHillsStrip(),
             ],
           ),
         );
@@ -681,36 +673,82 @@ class _M03HomeScreenState extends ConsumerState<M03HomeScreen> {
     );
   }
 
-  static String _firstName(String fullName) {
-    final trimmed = fullName.trim();
-    if (trimmed.isEmpty) return fullName;
-    return trimmed.split(RegExp(r'\s+')).first;
-  }
-
-  static String _formatInr(int amount) {
-    final s = amount.toString();
-    if (s.length <= 3) return s;
-    final last3 = s.substring(s.length - 3);
-    var rest = s.substring(0, s.length - 3);
-    final groups = <String>[];
-    while (rest.length > 2) {
-      groups.insert(0, rest.substring(rest.length - 2));
-      rest = rest.substring(0, rest.length - 2);
+  static String _workSubtitle(
+    List<_MemberAssignment> assignments, {
+    required bool isTa,
+  }) {
+    if (assignments.isEmpty) {
+      return isTa ? 'வேலை இல்லை' : 'No work yet';
     }
-    if (rest.isNotEmpty) groups.insert(0, rest);
-    return '${groups.join(',')},$last3';
-  }
-
-  static String _assignmentSpeech(_MemberAssignment a, {required bool isTa}) {
-    final pct = (a.progress * 100).round();
+    final first = assignments.first;
+    final suffix = assignments.length > 1 ? ' +${assignments.length - 1}' : '';
     if (isTa) {
-      return '${a.shortProduct}. ${a.completedUnits} / ${a.assignedUnits} '
-          '($pct%). இன்னும் ${a.daysLeft} நாள். '
-          'தினமும் ${a.perDayTarget} செய்க.';
+      return '(${first.completedUnits}/${first.assignedUnits} '
+          '${first.unit}$suffix)';
     }
-    return '${a.shortProduct}. ${a.completedUnits} of ${a.assignedUnits} '
-        '${a.unit}, $pct percent. ${a.daysLeft} days left, '
-        'aim for ${a.perDayTarget} ${a.unit} a day.';
+    return '(${first.completedUnits} of ${first.assignedUnits} '
+        '${first.unit}$suffix)';
+  }
+
+  /// One-line confirm sheet that launches the device phone dialer (`tel:`).
+  Future<void> _confirmCall(_MemberHomeViewData data, bool isTa) async {
+    final phone = data.leaderPhone.trim();
+    final confirmed = await showModalBottomSheet<bool>(
+      context: context,
+      useRootNavigator: true,
+      builder: (ctx) => SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(KuralviSpacing.s24),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Text(
+                isTa
+                    ? '${data.leaderFirstName} ஐ அழைக்கவா?'
+                    : 'Call ${data.leaderFirstName}?',
+                style: Theme.of(ctx).textTheme.titleLarge,
+              ),
+              const SizedBox(height: KuralviSpacing.s8),
+              Text(
+                phone.isEmpty ? '-' : phone,
+                key: const Key('m03_call_number'),
+                style: Theme.of(ctx).textTheme.headlineSmall?.copyWith(
+                  color: KuralviColors.primary,
+                ),
+              ),
+              const SizedBox(height: KuralviSpacing.s24),
+              FilledButton.icon(
+                key: const Key('m03_call_confirm_btn'),
+                style: FilledButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 56),
+                  textStyle: KuralviTypography.subtitle.copyWith(fontSize: 18),
+                ),
+                onPressed: () => Navigator.of(ctx).pop(true),
+                icon: const Icon(Icons.phone_rounded, size: 24),
+                label: Text(isTa ? 'அழை' : 'Call'),
+              ),
+              const SizedBox(height: KuralviSpacing.s8),
+              TextButton(
+                style: TextButton.styleFrom(
+                  minimumSize: const Size(double.infinity, 56),
+                ),
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: Text(isTa ? 'வேண்டாம்' : 'Cancel'),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    if ((confirmed ?? false) && phone.isNotEmpty) {
+      await ref.read(phoneDialerProvider)(phone);
+    }
+  }
+
+  static String _firstName(String fullName) {
+    final parts = fullName.trim().split(RegExp(r'\s+'));
+    return parts.isEmpty || parts.first.isEmpty ? fullName : parts.first;
   }
 
   static String _buildSpokenSummary({
@@ -719,235 +757,288 @@ class _M03HomeScreenState extends ConsumerState<M03HomeScreen> {
     required int earnedInr,
     required bool isTa,
   }) {
-    final formattedEarned = _formatInr(earnedInr);
+    final money = spokenRupees(earnedInr, isTa: isTa);
     if (assignments.isEmpty) {
       return isTa
-          ? 'வணக்கம் $firstName. இன்னும் வேலை இல்லை. '
-                '₹$formattedEarned சம்பாதித்துள்ளீர்கள்.'
-          : 'Vanakkam $firstName. No work yet. You earned ₹$formattedEarned.';
+          ? 'வணக்கம் $firstName. இன்னும் வேலை இல்லை. $money பெற்றுள்ளீர்கள்.'
+          : 'Vanakkam $firstName. No work yet. You received $money.';
     }
-    final first = assignments.first;
+    final a = assignments.first;
     if (isTa) {
-      return 'வணக்கம் $firstName. இன்னும் ${first.daysLeft} நாளில் '
-          '${first.remainingUnits} பைகள் மீதம் உள்ளன. '
-          '₹$formattedEarned சம்பாதித்துள்ளீர்கள்.';
+      return 'வணக்கம் $firstName. ${a.shortProduct}. '
+          '${a.assignedUnits} இல் ${a.completedUnits} முடிந்தது. '
+          '${a.daysLeft} நாள் மீதம். $money பெற்றுள்ளீர்கள்.';
     }
-    return 'Vanakkam $firstName. You have ${first.remainingUnits} '
-        '${first.unit} left in ${first.daysLeft} days. '
-        'You earned ₹$formattedEarned.';
+    return 'Vanakkam $firstName. ${a.shortProduct}. ${a.completedUnits} of '
+        '${a.assignedUnits} ${a.unit} done. ${a.daysLeft} days left. '
+        'You received $money.';
   }
 }
 
-class _WorkTodayCard extends StatelessWidget {
-  const _WorkTodayCard({
-    required this.assignment,
+/// Top forest brand bar: left avatar (-> /m/me), centered collective emblem +
+/// Kuralvi wordmark, right 48dp Listen button.
+class _HomeHeader extends StatelessWidget {
+  const _HomeHeader({
+    required this.avatarName,
     required this.isTa,
-    required this.onSpeak,
-    required this.onReport,
+    required this.isSpeaking,
+    required this.onAvatar,
+    required this.onListen,
   });
 
-  final _MemberAssignment assignment;
+  final String avatarName;
   final bool isTa;
-  final VoidCallback onSpeak;
-  final VoidCallback onReport;
+  final bool isSpeaking;
+  final VoidCallback onAvatar;
+  final VoidCallback onListen;
 
   @override
   Widget build(BuildContext context) {
-    final pct = (assignment.progress * 100).round();
-
-    return GestureDetector(
-      onLongPress: onSpeak,
-      child: SectionCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
+    return Material(
+      color: KuralviColors.primary,
+      child: SafeArea(
+        bottom: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
+          child: Semantics(
+            explicitChildNodes: true,
+            child: Row(
               children: [
-                Container(
-                  width: 40,
-                  height: 40,
-                  decoration: BoxDecoration(
-                    color: KuralviColors.tintPeach,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(
-                    Icons.shopping_bag_outlined,
-                    color: KuralviColors.accent,
-                    size: 22,
+                Semantics(
+                  sortKey: const OrdinalSortKey(3),
+                  button: true,
+                  label: isTa ? 'என் விவரம்' : 'Me',
+                  excludeSemantics: true,
+                  child: InkWell(
+                    key: const Key('m03_avatar'),
+                    customBorder: const CircleBorder(),
+                    onTap: onAvatar,
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Center(
+                        child: MemberAvatar(name: avatarName, size: 40),
+                      ),
+                    ),
                   ),
                 ),
-                const SizedBox(width: KuralviSpacing.s12),
+                const SizedBox(width: KuralviSpacing.s8),
                 Expanded(
-                  child: Text(
-                    '${assignment.shortProduct} · ${assignment.orderId}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: KuralviTypography.subtitle,
+                  child: Center(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          const KuralviCollectiveMark(),
+                          const SizedBox(width: KuralviSpacing.s8),
+                          Text(
+                            'Kuralvi',
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(
+                                  color: KuralviColors.onPrimary,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
-                IconButton(
-                  tooltip: isTa ? 'வாசிக்க' : 'Read aloud',
-                  onPressed: onSpeak,
-                  icon: const Icon(
-                    Icons.volume_up_rounded,
-                    color: KuralviColors.primary,
-                    size: 20,
+                const SizedBox(width: KuralviSpacing.s8),
+                Semantics(
+                  sortKey: const OrdinalSortKey(2),
+                  button: true,
+                  label: isSpeaking
+                      ? (isTa ? 'நிறுத்து' : 'Stop')
+                      : (isTa ? 'கேளுங்கள்' : 'Listen'),
+                  excludeSemantics: true,
+                  child: InkWell(
+                    key: const Key('m03_listen'),
+                    borderRadius: BorderRadius.circular(KuralviSpacing.s12),
+                    onTap: onListen,
+                    child: SizedBox(
+                      width: 48,
+                      height: 48,
+                      child: Center(
+                        child: Icon(
+                          isSpeaking
+                              ? Icons.stop_circle_outlined
+                              : Icons.volume_up_rounded,
+                          size: 26,
+                          color: KuralviColors.onPrimary,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: KuralviSpacing.s12),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.baseline,
-              textBaseline: TextBaseline.alphabetic,
-              children: [
-                Expanded(
-                  child: Text(
-                    '${assignment.completedUnits} / '
-                    '${assignment.assignedUnits} ${assignment.unit}',
-                    style: KuralviTypography.display.copyWith(fontSize: 24),
-                  ),
-                ),
-                Text(
-                  '$pct%',
-                  style: KuralviTypography.title.copyWith(
-                    color: KuralviColors.primary,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: KuralviSpacing.s8),
-            KProgressBar(value: assignment.progress),
-            const SizedBox(height: KuralviSpacing.s8),
-            Text(
-              isTa
-                  ? '${assignment.daysLeft} நாள் மீதம் · தினமும் '
-                        '${assignment.perDayTarget} ${assignment.unit} இலக்கு'
-                  : '${assignment.daysLeft} days left · aim for '
-                        '${assignment.perDayTarget} ${assignment.unit} a day',
-              style: KuralviTypography.caption,
-            ),
-            const SizedBox(height: KuralviSpacing.s12),
-            PrimaryButton(
-              key: Key('m03_report_btn_${assignment.orderId}'),
-              label: isTa ? 'இன்றைய வேலை பதிவு செய்' : "Report today's work",
-              icon: Icons.mic_rounded,
-              onPressed: onReport,
-            ),
-          ],
+          ),
         ),
       ),
     );
   }
 }
 
-class _MemberBigTile extends StatelessWidget {
-  const _MemberBigTile({
+class _PastelHomeTile extends StatelessWidget {
+  const _PastelHomeTile({
+    required this.backgroundColor,
     required this.icon,
     required this.iconColor,
-    required this.backgroundColor,
-    required this.label,
-    required this.value,
+    required this.title,
+    required this.spoken,
     required this.onTap,
     required this.onSpeak,
-    this.showBadgeDot = false,
+    this.subtitle,
+    this.subtitleBold = false,
+    this.showUnreadDot = false,
     super.key,
   });
 
+  final Color backgroundColor;
   final IconData icon;
   final Color iconColor;
-  final Color backgroundColor;
-  final String label;
-  final String value;
+  final String title;
+  final String? subtitle;
+  final bool subtitleBold;
+  final bool showUnreadDot;
+  final String spoken;
   final VoidCallback onTap;
-  final VoidCallback onSpeak;
-  final bool showBadgeDot;
+  final ValueChanged<String> onSpeak;
 
   @override
   Widget build(BuildContext context) {
     return Semantics(
       button: true,
-      label: '$label. $value',
+      label: spoken,
+      excludeSemantics: true,
       child: Material(
         color: backgroundColor,
         borderRadius: BorderRadius.circular(20),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
-          borderRadius: BorderRadius.circular(20),
           onTap: onTap,
-          onLongPress: onSpeak,
-          child: Container(
-            constraints: const BoxConstraints(minHeight: 120),
-            padding: const EdgeInsets.all(KuralviSpacing.s12),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: KuralviColors.border),
-            ),
+          onLongPress: () => onSpeak(spoken),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 136),
             child: Stack(
               children: [
-                Positioned(
-                  top: 0,
-                  right: 0,
-                  child: GestureDetector(
-                    onTap: onSpeak,
-                    child: const Padding(
-                      padding: EdgeInsets.all(2),
-                      child: Icon(
-                        Icons.volume_up_rounded,
-                        size: 18,
-                        color: KuralviColors.textSecondary,
-                      ),
+                Center(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 14,
+                      vertical: 16,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(icon, size: 42, color: iconColor),
+                        const SizedBox(height: 10),
+                        Text(
+                          title,
+                          textAlign: TextAlign.center,
+                          style: memberBody18.copyWith(
+                            fontWeight: FontWeight.w700,
+                            height: 1.25,
+                            color: KuralviColors.textPrimary,
+                          ),
+                        ),
+                        if (subtitle != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            subtitle!,
+                            textAlign: TextAlign.center,
+                            style: subtitleBold
+                                ? memberBody18.copyWith(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w800,
+                                    height: 1.25,
+                                    color: KuralviColors.textPrimary,
+                                  )
+                                : memberBody16.copyWith(
+                                    height: 1.25,
+                                    color: KuralviColors.textPrimary,
+                                  ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Icon(icon, size: 32, color: iconColor),
-                        if (showBadgeDot)
-                          Positioned(
-                            top: -2,
-                            right: -4,
-                            child: Container(
-                              width: 10,
-                              height: 10,
-                              decoration: const BoxDecoration(
-                                color: KuralviColors.danger,
-                                shape: BoxShape.circle,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: KuralviTypography.subtitle.copyWith(
-                            fontSize: 15,
-                          ),
+                if (showUnreadDot)
+                  Positioned(
+                    top: 12,
+                    right: 12,
+                    child: ExcludeSemantics(
+                      child: Container(
+                        width: 16,
+                        height: 16,
+                        decoration: const BoxDecoration(
+                          color: memberUnreadDot,
+                          shape: BoxShape.circle,
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          value,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: KuralviTypography.label.copyWith(
-                            color: KuralviColors.textSecondary,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
-                      ],
+                      ),
                     ),
-                  ],
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ApproverQuickCard extends StatelessWidget {
+  const _ApproverQuickCard({
+    required this.isTa,
+    required this.onTap,
+    super.key,
+  });
+
+  final bool isTa;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: KuralviColors.tintMint,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(20),
+        side: const BorderSide(color: KuralviColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: KuralviSpacing.s16,
+              vertical: KuralviSpacing.s12,
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.how_to_reg_outlined,
+                  size: 28,
+                  color: KuralviColors.primary,
+                ),
+                const SizedBox(width: KuralviSpacing.s12),
+                Expanded(
+                  child: Text(
+                    isTa
+                        ? 'ஒப்புதல் · பணம் வழங்க ஒப்புதல்'
+                        : 'Approvals · Approve the payout',
+                    style: memberBody16.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                ),
+                const Icon(
+                  Icons.chevron_right_rounded,
+                  size: 28,
+                  color: KuralviColors.textSecondary,
                 ),
               ],
             ),
@@ -958,133 +1049,60 @@ class _MemberBigTile extends StatelessWidget {
   }
 }
 
-class _MemberCraftIllustration extends StatelessWidget {
-  const _MemberCraftIllustration();
+class _StatusLine extends StatelessWidget {
+  const _StatusLine({required this.isTa, required this.waiting});
+
+  final bool isTa;
+  final bool waiting;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      width: 60,
-      height: 52,
-      decoration: BoxDecoration(
-        color: KuralviColors.tintMint,
-        borderRadius: BorderRadius.circular(14),
-      ),
-      child: const Stack(
-        alignment: Alignment.center,
-        children: [
-          Positioned(
-            bottom: 6,
-            left: 10,
-            child: CircleAvatar(
-              radius: 11,
-              backgroundColor: KuralviColors.primaryLight,
-              child: Icon(
-                Icons.shopping_bag_rounded,
-                size: 14,
-                color: KuralviColors.primary,
-              ),
-            ),
+    final status = KuralviStatus.of(context);
+    return Row(
+      key: const Key('m03_status'),
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(
+          waiting ? Icons.cloud_queue_rounded : Icons.check_rounded,
+          size: 18,
+          color: waiting ? KuralviColors.textSecondary : status.paidText,
+        ),
+        const SizedBox(width: 6),
+        Flexible(
+          child: Text(
+            waiting
+                ? (isTa
+                      ? 'இணையம் வந்ததும் அனுப்பப்படும்'
+                      : 'Will send when online')
+                : (isTa
+                      ? 'இந்த போனில் சேமிக்கப்பட்டது'
+                      : 'Saved on this phone'),
+            style: memberSecondary14,
           ),
-          Positioned(
-            top: 8,
-            right: 10,
-            child: CircleAvatar(
-              radius: 12,
-              backgroundColor: KuralviColors.tintPeach,
-              child: Icon(
-                Icons.mic_rounded,
-                size: 14,
-                color: KuralviColors.danger,
-              ),
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
 
-class _VillageHillsStrip extends StatelessWidget {
-  const _VillageHillsStrip();
+class _MemberHomeFooterArt extends StatelessWidget {
+  const _MemberHomeFooterArt({required this.bottomInset});
+
+  final double bottomInset;
 
   @override
   Widget build(BuildContext context) {
-    return IgnorePointer(
-      child: SizedBox(
-        height: 76,
-        width: double.infinity,
-        child: CustomPaint(painter: _VillageHillsPainter()),
+    return SizedBox(
+      height: 104 + bottomInset,
+      width: double.infinity,
+      child: Image.asset(
+        'assets/images/member_home_footer.png',
+        fit: BoxFit.cover,
+        alignment: Alignment.bottomLeft,
+        excludeFromSemantics: true,
+        errorBuilder: (_, _, _) =>
+            const CustomPaint(painter: MemberHillsFallback()),
       ),
     );
   }
-}
-
-class _VillageHillsPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final backHill = Paint()..color = KuralviColors.primaryLight;
-    final frontHill = Paint()..color = KuralviColors.tintMint;
-    final roofPaint = Paint()..color = KuralviColors.primary;
-
-    final backPath = Path()
-      ..moveTo(0, size.height)
-      ..lineTo(0, size.height * 0.45)
-      ..quadraticBezierTo(
-        size.width * 0.25,
-        size.height * 0.10,
-        size.width * 0.55,
-        size.height * 0.48,
-      )
-      ..quadraticBezierTo(
-        size.width * 0.80,
-        size.height * 0.72,
-        size.width,
-        size.height * 0.30,
-      )
-      ..lineTo(size.width, size.height)
-      ..close();
-    canvas.drawPath(backPath, backHill);
-
-    final frontPath = Path()
-      ..moveTo(0, size.height)
-      ..lineTo(0, size.height * 0.65)
-      ..quadraticBezierTo(
-        size.width * 0.32,
-        size.height * 0.36,
-        size.width * 0.68,
-        size.height * 0.62,
-      )
-      ..quadraticBezierTo(
-        size.width * 0.86,
-        size.height * 0.75,
-        size.width,
-        size.height * 0.52,
-      )
-      ..lineTo(size.width, size.height)
-      ..close();
-    canvas.drawPath(frontPath, frontHill);
-
-    // Small decorative village roofs
-    final hutX = size.width * 0.18;
-    final hutY = size.height * 0.44;
-    final roof = Path()
-      ..moveTo(hutX - 10, hutY)
-      ..lineTo(hutX, hutY - 9)
-      ..lineTo(hutX + 10, hutY)
-      ..close();
-    canvas.drawPath(roof, roofPaint);
-
-    final hut2X = size.width * 0.78;
-    final hut2Y = size.height * 0.48;
-    final roof2 = Path()
-      ..moveTo(hut2X - 8, hut2Y)
-      ..lineTo(hut2X, hut2Y - 7)
-      ..lineTo(hut2X + 8, hut2Y)
-      ..close();
-    canvas.drawPath(roof2, roofPaint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

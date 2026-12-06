@@ -81,6 +81,7 @@ class _ProgressTabState extends ConsumerState<ProgressTab> {
 
     final apply = await showModalBottomSheet<bool>(
       context: context,
+      useRootNavigator: true,
       backgroundColor: KuralviColors.surface,
       builder: (sheetCtx) => SafeArea(
         child: Padding(
@@ -156,6 +157,7 @@ class _ProgressTabState extends ConsumerState<ProgressTab> {
     if (!mounted) return;
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: KuralviColors.surface,
       builder: (sheetCtx) => SafeArea(
@@ -234,6 +236,9 @@ class _ProgressTabState extends ConsumerState<ProgressTab> {
       children: [
         OutlinedButton(
           key: Key('od_view_suggestion${id.isEmpty ? '_btn' : id}'),
+          style: OutlinedButton.styleFrom(
+            backgroundColor: KuralviColors.surface,
+          ),
           onPressed: () => unawaited(_viewSuggestion(a)),
           child: const Text('View suggestion'),
         ),
@@ -258,9 +263,9 @@ class _ProgressTabState extends ConsumerState<ProgressTab> {
           key: const Key('od_alert_card'),
           padding: const EdgeInsets.all(KuralviSpacing.s16),
           decoration: BoxDecoration(
-            color: KuralviColors.accentLight,
-            borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
-            border: Border.all(color: KuralviColors.accent),
+            color: const Color(0xFFFDF0E6),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFFF0CDB6)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -269,13 +274,13 @@ class _ProgressTabState extends ConsumerState<ProgressTab> {
                 children: [
                   const Icon(
                     Icons.warning_amber_rounded,
-                    color: KuralviColors.warning500,
+                    color: Color(0xFFC93B2B),
                   ),
                   const SizedBox(width: KuralviSpacing.s8),
                   Text(
                     'Delay alert',
                     style: KuralviTypography.subtitle.copyWith(
-                      color: KuralviColors.warning500,
+                      color: const Color(0xFFC93B2B),
                     ),
                   ),
                 ],

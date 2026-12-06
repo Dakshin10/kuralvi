@@ -48,3 +48,16 @@
   --shadow-card: 0 1px 3px rgba(15, 52, 38, 0.06), 0 4px 12px rgba(15, 52, 38, 0.06);
   --shadow-panel: -8px 0 24px rgba(15, 52, 38, 0.1);
 }
+
+:root {
+  /* Shell — deep forest sidebar (docs/15 §4) */
+  --sidebar-top: #1b5b41;
+  --sidebar-bottom: #0f3426;
+  --sidebar-text: rgba(255, 255, 255, 0.86);
+  --sidebar-active-bg: #e8f6ee;
+  --sidebar-active-fg: #154734;
+  --ink-line: #f0eadf;
+  --tile-lilac-fg: #5335a8;
+  --radius-card: 18px;
+  --radius-input: 12px;
+}

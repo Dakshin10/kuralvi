@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:kuralvi_ui/src/tokens/kuralvi_colors.dart';
 import 'package:kuralvi_ui/src/tokens/kuralvi_spacing.dart';
 import 'package:kuralvi_ui/src/tokens/kuralvi_typography.dart';
@@ -167,6 +168,73 @@ class KuralviThemeExtension extends ThemeExtension<KuralviThemeExtension> {
   }
 }
 
+/// Status colours for warn / paid / owe states (design v2).
+@immutable
+class KuralviStatus extends ThemeExtension<KuralviStatus> {
+  const KuralviStatus({
+    required this.warnFill,
+    required this.warnContainer,
+    required this.warnText,
+    required this.paidText,
+    required this.paidContainer,
+    required this.oweText,
+  });
+
+  /// Turmeric: fills only, always with ink text on top.
+  final Color warnFill;
+  final Color warnContainer;
+  final Color warnText;
+  final Color paidText;
+  final Color paidContainer;
+
+  /// Money the leader still owes. Never for zero, never on member screens.
+  final Color oweText;
+
+  static const KuralviStatus standard = KuralviStatus(
+    warnFill: KuralviColors.accent,
+    warnContainer: KuralviColors.accentLight,
+    warnText: KuralviColors.warning500,
+    paidText: KuralviColors.success,
+    paidContainer: KuralviColors.primaryLight,
+    oweText: KuralviColors.danger,
+  );
+
+  static KuralviStatus of(BuildContext context) =>
+      Theme.of(context).extension<KuralviStatus>() ?? standard;
+
+  @override
+  KuralviStatus copyWith({
+    Color? warnFill,
+    Color? warnContainer,
+    Color? warnText,
+    Color? paidText,
+    Color? paidContainer,
+    Color? oweText,
+  }) {
+    return KuralviStatus(
+      warnFill: warnFill ?? this.warnFill,
+      warnContainer: warnContainer ?? this.warnContainer,
+      warnText: warnText ?? this.warnText,
+      paidText: paidText ?? this.paidText,
+      paidContainer: paidContainer ?? this.paidContainer,
+      oweText: oweText ?? this.oweText,
+    );
+  }
+
+  @override
+  KuralviStatus lerp(covariant ThemeExtension<KuralviStatus>? other, double t) {
+    if (other is! KuralviStatus) return this;
+    return KuralviStatus(
+      warnFill: Color.lerp(warnFill, other.warnFill, t)!,
+      warnContainer: Color.lerp(warnContainer, other.warnContainer, t)!,
+      warnText: Color.lerp(warnText, other.warnText, t)!,
+      paidText: Color.lerp(paidText, other.paidText, t)!,
+      paidContainer: Color.lerp(paidContainer, other.paidContainer, t)!,
+      oweText: Color.lerp(oweText, other.oweText, t)!,
+    );
+  }
+}
+
 /// Shared light ThemeData for Kuralvi.
 abstract final class KuralviTheme {
   static ThemeData light({bool isLeaderOrWeb = false}) {
@@ -178,18 +246,21 @@ abstract final class KuralviTheme {
 
     const colorScheme = ColorScheme.light(
       primary: KuralviColors.primary,
+      onPrimary: KuralviColors.surface,
       primaryContainer: KuralviColors.primaryLight,
-      onPrimaryContainer: KuralviColors.primaryDark,
-      secondary: KuralviColors.accent,
-      onSecondary: KuralviColors.textPrimary,
-      secondaryContainer: KuralviColors.accentLight,
-      onSecondaryContainer: KuralviColors.textPrimary,
+      onPrimaryContainer: KuralviColors.primary,
+      secondary: KuralviColors.primary,
+      onSecondary: KuralviColors.surface,
+      secondaryContainer: KuralviColors.primaryLight,
+      onSecondaryContainer: KuralviColors.primary,
       error: KuralviColors.danger,
       errorContainer: KuralviColors.tintPeach,
       onErrorContainer: KuralviColors.danger,
+      surface: KuralviColors.surface,
       onSurface: KuralviColors.textPrimary,
       onSurfaceVariant: KuralviColors.textSecondary,
-      outline: KuralviColors.border,
+      surfaceContainerLowest: KuralviColors.background,
+      outline: KuralviColors.outline,
       outlineVariant: KuralviColors.border,
     );
 
@@ -199,7 +270,7 @@ abstract final class KuralviTheme {
       scaffoldBackgroundColor: KuralviColors.background,
       fontFamily: KuralviTypography.latinFontFamily,
       fontFamilyFallback: KuralviTypography.fallbackFamilies,
-      extensions: [ext],
+      extensions: [ext, KuralviStatus.standard],
       textTheme: textTheme,
       appBarTheme: const AppBarTheme(
         backgroundColor: KuralviColors.primary,
@@ -210,15 +281,21 @@ abstract final class KuralviTheme {
           fontFamily: KuralviTypography.latinFontFamily,
           package: KuralviTypography.package,
           fontFamilyFallback: KuralviTypography.fallbackFamilies,
-          fontSize: 20,
-          fontWeight: FontWeight.w700,
+          fontSize: 22,
+          fontWeight: FontWeight.w600,
           color: KuralviColors.surface,
+        ),
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: KuralviColors.primary,
+          statusBarIconBrightness: Brightness.light,
+          statusBarBrightness: Brightness.dark,
         ),
       ),
       cardTheme: CardThemeData(
         color: KuralviColors.surface,
         elevation: 0,
-        shadowColor: KuralviColors.cardShadowColor,
+        surfaceTintColor: KuralviColors.transparent,
+        shadowColor: KuralviColors.transparent,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
           side: const BorderSide(color: KuralviColors.border),
@@ -326,7 +403,8 @@ abstract final class KuralviTheme {
         disabledColor: KuralviColors.background,
         elevation: 0,
         pressElevation: 0,
-        showCheckmark: false,
+        showCheckmark: true,
+        checkmarkColor: KuralviColors.primary,
         padding: const EdgeInsets.symmetric(
           horizontal: KuralviSpacing.s12,
           vertical: KuralviSpacing.s8,
@@ -340,10 +418,10 @@ abstract final class KuralviTheme {
           }
           return const BorderSide(color: KuralviColors.border);
         }),
-        labelStyle: KuralviTypography.label.copyWith(
+        labelStyle: KuralviTypography.labelSm.copyWith(
           color: KuralviColors.textPrimary,
         ),
-        secondaryLabelStyle: KuralviTypography.label.copyWith(
+        secondaryLabelStyle: KuralviTypography.labelSm.copyWith(
           color: KuralviColors.primary,
           fontWeight: FontWeight.w600,
         ),
@@ -398,6 +476,10 @@ abstract final class KuralviTheme {
       ),
       bottomSheetTheme: const BottomSheetThemeData(
         backgroundColor: KuralviColors.surface,
+        surfaceTintColor: KuralviColors.transparent,
+        showDragHandle: true,
+        dragHandleColor: KuralviColors.outline,
+        elevation: 3,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(
             top: Radius.circular(KuralviSpacing.radiusSheet),
@@ -409,6 +491,53 @@ abstract final class KuralviTheme {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
         ),
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: KuralviColors.surface,
+        indicatorColor: KuralviColors.primaryLight,
+        indicatorShape: const StadiumBorder(),
+        labelTextStyle: WidgetStatePropertyAll(KuralviTypography.labelSm),
+      ),
+      searchBarTheme: SearchBarThemeData(
+        elevation: const WidgetStatePropertyAll(0),
+        backgroundColor: const WidgetStatePropertyAll(KuralviColors.surface),
+        surfaceTintColor: const WidgetStatePropertyAll(
+          KuralviColors.transparent,
+        ),
+        constraints: const BoxConstraints(minHeight: 56),
+        side: const WidgetStatePropertyAll(
+          BorderSide(color: KuralviColors.border),
+        ),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(KuralviSpacing.radiusInput),
+          ),
+        ),
+        hintStyle: WidgetStatePropertyAll(
+          KuralviTypography.body.copyWith(color: KuralviColors.textSecondary),
+        ),
+      ),
+      snackBarTheme: SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+        backgroundColor: KuralviColors.textPrimary,
+        contentTextStyle: KuralviTypography.bodyMd.copyWith(
+          color: KuralviColors.surface,
+        ),
+        actionTextColor: KuralviColors.primaryLight,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(KuralviSpacing.radiusButton),
+        ),
+      ),
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: KuralviColors.primary,
+        foregroundColor: KuralviColors.surface,
+        elevation: 3,
+        shape: CircleBorder(),
+      ),
+      pageTransitionsTheme: const PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: PredictiveBackPageTransitionsBuilder(),
+        },
       ),
       switchTheme: SwitchThemeData(
         thumbColor: WidgetStateProperty.resolveWith((states) {

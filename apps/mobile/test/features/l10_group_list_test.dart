@@ -53,23 +53,26 @@ void main() {
 
         expect(find.byType(L10GroupListScreen), findsOneWidget);
         expect(find.text('Members'), findsWidgets);
-        expect(find.text('15'), findsOneWidget);
         expect(find.byKey(const Key('l10_add_member_btn')), findsOneWidget);
 
-        // Summary strip
-        expect(find.text('8 working'), findsOneWidget);
-        expect(find.text('7 free'), findsOneWidget);
-        expect(find.text('3 behind'), findsOneWidget);
+        // Filter chips carry the counts; there are no summary tiles
+        expect(find.text('All 15'), findsOneWidget);
+        expect(find.text('Working 8'), findsOneWidget);
+        expect(find.text('Free 7'), findsOneWidget);
+        expect(find.text('Behind 3'), findsOneWidget);
+        expect(find.text('8 working'), findsNothing);
 
-        // Leader badge & Free pill on Kavitha R
+        // Leader is pinned first with a plain text label (no badge icon)
         expect(find.text('Kavitha R'), findsOneWidget);
         expect(find.text('Leader'), findsOneWidget);
-        expect(find.byIcon(Icons.workspace_premium_rounded), findsOneWidget);
+        expect(find.byIcon(Icons.workspace_premium_rounded), findsNothing);
         expect(find.text('Free'), findsWidgets);
 
         // Working member Meena K
+        await tester.drag(find.byType(ListView).first, const Offset(0, -500));
+        await tester.pumpAndSettle();
         expect(find.text('Meena K'), findsOneWidget);
-        expect(find.text('60/120 Jute Bags'), findsOneWidget);
+        expect(find.text('60 of 120'), findsOneWidget);
 
         // Behind member Lakshmi S
         expect(find.text('Lakshmi S'), findsOneWidget);
@@ -88,13 +91,15 @@ void main() {
         await tester.pumpAndSettle();
 
         // Filter: Behind -> shows Selvi P, hides Kavitha R
-        await tester.tap(find.text('Behind').first);
+        await tester.ensureVisible(find.text('Behind 3'));
+        await tester.tap(find.text('Behind 3'));
         await tester.pumpAndSettle();
         expect(find.text('Selvi P'), findsOneWidget);
         expect(find.text('Kavitha R'), findsNothing);
 
         // Filter: All + search by skill 'weaving'
-        await tester.tap(find.text('All'));
+        await tester.ensureVisible(find.text('All 15'));
+        await tester.tap(find.text('All 15'));
         await tester.pumpAndSettle();
         await tester.enterText(
           find.byKey(const Key('l10_search_field')),
@@ -111,7 +116,7 @@ void main() {
         );
         await tester.pumpAndSettle();
         expect(find.byType(EmptyState), findsOneWidget);
-        expect(find.text('No member named ‘xyz’'), findsOneWidget);
+        expect(find.text("No member named 'xyz'."), findsOneWidget);
       },
     );
 
@@ -128,7 +133,10 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        await tester.tap(find.byKey(const Key('l10_member_mem_meena')));
+        final meenaRow = find.byKey(const Key('l10_member_mem_meena'));
+        await tester.drag(find.byType(ListView).first, const Offset(0, -500));
+        await tester.pumpAndSettle();
+        await tester.tap(meenaRow);
         await tester.pumpAndSettle();
 
         expect(find.byKey(const Key('l10_profile_sheet')), findsOneWidget);
@@ -162,7 +170,10 @@ void main() {
         // Dismiss snackbar, open profile again, and tap Assign work
         await tester.pump(const Duration(seconds: 5));
         await tester.pumpAndSettle();
-        await tester.tap(find.byKey(const Key('l10_member_mem_meena')));
+        final meenaTap = find.byKey(const Key('l10_member_mem_meena'));
+        await tester.drag(find.byType(ListView).first, const Offset(0, -500));
+        await tester.pumpAndSettle();
+        await tester.tap(meenaTap);
         await tester.pumpAndSettle();
         await tester.ensureVisible(
           find.byKey(const Key('l10_assign_work_btn')),
@@ -196,8 +207,8 @@ void main() {
         await tester.tap(find.byKey(const Key('l10_add_save_btn')));
         await tester.pumpAndSettle();
 
-        expect(find.text('16'), findsOneWidget);
-        expect(find.text('8 free'), findsOneWidget);
+        expect(find.text('All 16'), findsOneWidget);
+        expect(find.text('Free 8'), findsOneWidget);
       },
     );
 

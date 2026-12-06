@@ -216,6 +216,7 @@ class _L05AllocationScreenState extends ConsumerState<L05AllocationScreen> {
 
     final saved = await showModalBottomSheet<int>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
@@ -507,7 +508,7 @@ class _L05AllocationScreenState extends ConsumerState<L05AllocationScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Total: $total / $targetQty ${matchesTotal ? "✓" : "⚠"}',
+                        'Total: $total / $targetQty ${matchesTotal ? "matches the order" : "does not match the order"}',
                         style: KuralviTypography.title.copyWith(
                           color: matchesTotal
                               ? KuralviColors.success500

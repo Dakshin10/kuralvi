@@ -39,7 +39,7 @@ class _MicButtonState extends State<MicButton>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: KuralviSpacing.motionPulse,
+      duration: KuralviSpacing.micRingLoop,
     );
     _syncAnimation();
   }
@@ -49,9 +49,13 @@ class _MicButtonState extends State<MicButton>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.state != widget.state) {
       _syncAnimation();
-      if (widget.state == MicButtonState.listening ||
-          widget.state == MicButtonState.idle) {
-        HapticFeedback.mediumImpact();
+      // Haptics vocabulary: start = medium, stop = light.
+      if (widget.state == MicButtonState.listening) {
+        unawaited(HapticFeedback.mediumImpact());
+      } else if (oldWidget.state == MicButtonState.listening) {
+        unawaited(HapticFeedback.lightImpact());
+      } else if (widget.state == MicButtonState.error) {
+        unawaited(HapticFeedback.vibrate());
       }
     }
   }
@@ -73,7 +77,6 @@ class _MicButtonState extends State<MicButton>
   }
 
   void _handleTap() {
-    unawaited(HapticFeedback.mediumImpact());
     widget.onPressed?.call();
   }
 

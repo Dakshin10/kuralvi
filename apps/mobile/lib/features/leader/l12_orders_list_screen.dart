@@ -8,6 +8,7 @@ import 'package:kuralvi_l10n/kuralvi_l10n.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/shells.dart';
 import 'package:kuralvi_mobile/data/models/models.dart';
+import 'package:kuralvi_mobile/features/leader/shared/order_progress.dart';
 import 'package:kuralvi_mobile/theme/kuralvi_theme.dart';
 import 'package:kuralvi_mobile/widgets/item_sync_badge.dart';
 import 'package:kuralvi_mobile/widgets/kuralvi_widgets.dart';
@@ -46,21 +47,6 @@ final class _OrdersListViewData {
   final List<_OrderCardMeta> drafts;
 }
 
-String _formatRupeesIndian(int amount) {
-  final negative = amount < 0;
-  final digits = amount.abs().toString();
-  if (digits.length <= 3) return '${negative ? '-' : ''}₹$digits';
-  final lastThree = digits.substring(digits.length - 3);
-  var rest = digits.substring(0, digits.length - 3);
-  final groups = <String>[];
-  while (rest.length > 2) {
-    groups.insert(0, rest.substring(rest.length - 2));
-    rest = rest.substring(0, rest.length - 2);
-  }
-  if (rest.isNotEmpty) groups.insert(0, rest);
-  return '${negative ? '-' : ''}₹${groups.join(',')},$lastThree';
-}
-
 /// Orders List screen: Active | Completed | Drafts with counts, search, rich
 /// order cards, and voice/manual order creation.
 class L12OrdersListScreen extends ConsumerStatefulWidget {
@@ -79,6 +65,8 @@ class _L12OrdersListScreenState extends ConsumerState<L12OrdersListScreen> {
   bool _showSearch = false;
   final TextEditingController _searchCtrl = TextEditingController();
   String _query = '';
+  Future<_OrdersListViewData>? _future;
+  int _loadedRevision = -1;
 
   @override
   void didUpdateWidget(covariant L12OrdersListScreen oldWidget) {
@@ -135,11 +123,12 @@ class _L12OrdersListScreenState extends ConsumerState<L12OrdersListScreen> {
   Future<void> _openManualOrderSheet() async {
     final created = await showModalBottomSheet<Order>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: KuralviColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
-          top: Radius.circular(KuralviSpacing.radiusHeaderBottom),
+          top: Radius.circular(KuralviSpacing.radiusSheet),
         ),
       ),
       builder: (_) => const _ManualOrderSheet(),
@@ -162,12 +151,24 @@ class _L12OrdersListScreenState extends ConsumerState<L12OrdersListScreen> {
         .toList(growable: false);
   }
 
-  Widget _buildEmptyState() {
+  Widget _buildEmptyState({required bool noMatch}) {
+    if (noMatch) {
+      return EmptyState(
+        icon: Icons.search_off_rounded,
+        title: "No order matches '${_query.trim()}'.",
+        hint: 'Check the product name or order ID.',
+      );
+    }
     return switch (_tab) {
-      _OrdersTab.active => const EmptyState(
+      _OrdersTab.active => EmptyState(
         icon: Icons.inventory_2_outlined,
         title: 'No active orders',
-        hint: 'Tap below to speak a new order for your group.',
+        hint: 'Tap the mic and say the order.',
+        actionLabel: 'Speak a new order',
+        actionIcon: Icons.mic_rounded,
+        onAction: () => context.push('/l/intake'),
+        onActionLongPress: () => unawaited(_openManualOrderSheet()),
+        actionKey: const Key('l12_speak_order_btn'),
       ),
       _OrdersTab.completed => const EmptyState(
         icon: Icons.check_circle_outline_rounded,
@@ -185,11 +186,15 @@ class _L12OrdersListScreenState extends ConsumerState<L12OrdersListScreen> {
   @override
   Widget build(BuildContext context) {
     final l10n = KuralviLocalizations.of(context);
-    ref.watch(dataRevisionProvider);
+    final revision = ref.watch(dataRevisionProvider);
+    if (_future == null || revision != _loadedRevision) {
+      _loadedRevision = revision;
+      _future = _load();
+    }
     final now = ref.watch(nowProvider)();
 
     return FutureBuilder<_OrdersListViewData>(
-      future: _load(),
+      future: _future,
       builder: (context, snapshot) {
         final data = snapshot.data;
         final active = data?.active ?? const <_OrderCardMeta>[];
@@ -202,6 +207,7 @@ class _L12OrdersListScreenState extends ConsumerState<L12OrdersListScreen> {
           _OrdersTab.drafts => drafts,
         };
         final visible = _applySearch(selectedList);
+        final searching = _query.trim().isNotEmpty;
 
         return KuralviPageScaffold(
           title: l10n.l12Title,
@@ -221,7 +227,7 @@ class _L12OrdersListScreenState extends ConsumerState<L12OrdersListScreen> {
                   }
                 });
               },
-              tooltip: 'Search orders',
+              tooltip: _showSearch ? 'Close search' : 'Search orders',
               constraints: const BoxConstraints(
                 minWidth: KuralviSpacing.minTouchTarget,
                 minHeight: KuralviSpacing.minTouchTarget,
@@ -232,55 +238,72 @@ class _L12OrdersListScreenState extends ConsumerState<L12OrdersListScreen> {
               ),
             ),
           ],
-          body: ListView(
-            padding: kuralviScreenPadding(context),
-            children: [
-              if (_showSearch) ...[
-                TextField(
-                  key: const Key('l12_search_field'),
-                  controller: _searchCtrl,
-                  onChanged: (v) => setState(() => _query = v),
-                  decoration: const InputDecoration(
+          body: RefreshIndicator(
+            color: KuralviColors.primary,
+            onRefresh: () async {
+              setState(() => _future = _load());
+              await _future;
+            },
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: kuralviScreenPadding(context),
+              children: [
+                if (_showSearch) ...[
+                  SearchBar(
+                    key: const Key('l12_search_field'),
+                    controller: _searchCtrl,
+                    autoFocus: true,
                     hintText: 'Search by product or order ID',
-                    prefixIcon: Icon(Icons.search_rounded),
+                    leading: const Icon(Icons.search_rounded),
+                    onChanged: (v) => setState(() => _query = v),
                   ),
-                ),
-                const SizedBox(height: KuralviSpacing.s12),
-              ],
-              SegmentedTabs<_OrdersTab>(
-                selected: _tab,
-                onChanged: (tab) => setState(() => _tab = tab),
-                items: [
-                  SegmentedTabItem(
-                    value: _OrdersTab.active,
-                    label: 'Active (${active.length})',
-                  ),
-                  SegmentedTabItem(
-                    value: _OrdersTab.completed,
-                    label: 'Completed (${completed.length})',
-                  ),
-                  SegmentedTabItem(
-                    value: _OrdersTab.drafts,
-                    label: 'Drafts (${drafts.length})',
-                  ),
+                  const SizedBox(height: KuralviSpacing.s12),
                 ],
-              ),
-              const SizedBox(height: KuralviSpacing.s12),
-              if (visible.isEmpty)
-                _buildEmptyState()
-              else
-                for (final item in visible) _OrderCard(meta: item, now: now),
-              const SizedBox(height: KuralviSpacing.s8),
-              GestureDetector(
-                onLongPress: () => unawaited(_openManualOrderSheet()),
-                child: PrimaryButton(
-                  key: const Key('l12_speak_order_btn'),
-                  onPressed: () => context.push('/l/intake'),
-                  icon: Icons.mic_rounded,
-                  label: 'Speak a new order',
+                SegmentedTabs<_OrdersTab>(
+                  selected: _tab,
+                  onChanged: (tab) => setState(() => _tab = tab),
+                  items: [
+                    SegmentedTabItem(
+                      value: _OrdersTab.active,
+                      label: 'Active ${active.length}',
+                    ),
+                    SegmentedTabItem(
+                      value: _OrdersTab.completed,
+                      label: 'Completed ${completed.length}',
+                    ),
+                    SegmentedTabItem(
+                      value: _OrdersTab.drafts,
+                      label: 'Drafts ${drafts.length}',
+                    ),
+                  ],
                 ),
-              ),
-            ],
+                const SizedBox(height: KuralviSpacing.s16),
+                if (snapshot.hasError)
+                  const EmptyState(
+                    icon: Icons.cloud_off_rounded,
+                    title: "Couldn't load orders",
+                    hint: 'Pull down to try again.',
+                  )
+                else if (data == null)
+                  const SkeletonRows(rows: 2, leading: false)
+                else if (visible.isEmpty)
+                  _buildEmptyState(
+                    noMatch: searching && selectedList.isNotEmpty,
+                  )
+                else
+                  for (final item in visible) _OrderCard(meta: item, now: now),
+                if (_tab == _OrdersTab.active && visible.isNotEmpty)
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: const Key('l12_manual_btn'),
+                      onPressed: () => unawaited(_openManualOrderSheet()),
+                      icon: const Icon(Icons.edit_outlined),
+                      label: const Text('Add an order by typing'),
+                    ),
+                  ),
+              ],
+            ),
           ),
         );
       },
@@ -294,35 +317,23 @@ class _OrderCard extends StatelessWidget {
   final _OrderCardMeta meta;
   final DateTime now;
 
-  (IconData, Color) _productIcon(String product) {
-    final lower = product.toLowerCase();
-    if (lower.contains('basket')) {
-      return (Icons.shopping_basket_outlined, KuralviColors.tintSand);
-    }
-    if (lower.contains('mask')) {
-      return (Icons.masks_outlined, KuralviColors.tintSky);
-    }
-    if (lower.contains('bag') || lower.contains('jute')) {
-      return (Icons.shopping_bag_outlined, KuralviColors.tintPeach);
-    }
-    return (Icons.inventory_2_outlined, KuralviColors.tintMint);
-  }
-
-  String _dueText(int due) => '${_formatRupeesIndian(due)} due';
-
   @override
   Widget build(BuildContext context) {
+    final status = KuralviStatus.of(context);
     final o = meta.order;
-    final hasAlerts = meta.alerts.isNotEmpty;
+    final isBehind = orderIsBehind(meta.alerts);
     final isCompleted = o.status == KuralviOrderStatus.completed;
     final frac = o.quantity > 0
         ? (o.totalCompleted / o.quantity).clamp(0.0, 1.0)
         : 0.0;
-    final daysLeft = math.max(0, o.deadline.difference(now).inDays);
+    final days = daysLeft(o.deadline, now);
     final completedDaysAgo = o.completedAt == null
         ? 0
         : math.max(0, now.difference(o.completedAt!).inDays);
-    final (icon, iconBg) = _productIcon(o.product);
+    final memberCount = o.allocations.length;
+    final behindText =
+        '${meta.alerts.length} '
+        '${meta.alerts.length == 1 ? 'member' : 'members'} behind';
 
     final (
       StatusPillVariant pillVariant,
@@ -331,225 +342,210 @@ class _OrderCard extends StatelessWidget {
       KuralviOrderStatus.completed => (StatusPillVariant.done, 'Completed'),
       KuralviOrderStatus.draft => (StatusPillVariant.pending, 'Draft'),
       KuralviOrderStatus.active =>
-        hasAlerts
+        isBehind
             ? (StatusPillVariant.behind, 'Behind')
             : (StatusPillVariant.done, 'On track'),
     };
 
-    final targetTab = hasAlerts ? 'progress' : 'allocation';
+    final targetTab = isBehind ? 'progress' : 'allocation';
+    final dueText = '${formatInr(meta.dueNow)} due';
+    final semanticLabel = [
+      o.product,
+      'order ${o.id.replaceFirst('ORD-', '')}',
+      '${o.totalCompleted} of ${o.quantity} ${o.unit}',
+      '${o.completionPercent} percent',
+      if (!isCompleted) daysLeftText(days, isTa: false),
+      if (isBehind) behindText,
+      if (isCompleted)
+        'completed $completedDaysAgo days ago'
+      else if (meta.dueNow > 0)
+        '${formatInr(meta.dueNow).replaceFirst('₹', '')} rupees due',
+    ].join(', ');
 
-    final card = SectionCard(
-      padding: EdgeInsets.zero,
-      child: InkWell(
-        key: Key('l12_order_${o.id}'),
-        onTap: () => context.push('/l/orders/${o.id}?tab=$targetTab'),
-        borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.all(KuralviSpacing.s16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // Row 1: product icon + name/ID + status pill
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          width: 40,
-                          height: 40,
-                          decoration: BoxDecoration(
-                            color: iconBg,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Icon(
-                            icon,
-                            size: 20,
-                            color: KuralviColors.primary,
-                          ),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: KuralviSpacing.s12),
+      child: Semantics(
+        button: true,
+        label: semanticLabel,
+        excludeSemantics: true,
+        child: Material(
+          color: KuralviColors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
+            side: const BorderSide(color: KuralviColors.border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            key: Key('l12_order_${o.id}'),
+            onTap: () => context.push('/l/orders/${o.id}?tab=$targetTab'),
+            child: Padding(
+              padding: const EdgeInsets.all(KuralviSpacing.s16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          o.product,
+                          style: KuralviTypography.subtitle,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
                         ),
-                        const SizedBox(width: KuralviSpacing.s12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                o.product,
-                                style: KuralviTypography.subtitle,
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              const SizedBox(height: 2),
-                              Row(
-                                children: [
-                                  Flexible(
-                                    child: Text(
-                                      o.id,
-                                      style: KuralviTypography.caption,
-                                    ),
-                                  ),
-                                  const SizedBox(width: KuralviSpacing.s4),
-                                  ItemSyncBadge(itemId: o.id),
-                                ],
-                              ),
+                      ),
+                      const SizedBox(width: KuralviSpacing.s8),
+                      Flexible(
+                        child: StatusPill(
+                          variant: pillVariant,
+                          label: pillLabel,
+                        ),
+                      ),
+                    ],
+                  ),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(o.id, style: KuralviTypography.caption),
+                      ),
+                      const SizedBox(width: KuralviSpacing.s4),
+                      ItemSyncBadge(itemId: o.id),
+                    ],
+                  ),
+                  const SizedBox(height: KuralviSpacing.s12),
+                  SizedBox(
+                    width: double.infinity,
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      spacing: KuralviSpacing.s8,
+                      children: [
+                        Text(
+                          '${o.totalCompleted} of ${o.quantity} ${o.unit}',
+                          style: KuralviTypography.bodyMd.copyWith(
+                            color: KuralviColors.textPrimary,
+                            fontFeatures: const <FontFeature>[
+                              FontFeature.tabularFigures(),
                             ],
                           ),
                         ),
-                        const SizedBox(width: KuralviSpacing.s8),
-                        ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 140),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: StatusPill(
-                              variant: pillVariant,
-                              label: pillLabel,
-                            ),
+                        Text(
+                          '${o.completionPercent}%',
+                          style: KuralviTypography.subtitle.copyWith(
+                            color: isBehind
+                                ? status.warnText
+                                : KuralviColors.primary,
+                            fontFeatures: const <FontFeature>[
+                              FontFeature.tabularFigures(),
+                            ],
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: KuralviSpacing.s12),
-
-                    // Row 2: completed / quantity + percent + KProgressBar
-                    SizedBox(
-                      width: double.infinity,
-                      child: Wrap(
-                        alignment: WrapAlignment.spaceBetween,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: KuralviSpacing.s8,
-                        runSpacing: 2,
-                        children: [
-                          Text(
-                            '${o.totalCompleted} / ${o.quantity} ${o.unit}',
-                            style: KuralviTypography.label.copyWith(
-                              fontFeatures: const <FontFeature>[
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
+                  ),
+                  const SizedBox(height: KuralviSpacing.s8),
+                  KProgressBar(value: frac, isBehind: isBehind),
+                  const SizedBox(height: KuralviSpacing.s12),
+                  if (isCompleted)
+                    Row(
+                      children: [
+                        Icon(
+                          meta.allPaid
+                              ? Icons.check_rounded
+                              : Icons.schedule_rounded,
+                          size: 18,
+                          color: meta.allPaid
+                              ? status.paidText
+                              : KuralviColors.textSecondary,
+                        ),
+                        const SizedBox(width: KuralviSpacing.s4),
+                        Expanded(
+                          child: Text(
+                            meta.allPaid
+                                ? 'Completed $completedDaysAgo days ago, '
+                                      'all members paid'
+                                : 'Completed $completedDaysAgo days ago, '
+                                      '$dueText',
+                            style: KuralviTypography.bodyMd,
                           ),
-                          Text(
-                            '${o.completionPercent}%',
-                            style: KuralviTypography.label.copyWith(
-                              fontWeight: FontWeight.w700,
-                              color: hasAlerts
-                                  ? KuralviColors.accent
-                                  : KuralviColors.primary,
-                              fontFeatures: const <FontFeature>[
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
+                    )
+                  else
+                    Wrap(
+                      spacing: KuralviSpacing.s16,
+                      runSpacing: KuralviSpacing.s4,
+                      children: [
+                        _Fact(
+                          icon: Icons.calendar_today_outlined,
+                          text: daysLeftText(days, isTa: false),
+                        ),
+                        _Fact(
+                          icon: Icons.people_outline_rounded,
+                          text: '$memberCount members',
+                        ),
+                        _Fact(
+                          // The rupee sign is the icon.
+                          text: dueText,
+                          color: meta.dueNow > 0
+                              ? status.oweText
+                              : KuralviColors.textSecondary,
+                          bold: meta.dueNow > 0,
+                        ),
+                      ],
                     ),
+                  if (isBehind) ...[
                     const SizedBox(height: KuralviSpacing.s4),
-                    KProgressBar(value: frac, isBehind: hasAlerts),
-                    const SizedBox(height: KuralviSpacing.s12),
-
-                    // Row 3: completed summary or 3 small info chips
-                    if (isCompleted)
-                      Text(
-                        'Completed $completedDaysAgo days ago · '
-                                '${meta.allPaid ? 'all paid ✓' : 'due'}'
-                            .replaceFirst('due', _dueText(meta.dueNow)),
-                        style: KuralviTypography.caption,
-                      )
-                    else
-                      Wrap(
-                        spacing: KuralviSpacing.s8,
-                        runSpacing: KuralviSpacing.s4,
-                        children: [
-                          _InfoChip(
-                            icon: Icons.calendar_today_outlined,
-                            label: '$daysLeft days left',
-                          ),
-                          _InfoChip(
-                            icon: Icons.people_outline_rounded,
-                            label: '${o.allocations.length} members',
-                          ),
-                          _InfoChip(
-                            icon: Icons.currency_rupee_rounded,
-                            label: '${_formatRupeesIndian(meta.dueNow)} due',
-                          ),
-                        ],
-                      ),
+                    _Fact(
+                      icon: Icons.warning_amber_rounded,
+                      text: behindText,
+                      color: status.warnText,
+                    ),
                   ],
-                ),
+                ],
               ),
-              if (hasAlerts)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: KuralviSpacing.s16,
-                    vertical: KuralviSpacing.s8,
-                  ),
-                  decoration: BoxDecoration(
-                    color: KuralviColors.accentLight,
-                    border: Border(
-                      top: BorderSide(
-                        color: KuralviColors.accent.withValues(alpha: 0.35),
-                      ),
-                    ),
-                  ),
-                  child: Text(
-                    '${meta.alerts.length} '
-                    '${meta.alerts.length == 1 ? 'member' : 'members'} behind',
-                    style: KuralviTypography.caption.copyWith(
-                      color: KuralviColors.textPrimary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-            ],
+            ),
           ),
         ),
       ),
     );
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: KuralviSpacing.s12),
-      child: isCompleted ? Opacity(opacity: 0.78, child: card) : card,
-    );
   }
 }
 
-class _InfoChip extends StatelessWidget {
-  const _InfoChip({required this.icon, required this.label});
+/// Plain fact: optional small leading icon + text. Not a chip.
+class _Fact extends StatelessWidget {
+  const _Fact({
+    required this.text,
+    this.icon,
+    this.color = KuralviColors.textSecondary,
+    this.bold = false,
+  });
 
-  final IconData icon;
-  final String label;
+  final IconData? icon;
+  final String text;
+  final Color color;
+  final bool bold;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: KuralviSpacing.s8,
-        vertical: KuralviSpacing.s4,
-      ),
-      decoration: BoxDecoration(
-        color: KuralviColors.background,
-        borderRadius: BorderRadius.circular(KuralviSpacing.radiusPill),
-        border: Border.all(color: KuralviColors.border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 13, color: KuralviColors.textSecondary),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (icon != null) ...[
+          Icon(icon, size: 16, color: color),
           const SizedBox(width: KuralviSpacing.s4),
-          Flexible(
-            child: Text(
-              label,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: KuralviTypography.caption.copyWith(
-                fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-              ),
+        ],
+        Flexible(
+          child: Text(
+            text,
+            style: KuralviTypography.bodyMd.copyWith(
+              color: color,
+              fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
+              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

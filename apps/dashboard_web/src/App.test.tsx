@@ -467,7 +467,8 @@ describe('Kuralvi React Web Dashboard', () => {
       { timeout: 1500 },
     );
 
-    // W09: AI Coordinator chip -> Lyzr footer + Send to phone + Groq fallback
+    // W09: AI Coordinator drawer -> chip -> Lyzr footer + Send to phone + Groq fallback
+    await user.click(screen.getByTestId('w09-fab-toggle'));
     await user.click(screen.getByText('Suggest a plan to meet the deadline.'));
     await waitFor(() => {
       expect(screen.getByTestId('w09-provider-footer')).toHaveTextContent(
@@ -489,11 +490,15 @@ describe('Kuralvi React Web Dashboard', () => {
     });
 
     // W03 -> W04 Order Detail + Allocation delta + Progress chart
-    await user.click(screen.getByRole('link', { name: /Orders & Production/i }));
+    await user.click(screen.getByRole('button', { name: 'Close AI Coordinator' }));
+    await user.click(screen.getByRole('link', { name: /Clients & Orders/i }));
     await waitFor(() => {
       expect(screen.getAllByText('Canvas Shopping Bag').length).toBeGreaterThanOrEqual(1);
     });
-    await user.click(screen.getAllByText('Canvas Shopping Bag')[0]);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Open full order' })).toBeInTheDocument();
+    });
+    await user.click(screen.getByRole('button', { name: 'Open full order' }));
     await waitFor(() => {
       expect(screen.getByRole('tab', { name: 'Allocation' })).toBeInTheDocument();
     });
@@ -505,14 +510,14 @@ describe('Kuralvi React Web Dashboard', () => {
     ).toBeInTheDocument();
 
     // W05 Members
-    await user.click(screen.getByRole('link', { name: /Members & Group/i }));
+    await user.click(screen.getByRole('link', { name: /Members & Work/i }));
     await waitFor(() => {
-      expect(screen.getByText('W05 · Members & Group')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: 'Members & Work' })).toBeInTheDocument();
     });
     expect(screen.queryByText(/\+919000/)).not.toBeInTheDocument();
 
     // W06 Finance waterfall + Verify button
-    await user.click(screen.getByRole('link', { name: /Finance & Ledger/i }));
+    await user.click(screen.getByRole('link', { name: /Payments & Ledger/i }));
     await waitFor(() => {
       expect(screen.getByTestId('w06-verification-badge')).toHaveTextContent(
         'Unverified / Mismatch',
@@ -541,7 +546,7 @@ describe('Kuralvi React Web Dashboard', () => {
     });
 
     // W08 Reports CSV
-    await user.click(screen.getByRole('link', { name: /Reports/i }));
+    await user.click(screen.getByRole('link', { name: /Analytics & Reports/i }));
     await waitFor(() => {
       expect(screen.getByTestId('w08-csv-preview')).toHaveTextContent(
         'ord_mullai_001,Canvas Shopping Bag',
@@ -549,7 +554,7 @@ describe('Kuralvi React Web Dashboard', () => {
     });
 
     // W10 Audit
-    await user.click(screen.getByRole('link', { name: /Activity \(Audit\)/i }));
+    await user.click(screen.getByRole('link', { name: /Activity log/i }));
     await waitFor(() => {
       expect(screen.getByText('approve_allocation')).toBeInTheDocument();
     });
@@ -583,10 +588,10 @@ describe('Kuralvi React Web Dashboard', () => {
     // Operator is redirected away from /finance to / and sees Assisted mode badge
     await waitFor(() => {
       expect(screen.getByTestId('web-assisted-mode-badge')).toBeInTheDocument();
-      expect(screen.getByText('W02 · SHG Overview')).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /Vanakkam/ })).toBeInTheDocument();
     });
     expect(
-      screen.queryByRole('link', { name: /Finance & Ledger/i }),
+      screen.queryByRole('link', { name: /Payments & Ledger/i }),
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: /Approvals/i }),
@@ -594,11 +599,12 @@ describe('Kuralvi React Web Dashboard', () => {
 
     // Toggle EN <-> தமிழ்
     await user.click(screen.getByRole('button', { name: 'தமிழ்' }));
-    expect(screen.getByText(/W02 · குழு நிலை/i)).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /வணக்கம்/ })).toBeInTheDocument();
 
     // Toggle offline in Settings -> disables W09 AI Coordinator
     await user.click(screen.getByRole('link', { name: /அமைப்புகள்/i }));
     await user.click(screen.getByTestId('w11-online-toggle'));
+    await user.click(screen.getByTestId('w09-fab-toggle'));
     await waitFor(() => {
       expect(screen.getByTestId('w09-disabled-banner')).toBeInTheDocument();
     });

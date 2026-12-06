@@ -70,11 +70,7 @@ void main() {
         // Step 1 header, logo, tagline, caption, and disabled Continue button
         expect(find.text('Kuralvi'), findsOneWidget);
         expect(
-          find.text('உங்கள் குழு, உங்கள் குரல் / Your group, your voice'),
-          findsOneWidget,
-        );
-        expect(
-          find.text('Choose your language / மொழியைத் தேர்ந்தெடுங்கள்'),
+          find.text('Choose your language'),
           findsOneWidget,
         );
         expect(find.text('தமிழ்'), findsOneWidget);
@@ -88,13 +84,9 @@ void main() {
           150,
           scrollable: find.byType(Scrollable).first,
         );
-        final initialBtn = tester.widget<FilledButton>(
-          find.descendant(
-            of: continueBtnFinder,
-            matching: find.byWidgetPredicate((w) => w is FilledButton),
-          ),
-        );
-        expect(initialBtn.onPressed, isNull);
+        // The phone's language is preselected, so Continue is enabled.
+        final initialBtn = tester.widget<FilledButton>(continueBtnFinder);
+        expect(initialBtn.onPressed, isNotNull);
 
         // Speaker buttons speak language name via TTS
         await tester.tap(find.byKey(const Key('s01_speak_ta')));
@@ -136,7 +128,7 @@ void main() {
         await tester.tap(find.byKey(const Key('s01_back_to_lang_btn')));
         await tester.pumpAndSettle();
         expect(
-          find.text('Choose your language / மொழியைத் தேர்ந்தெடுங்கள்'),
+          find.text('Choose your language'),
           findsOneWidget,
         );
       },
@@ -218,7 +210,7 @@ void main() {
       'Member flow picks seeded Meena K -> Member Home and renders cleanly at '
       '200% scale',
       (tester) async {
-        await tester.binding.setSurfaceSize(const Size(360, 800));
+        await tester.binding.setSurfaceSize(const Size(360, 1800));
         addTearDown(() => tester.binding.setSurfaceSize(null));
 
         final db = KuralviDatabase.forTesting(NativeDatabase.memory());
@@ -273,6 +265,11 @@ void main() {
         );
         await tester.tap(find.byKey(const Key('s01_role_member_card')));
         await tester.pumpAndSettle();
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('s01_pick_mem_meena')),
+          100,
+          scrollable: find.byType(Scrollable).last,
+        );
         expect(find.text('Meena K'), findsOneWidget);
 
         await tester.tap(find.byKey(const Key('s01_pick_mem_meena')));

@@ -101,3 +101,89 @@ final class InMemoryLaunchPreferencesStore implements LaunchPreferencesStore {
     _prefs = null;
   }
 }
+
+@immutable
+final class PersistedAppSettings {
+  const PersistedAppSettings({
+    this.textScaleFactor = 1.0,
+    this.readHomeAloud = false,
+    this.languageCode,
+  });
+
+  factory PersistedAppSettings.fromJson(Map<String, Object?> json) =>
+      PersistedAppSettings(
+        textScaleFactor: (json['textScaleFactor'] as num?)?.toDouble() ?? 1.0,
+        readHomeAloud: (json['readHomeAloud'] as bool?) ?? false,
+        languageCode: json['languageCode'] as String?,
+      );
+
+  final double textScaleFactor;
+  final bool readHomeAloud;
+  final String? languageCode;
+
+  Map<String, Object?> toJson() => <String, Object?>{
+    'textScaleFactor': textScaleFactor,
+    'readHomeAloud': readHomeAloud,
+    if (languageCode != null) 'languageCode': languageCode,
+  };
+}
+
+abstract interface class AppSettingsStore {
+  Future<PersistedAppSettings?> load();
+  Future<void> save(PersistedAppSettings settings);
+  Future<void> clear();
+}
+
+final class DatabaseAppSettingsStore implements AppSettingsStore {
+  DatabaseAppSettingsStore(
+    KuralviDatabase db, {
+    this.storageKey = defaultStorageKey,
+    DateTime Function()? nowProvider,
+  }) : _db = db,
+       _now = nowProvider ?? DateTime.now;
+
+  static const String defaultStorageKey = 'kuralvi_app_settings_v1';
+
+  final KuralviDatabase _db;
+  final String storageKey;
+  final DateTime Function() _now;
+
+  @override
+  Future<PersistedAppSettings?> load() async {
+    final raw = await _db.getLocalSnapshot(storageKey);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw) as Map<String, Object?>;
+      return PersistedAppSettings.fromJson(decoded);
+    } on Object catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> save(PersistedAppSettings settings) => _db.saveLocalSnapshot(
+    key: storageKey,
+    jsonPayload: jsonEncode(settings.toJson()),
+    updatedAtMs: _now().millisecondsSinceEpoch,
+  );
+
+  @override
+  Future<void> clear() => _db.deleteLocalSnapshot(storageKey);
+}
+
+final class InMemoryAppSettingsStore implements AppSettingsStore {
+  PersistedAppSettings? _settings;
+
+  @override
+  Future<PersistedAppSettings?> load() async => _settings;
+
+  @override
+  Future<void> save(PersistedAppSettings settings) async {
+    _settings = settings;
+  }
+
+  @override
+  Future<void> clear() async {
+    _settings = null;
+  }
+}

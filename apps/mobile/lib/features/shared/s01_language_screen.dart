@@ -26,9 +26,13 @@ class _S01LanguageScreenState extends ConsumerState<S01LanguageScreen> {
   late final PageController _pageController = PageController(
     initialPage: widget.startAtRole ? 1 : 0,
   );
+  // Preselect from the phone's language so Continue works at once.
   late String? _selectedLanguage = widget.startAtRole
       ? ref.read(localeProvider).languageCode
-      : null;
+      : (WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'ta'
+            ? 'ta'
+            : 'en');
+  late bool _onRoleStep = widget.startAtRole;
   bool _openingPicker = false;
 
   @override
@@ -36,6 +40,9 @@ class _S01LanguageScreenState extends ConsumerState<S01LanguageScreen> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      if (!widget.startAtRole && _selectedLanguage != null) {
+        ref.read(localeProvider.notifier).state = Locale(_selectedLanguage!);
+      }
       unawaited(
         speakUiSummary(ref, 'Choose your language. மொழியைத் தேர்ந்தெடுங்கள்'),
       );
@@ -66,6 +73,7 @@ class _S01LanguageScreenState extends ConsumerState<S01LanguageScreen> {
 
   Future<void> _goToStep2() async {
     if (_selectedLanguage == null) return;
+    setState(() => _onRoleStep = true);
     await _pageController.animateToPage(
       1,
       duration: KuralviSpacing.motionDuration,
@@ -74,6 +82,7 @@ class _S01LanguageScreenState extends ConsumerState<S01LanguageScreen> {
   }
 
   Future<void> _goToStep1() async {
+    setState(() => _onRoleStep = false);
     await _pageController.animateToPage(
       0,
       duration: KuralviSpacing.motionDuration,
@@ -95,84 +104,17 @@ class _S01LanguageScreenState extends ConsumerState<S01LanguageScreen> {
 
       final isTa =
           (_selectedLanguage ?? ref.read(localeProvider).languageCode) == 'ta';
-      final sheetTitle = role == MemberRole.leader
-          ? (isTa ? 'தலைவியைத் தேர்ந்தெடுக்கவும்' : 'Select Group Leader')
-          : (isTa ? 'உங்கள் பெயரைத் தேர்ந்தெடுக்கவும்' : 'Select your profile');
-
       final picked = await showModalBottomSheet<Member>(
         context: context,
+        useRootNavigator: true,
         isScrollControlled: true,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.vertical(
-            top: Radius.circular(KuralviSpacing.radiusSheet),
-          ),
+        showDragHandle: true,
+        builder: (ctx) => _ProfileSheet(
+          candidates: candidates,
+          role: role,
+          isTa: isTa,
+          groupLine: '${shg.name}, ${shg.village}',
         ),
-        builder: (ctx) {
-          return SafeArea(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(
-                maxHeight: MediaQuery.sizeOf(ctx).height * 0.68,
-              ),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      KuralviSpacing.s20,
-                      KuralviSpacing.s20,
-                      KuralviSpacing.s20,
-                      KuralviSpacing.s8,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(sheetTitle, style: KuralviTypography.title),
-                        const SizedBox(height: KuralviSpacing.s4),
-                        Text(
-                          '${shg.name} · ${shg.village}',
-                          style: KuralviTypography.caption,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Divider(height: 1),
-                  Flexible(
-                    child: ListView.separated(
-                      shrinkWrap: true,
-                      padding: const EdgeInsets.symmetric(
-                        vertical: KuralviSpacing.s8,
-                      ),
-                      itemCount: candidates.length,
-                      separatorBuilder: (_, __) => const Divider(height: 1),
-                      itemBuilder: (_, index) {
-                        final member = candidates[index];
-                        return ListTile(
-                          key: Key('s01_pick_${member.id}'),
-                          minTileHeight: KuralviSpacing.minTouchTarget,
-                          leading: MemberAvatar(name: member.name),
-                          title: Text(
-                            member.name,
-                            style: KuralviTypography.subtitle,
-                          ),
-                          subtitle: Text(
-                            member.skills.join(' · '),
-                            style: KuralviTypography.caption,
-                          ),
-                          trailing: const Icon(
-                            Icons.chevron_right_rounded,
-                            color: KuralviColors.textSecondary,
-                          ),
-                          onTap: () => Navigator.of(ctx).pop(member),
-                        );
-                      },
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
       );
 
       if (picked == null || !mounted) return;
@@ -222,15 +164,20 @@ class _S01LanguageScreenState extends ConsumerState<S01LanguageScreen> {
 
     return Scaffold(
       backgroundColor: KuralviColors.background,
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            stops: [0.0, 0.42],
-            colors: [KuralviColors.primaryLight, KuralviColors.background],
-          ),
-        ),
+      appBar: _onRoleStep
+          ? AppBar(
+              backgroundColor: KuralviColors.background,
+              foregroundColor: KuralviColors.textPrimary,
+              leading: IconButton(
+                key: const Key('s01_back_to_lang_btn'),
+                onPressed: _goToStep1,
+                tooltip: isTa ? 'பின்னால்' : 'Back',
+                icon: const Icon(Icons.arrow_back_rounded),
+              ),
+            )
+          : null,
+      body: DecoratedBox(
+        decoration: const BoxDecoration(),
         child: SafeArea(
           child: PageView(
             controller: _pageController,
@@ -255,45 +202,53 @@ class _S01LanguageScreenState extends ConsumerState<S01LanguageScreen> {
     return ListView(
       padding: const EdgeInsets.all(KuralviSpacing.screenPadding),
       children: [
-        const SizedBox(height: KuralviSpacing.s16),
+        const SizedBox(height: KuralviSpacing.s8),
         Center(
-          child: GestureDetector(
-            key: const Key('s01_logo_mark'),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                VoiceOrb(
-                  size: 76,
-                  showLabel: false,
-                  semanticLabel: 'Kuralvi',
-                  onPressed: () => unawaited(
-                    speakUiSummary(ref, 'Kuralvi. உங்கள் குழு, உங்கள் குரல்'),
-                  ),
+          child: Semantics(
+            button: true,
+            label: 'Kuralvi',
+            child: GestureDetector(
+              key: const Key('s01_logo_mark'),
+              onTap: () => unawaited(
+                speakUiSummary(ref, 'Kuralvi. உங்கள் குழு, உங்கள் குரல்'),
+              ),
+              child: Container(
+                width: 72,
+                height: 72,
+                decoration: const BoxDecoration(
+                  color: KuralviColors.primary,
+                  shape: BoxShape.circle,
                 ),
-                const SizedBox(height: KuralviSpacing.s12),
-                Text(
-                  'Kuralvi',
-                  style: KuralviTypography.display.copyWith(
-                    color: KuralviColors.primary,
-                  ),
+                child: const Icon(
+                  Icons.graphic_eq_rounded,
+                  size: 36,
+                  color: KuralviColors.onPrimary,
                 ),
-                const SizedBox(height: KuralviSpacing.s4),
-                const Text(
-                  'உங்கள் குழு, உங்கள் குரல் / Your group, your voice',
-                  style: KuralviTypography.caption,
-                  textAlign: TextAlign.center,
-                ),
-              ],
+              ),
             ),
           ),
         ),
-        const SizedBox(height: KuralviSpacing.s24),
-        const Text(
-          'Choose your language / மொழியைத் தேர்ந்தெடுங்கள்',
-          style: KuralviTypography.title,
+        const SizedBox(height: KuralviSpacing.s8),
+        Text(
+          'Kuralvi',
+          textAlign: TextAlign.center,
+          style: KuralviTypography.subtitle.copyWith(
+            color: KuralviColors.primary,
+          ),
+        ),
+        const SizedBox(height: KuralviSpacing.s16),
+        Text(
+          'மொழியைத் தேர்ந்தெடுங்கள்',
+          style: KuralviTypography.display,
           textAlign: TextAlign.center,
         ),
-        const SizedBox(height: KuralviSpacing.s20),
+        const SizedBox(height: KuralviSpacing.s4),
+        const Text(
+          'Choose your language',
+          style: KuralviTypography.bodyMd,
+          textAlign: TextAlign.center,
+        ),
+        const SizedBox(height: KuralviSpacing.s24),
         _LanguageCard(
           key: const Key('s01_lang_ta'),
           speakerKey: const Key('s01_speak_ta'),
@@ -313,13 +268,11 @@ class _S01LanguageScreenState extends ConsumerState<S01LanguageScreen> {
           onTap: () => _selectLanguage('en'),
           onSpeakTap: () => unawaited(_speakLanguageName('en')),
         ),
-        const SizedBox(height: KuralviSpacing.s12),
-        const SizedBox(height: KuralviSpacing.s12),
-        PrimaryButton(
+        const SizedBox(height: KuralviSpacing.s16),
+        FilledButton(
           key: const Key('s01_continue_btn'),
-          label: continueLabel,
-          icon: Icons.arrow_forward_rounded,
           onPressed: _selectedLanguage == null ? null : _goToStep2,
+          child: Text(continueLabel),
         ),
       ],
     );
@@ -341,56 +294,33 @@ class _S01LanguageScreenState extends ConsumerState<S01LanguageScreen> {
     return ListView(
       padding: const EdgeInsets.all(KuralviSpacing.screenPadding),
       children: [
-        Align(
-          alignment: Alignment.centerLeft,
-          child: IconButton(
-            key: const Key('s01_back_to_lang_btn'),
-            onPressed: _goToStep1,
-            tooltip: isTa ? 'பின்னால்' : 'Back',
-            icon: const Icon(
-              Icons.arrow_back_rounded,
-              color: KuralviColors.textPrimary,
-            ),
-            constraints: const BoxConstraints(
-              minWidth: KuralviSpacing.minTouchTarget,
-              minHeight: KuralviSpacing.minTouchTarget,
-            ),
-          ),
-        ),
         const SizedBox(height: KuralviSpacing.s12),
         Text(
           title,
-          style: KuralviTypography.title,
+          style: KuralviTypography.display,
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: KuralviSpacing.s24),
-        IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: _RoleChoiceCard(
-                  key: const Key('s01_role_leader_card'),
-                  backgroundColor: KuralviColors.tintMint,
-                  icon: Icons.groups_rounded,
-                  title: leaderTitle,
-                  hint: leaderHint,
-                  onTap: () => unawaited(_openMemberPicker(MemberRole.leader)),
-                ),
-              ),
-              const SizedBox(width: KuralviSpacing.cardGap),
-              Expanded(
-                child: _RoleChoiceCard(
-                  key: const Key('s01_role_member_card'),
-                  backgroundColor: KuralviColors.tintPeach,
-                  icon: Icons.person_rounded,
-                  title: memberTitle,
-                  hint: memberHint,
-                  onTap: () => unawaited(_openMemberPicker(MemberRole.member)),
-                ),
-              ),
-            ],
-          ),
+        _RoleCards(
+          stacked:
+              MediaQuery.sizeOf(context).width < 360 ||
+              MediaQuery.textScalerOf(context).scale(1) > 1.3,
+          children: [
+            _RoleChoiceCard(
+              key: const Key('s01_role_leader_card'),
+              icon: Icons.groups_rounded,
+              title: leaderTitle,
+              hint: leaderHint,
+              onTap: () => unawaited(_openMemberPicker(MemberRole.leader)),
+            ),
+            _RoleChoiceCard(
+              key: const Key('s01_role_member_card'),
+              icon: Icons.person_rounded,
+              title: memberTitle,
+              hint: memberHint,
+              onTap: () => unawaited(_openMemberPicker(MemberRole.member)),
+            ),
+          ],
         ),
       ],
     );
@@ -420,7 +350,6 @@ class _LanguageCard extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
-        boxShadow: KuralviSpacing.cardShadow,
       ),
       child: Material(
         color: selected ? KuralviColors.primaryLight : KuralviColors.surface,
@@ -478,9 +407,41 @@ class _LanguageCard extends StatelessWidget {
   }
 }
 
+/// Two role cards side by side; stacked on narrow screens or large text.
+class _RoleCards extends StatelessWidget {
+  const _RoleCards({required this.stacked, required this.children});
+
+  final bool stacked;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    if (stacked) {
+      return Column(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const SizedBox(height: KuralviSpacing.cardGap),
+            children[i],
+          ],
+        ],
+      );
+    }
+    return IntrinsicHeight(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const SizedBox(width: KuralviSpacing.cardGap),
+            Expanded(child: children[i]),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
 class _RoleChoiceCard extends StatelessWidget {
   const _RoleChoiceCard({
-    required this.backgroundColor,
     required this.icon,
     required this.title,
     required this.hint,
@@ -488,7 +449,6 @@ class _RoleChoiceCard extends StatelessWidget {
     super.key,
   });
 
-  final Color backgroundColor;
   final IconData icon;
   final String title;
   final String hint;
@@ -496,13 +456,12 @@ class _RoleChoiceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
-        boxShadow: KuralviSpacing.cardShadow,
-      ),
+    return Semantics(
+      button: true,
+      label: '$title. $hint',
+      excludeSemantics: true,
       child: Material(
-        color: backgroundColor,
+        color: KuralviColors.surface,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
           side: const BorderSide(color: KuralviColors.border),
@@ -511,39 +470,165 @@ class _RoleChoiceCard extends StatelessWidget {
         child: InkWell(
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 196),
+            constraints: const BoxConstraints(minHeight: 160),
             child: Padding(
               padding: const EdgeInsets.all(KuralviSpacing.s16),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Container(
-                    width: 56,
-                    height: 56,
-                    decoration: const BoxDecoration(
-                      color: KuralviColors.surface,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(icon, size: 30, color: KuralviColors.primary),
-                  ),
-                  const SizedBox(height: KuralviSpacing.s16),
+                  Icon(icon, size: 40, color: KuralviColors.primary),
+                  const SizedBox(height: KuralviSpacing.s12),
                   Text(
                     title,
-                    style: KuralviTypography.subtitle.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
+                    style: KuralviTypography.subtitle,
                     textAlign: TextAlign.center,
                   ),
-                  const SizedBox(height: KuralviSpacing.s8),
+                  const SizedBox(height: KuralviSpacing.s4),
                   Text(
                     hint,
-                    style: KuralviTypography.caption,
+                    style: KuralviTypography.bodyMd,
                     textAlign: TextAlign.center,
                   ),
                 ],
               ),
             ),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "Choose your name" sheet. One match -> one large row plus an explicit
+/// "Continue as ..." button. More than 8 people -> searchable.
+class _ProfileSheet extends StatefulWidget {
+  const _ProfileSheet({
+    required this.candidates,
+    required this.role,
+    required this.isTa,
+    required this.groupLine,
+  });
+
+  final List<Member> candidates;
+  final MemberRole role;
+  final bool isTa;
+  final String groupLine;
+
+  @override
+  State<_ProfileSheet> createState() => _ProfileSheetState();
+}
+
+class _ProfileSheetState extends State<_ProfileSheet> {
+  String _query = '';
+
+  String _roleLine(Member m) {
+    if (m.role == MemberRole.leader) {
+      return widget.isTa ? 'குழு தலைவி' : 'Group leader';
+    }
+    final skills = m.skills.join(', ');
+    final base = widget.isTa ? 'உறுப்பினர்' : 'Member';
+    return skills.isEmpty ? base : '$base, $skills';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final title = widget.isTa
+        ? 'உங்கள் பெயரைத் தேர்ந்தெடுங்கள்'
+        : 'Choose your name';
+    final q = _query.trim().toLowerCase();
+    final shown = q.isEmpty
+        ? widget.candidates
+        : widget.candidates
+              .where((m) => m.name.toLowerCase().contains(q))
+              .toList(growable: false);
+    final single = widget.candidates.length == 1
+        ? widget.candidates.first
+        : null;
+
+    return SafeArea(
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(context).height * 0.9,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                KuralviSpacing.s24,
+                0,
+                KuralviSpacing.s24,
+                KuralviSpacing.s8,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(title, style: KuralviTypography.title),
+                  Text(widget.groupLine, style: KuralviTypography.bodyMd),
+                ],
+              ),
+            ),
+            if (widget.candidates.length > 8)
+              Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: KuralviSpacing.s16,
+                  vertical: KuralviSpacing.s8,
+                ),
+                child: SearchBar(
+                  key: const Key('s01_pick_search'),
+                  hintText: widget.isTa ? 'பெயர் தேடுங்கள்' : 'Search name',
+                  leading: const Icon(Icons.search_rounded),
+                  onChanged: (v) => setState(() => _query = v),
+                ),
+              ),
+            Flexible(
+              child: ListView.separated(
+                shrinkWrap: true,
+                padding: const EdgeInsets.symmetric(
+                  vertical: KuralviSpacing.s8,
+                ),
+                itemCount: shown.length,
+                separatorBuilder: (_, __) =>
+                    const Divider(height: 1, indent: 72),
+                itemBuilder: (ctx, index) {
+                  final member = shown[index];
+                  return ListTile(
+                    key: Key('s01_pick_${member.id}'),
+                    minTileHeight: single != null ? 80 : 64,
+                    leading: MemberAvatar(
+                      name: member.name,
+                      size: single != null ? 56 : 44,
+                    ),
+                    title: Text(member.name, style: KuralviTypography.subtitle),
+                    subtitle: Text(
+                      _roleLine(member),
+                      style: KuralviTypography.bodyMd,
+                    ),
+                    onTap: () => Navigator.of(ctx).pop(member),
+                  );
+                },
+              ),
+            ),
+            if (single != null)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  KuralviSpacing.s24,
+                  KuralviSpacing.s8,
+                  KuralviSpacing.s24,
+                  KuralviSpacing.s16,
+                ),
+                child: FilledButton(
+                  key: const Key('s01_pick_continue'),
+                  onPressed: () => Navigator.of(context).pop(single),
+                  child: Text(
+                    widget.isTa
+                        ? '${single.name} ஆக தொடரவும்'
+                        : 'Continue as ${single.name}',
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );

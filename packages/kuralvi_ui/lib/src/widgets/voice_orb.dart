@@ -9,8 +9,14 @@ import 'package:kuralvi_ui/src/tokens/kuralvi_typography.dart';
 
 enum VoiceOrbState { idle, listening, processing }
 
-/// Circular mic orb with two soft concentric rings; supports idle, listening
-/// (pulsing), and processing (spinner) states in capture (120px) & FAB (64px).
+/// The ONE bold element of the app: a flat forest mic.
+///
+/// idle        -> static
+/// listening   -> two soft forest rings pulse outward (1200 ms loop), the
+///                mic morphs to a stop square, medium haptic on start and a
+///                light haptic on stop
+/// processing  -> rings stop, a progress ring traces the button
+/// reduce-motion -> no rings; the "Listening" label stays visible instead
 class VoiceOrb extends StatefulWidget {
   const VoiceOrb({
     required this.onPressed,
@@ -21,6 +27,7 @@ class VoiceOrb extends StatefulWidget {
     this.showLabel = true,
     this.useAccentColor = false,
     this.onDarkSurface = false,
+    this.hapticsOnStop = true,
     super.key,
   });
 
@@ -30,8 +37,11 @@ class VoiceOrb extends StatefulWidget {
   final double audioLevel;
   final String? semanticLabel;
   final bool showLabel;
+
+  /// Ignored since design v2 (one mic colour). Kept so call sites compile.
   final bool useAccentColor;
   final bool onDarkSurface;
+  final bool hapticsOnStop;
 
   @override
   State<VoiceOrb> createState() => _VoiceOrbState();
@@ -46,8 +56,13 @@ class _VoiceOrbState extends State<VoiceOrb>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 900),
+      duration: KuralviSpacing.micRingLoop,
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
     _syncAnimation();
   }
 
@@ -56,12 +71,19 @@ class _VoiceOrbState extends State<VoiceOrb>
     super.didUpdateWidget(oldWidget);
     if (oldWidget.state != widget.state) {
       _syncAnimation();
+      if (widget.state == VoiceOrbState.listening) {
+        unawaited(HapticFeedback.mediumImpact());
+      } else if (oldWidget.state == VoiceOrbState.listening &&
+          widget.hapticsOnStop) {
+        unawaited(HapticFeedback.lightImpact());
+      }
     }
   }
 
   void _syncAnimation() {
-    if (widget.state == VoiceOrbState.listening) {
-      _controller.repeat(reverse: true);
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+    if (widget.state == VoiceOrbState.listening && !reduce) {
+      if (!_controller.isAnimating) _controller.repeat();
     } else {
       _controller
         ..stop()
@@ -76,7 +98,6 @@ class _VoiceOrbState extends State<VoiceOrb>
   }
 
   void _handleTap() {
-    unawaited(HapticFeedback.mediumImpact());
     widget.onPressed?.call();
   }
 
@@ -85,6 +106,7 @@ class _VoiceOrbState extends State<VoiceOrb>
     final l10n = KuralviLocalizations.of(context);
     final reduceMotion = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final isLarge = widget.size >= 96;
+    final listening = widget.state == VoiceOrbState.listening;
 
     final label = switch (widget.state) {
       VoiceOrbState.idle => widget.semanticLabel ?? l10n.micTapToSpeak,
@@ -92,107 +114,107 @@ class _VoiceOrbState extends State<VoiceOrb>
       VoiceOrbState.processing => l10n.micProcessing,
     };
 
-    final outerPad = widget.size >= 140
-        ? 16.0
-        : (isLarge ? 12.0 : 5.0);
-    final innerPad = widget.size >= 140
-        ? 14.0
-        : (isLarge ? 10.0 : 4.0);
-    final iconSize = widget.size >= 140
-        ? 52.0
-        : (isLarge ? 40.0 : 26.0);
+    final iconSize = widget.size >= 140 ? 52.0 : (isLarge ? 40.0 : 28.0);
+    final fill = widget.onDarkSurface
+        ? KuralviColors.surface
+        : KuralviColors.primary;
     final iconColor = widget.onDarkSurface
         ? KuralviColors.primary
         : KuralviColors.onPrimary;
+    final ringColor = widget.onDarkSurface
+        ? KuralviColors.onPrimary
+        : KuralviColors.primary;
 
-    return Semantics(
-      button: true,
-      label: label,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
+    final core = SizedBox(
+      width: widget.size,
+      height: widget.size,
+      child: Stack(
+        alignment: Alignment.center,
+        clipBehavior: Clip.none,
         children: [
-          AnimatedBuilder(
-            animation: _controller,
-            builder: (context, child) {
-              final pulse = reduceMotion ||
-                      widget.state != VoiceOrbState.listening
-                  ? 1.0
-                  : 1.0 +
-                        (0.08 * _controller.value) +
-                        (0.05 * widget.audioLevel.clamp(0.0, 1.0));
-              return Transform.scale(scale: pulse, child: child);
-            },
-            child: Container(
+          if (listening && !reduceMotion)
+            AnimatedBuilder(
+              animation: _controller,
+              builder: (context, _) {
+                return Stack(
+                  alignment: Alignment.center,
+                  clipBehavior: Clip.none,
+                  children: [
+                    for (final phase in const [0.0, 0.5])
+                      _Ring(
+                        t: (_controller.value + phase) % 1.0,
+                        size: widget.size,
+                        color: ringColor,
+                      ),
+                  ],
+                );
+              },
+            ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: fill,
+              boxShadow: listening
+                  ? const [
+                      BoxShadow(
+                        color: KuralviColors.micGlow,
+                        blurRadius: 24,
+                        spreadRadius: 4,
+                      ),
+                    ]
+                  : const [
+                      BoxShadow(
+                        color: KuralviColors.sheetShadowColor,
+                        blurRadius: 8,
+                        offset: Offset(0, 3),
+                      ),
+                    ],
+            ),
+            child: SizedBox(
               width: widget.size,
               height: widget.size,
-              padding: EdgeInsets.all(outerPad),
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: widget.onDarkSurface
-                    ? KuralviColors.onPrimary.withValues(alpha: 0.14)
-                    : (widget.useAccentColor
-                          ? KuralviColors.accent.withValues(alpha: 0.18)
-                          : KuralviColors.primary.withValues(alpha: 0.12)),
-              ),
-              child: Container(
-                padding: EdgeInsets.all(innerPad),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: widget.onDarkSurface
-                      ? KuralviColors.onPrimary.withValues(alpha: 0.24)
-                      : (widget.useAccentColor
-                            ? KuralviColors.accent.withValues(alpha: 0.30)
-                            : KuralviColors.primary.withValues(alpha: 0.22)),
-                ),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: widget.onDarkSurface ? KuralviColors.surface : null,
-                    gradient: widget.onDarkSurface
-                        ? null
-                        : (widget.useAccentColor
-                              ? const LinearGradient(
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                  colors: [
-                                    KuralviColors.accent,
-                                    KuralviColors.danger,
-                                  ],
-                                )
-                              : KuralviColors.headerGradient),
-                    boxShadow: KuralviSpacing.cardShadow,
-                  ),
-                  child: Material(
-                    color: KuralviColors.transparent,
-                    shape: const CircleBorder(),
-                    child: InkWell(
-                      customBorder: const CircleBorder(),
-                      onTap: widget.onPressed == null ? null : _handleTap,
-                      child: Center(
-                        child: widget.state == VoiceOrbState.processing
-                            ? SizedBox(
-                                width: iconSize * 0.72,
-                                height: iconSize * 0.72,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 3,
-                                  color: iconColor,
-                                ),
-                              )
-                            : Icon(
-                                widget.state == VoiceOrbState.listening
-                                    ? Icons.graphic_eq_rounded
-                                    : Icons.mic_rounded,
-                                size: iconSize,
-                                color: iconColor,
-                              ),
-                      ),
-                    ),
+              child: Material(
+                color: KuralviColors.transparent,
+                shape: const CircleBorder(),
+                child: InkWell(
+                  customBorder: const CircleBorder(),
+                  onTap: widget.onPressed == null ? null : _handleTap,
+                  child: Center(
+                    child: widget.state == VoiceOrbState.processing
+                        ? SizedBox(
+                            width: iconSize * 0.9,
+                            height: iconSize * 0.9,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 3,
+                              color: iconColor,
+                            ),
+                          )
+                        : Icon(
+                            listening ? Icons.stop_rounded : Icons.mic_rounded,
+                            size: iconSize,
+                            color: iconColor,
+                          ),
                   ),
                 ),
               ),
             ),
           ),
-          if (isLarge && widget.showLabel) ...[
+        ],
+      ),
+    );
+
+    final showStateLabel =
+        (isLarge && widget.showLabel) || (listening && reduceMotion);
+
+    return Semantics(
+      button: true,
+      label: label,
+      excludeSemantics: true,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          core,
+          if (showStateLabel) ...[
             const SizedBox(height: KuralviSpacing.s8),
             Text(
               label,
@@ -201,6 +223,33 @@ class _VoiceOrbState extends State<VoiceOrb>
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+class _Ring extends StatelessWidget {
+  const _Ring({required this.t, required this.size, required this.color});
+
+  final double t;
+  final double size;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    final curved = Curves.easeOutCubic.transform(t);
+    final scale = 1.0 + 0.7 * curved;
+    return IgnorePointer(
+      child: Opacity(
+        opacity: (1 - curved) * 0.35,
+        child: Container(
+          width: size * scale,
+          height: size * scale,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: color, width: 2),
+          ),
+        ),
       ),
     );
   }

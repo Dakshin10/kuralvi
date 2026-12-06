@@ -7,7 +7,7 @@ void main() {
     await tester.pumpWidget(const ProviderScope(child: KuralviMobileApp()));
     await tester.pumpAndSettle();
     expect(
-      find.text('Choose your language / மொழியைத் தேர்ந்தெடுங்கள்'),
+      find.text('Choose your language'),
       findsOneWidget,
     );
   });

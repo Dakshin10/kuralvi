@@ -11,12 +11,14 @@ class StatusPill extends StatelessWidget {
     required this.variant,
     this.label,
     this.onTap,
+    this.fontSize,
     super.key,
   });
 
   final StatusPillVariant variant;
   final String? label;
   final VoidCallback? onTap;
+  final double? fontSize;
 
   @override
   Widget build(BuildContext context) {
@@ -29,15 +31,15 @@ class StatusPill extends StatelessWidget {
     ) = switch (variant) {
       StatusPillVariant.paid => (
         'Paid',
+        KuralviColors.tintMint,
         KuralviColors.success,
-        KuralviColors.onPrimary,
         null,
         Icons.check_rounded,
       ),
       StatusPillVariant.payNow => (
-        'Pay Now',
-        KuralviColors.accent,
-        KuralviColors.textPrimary,
+        'Pay now',
+        KuralviColors.primaryLight,
+        KuralviColors.primary,
         null,
         Icons.payments_outlined,
       ),
@@ -48,18 +50,19 @@ class StatusPill extends StatelessWidget {
         KuralviColors.border,
         Icons.schedule_rounded,
       ),
+      // Turmeric fill, always with ink text on top (8.0:1).
       StatusPillVariant.behind => (
         'Behind',
-        KuralviColors.accentLight,
-        KuralviColors.textPrimary,
         KuralviColors.accent,
+        KuralviColors.textPrimary,
+        null,
         Icons.warning_amber_rounded,
       ),
       StatusPillVariant.done => (
         'Done',
         KuralviColors.tintMint,
-        KuralviColors.primary,
-        KuralviColors.border,
+        KuralviColors.success,
+        null,
         Icons.check_circle_outline_rounded,
       ),
     };
@@ -67,7 +70,7 @@ class StatusPill extends StatelessWidget {
     final displayText = label ?? defaultLabel;
     final pill = Container(
       padding: const EdgeInsets.symmetric(
-        horizontal: KuralviSpacing.s12,
+        horizontal: KuralviSpacing.s8,
         vertical: KuralviSpacing.s4,
       ),
       decoration: BoxDecoration(
@@ -81,9 +84,7 @@ class StatusPill extends StatelessWidget {
           Icon(
             icon,
             size: 14,
-            color: variant == StatusPillVariant.behind
-                ? KuralviColors.accent
-                : fg,
+            color: fg,
           ),
           const SizedBox(width: KuralviSpacing.s4),
           Flexible(
@@ -91,9 +92,9 @@ class StatusPill extends StatelessWidget {
               displayText,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: KuralviTypography.caption.copyWith(
+              style: KuralviTypography.labelSm.copyWith(
                 color: fg,
-                fontWeight: FontWeight.w700,
+                fontSize: fontSize,
               ),
             ),
           ),

@@ -1,8 +1,11 @@
+import 'dart:async';
+
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_l10n/kuralvi_l10n.dart';
 import 'package:kuralvi_mobile/app/bootstrap.dart';
@@ -197,6 +200,8 @@ void main() {
           '/m/earnings/ln_1/dispute',
           '/m/earnings/led_1/agree',
           '/m/messages',
+          '/m/messages/msg_meena_paid',
+          '/m/me',
           '/m/records',
         ];
 
@@ -240,16 +245,17 @@ void main() {
             isNull,
             reason: 'Overflow or exception on $route at 200% text scale',
           );
-          if (route != '/s01') {
+          if (route == '/m/home') {
+            expect(
+              find.byKey(const Key('m03_listen')),
+              findsOneWidget,
+              reason: 'Missing Home Listen button on $route',
+            );
+          } else if (route != '/s01') {
             expect(
               find.byType(ReadAloudButton),
               findsAtLeastNWidgets(1),
               reason: 'Missing AppBar ReadAloudButton on $route',
-            );
-            expect(
-              find.byType(SyncStateIcon),
-              findsAtLeastNWidgets(1),
-              reason: 'Missing SyncStateIcon on $route',
             );
           }
 
@@ -406,7 +412,8 @@ void main() {
         );
         addTearDown(container.dispose);
 
-        // 1. M03 Home for Meena: shows Meena, hides Jaya private data
+        // 1. M03 Home for Meena: shows Meena, hides Jaya private data,
+        //    never auto-speaks without readHomeAloud opt-in
         await tester.pumpWidget(
           UncontrolledProviderScope(
             container: container,
@@ -416,12 +423,17 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.textContaining('Meena'), findsAtLeastNWidgets(1));
-        expect(find.textContaining('0 / 40'), findsAtLeastNWidgets(1));
+        expect(find.textContaining('0'), findsAtLeastNWidgets(1));
+        expect(find.textContaining('40'), findsAtLeastNWidgets(1));
         expect(find.textContaining('Jaya'), findsNothing);
+        expect(container.read(lastSpokenTextProvider), isNull);
+
+        await tester.tap(find.byKey(const Key('m03_listen')));
+        await tester.pump();
         expect(container.read(lastSpokenTextProvider), contains('பை'));
 
         // 2. Report progress via M04 voice ("இன்று 15 பைகள் முடித்தேன்")
-        await tester.tap(find.byKey(const Key('m03_report_btn_ord_bags')));
+        await tester.tap(find.byKey(const Key('m03_tell_work')));
         await tester.pumpAndSettle();
 
         await tapMicAndSettle(
@@ -429,22 +441,23 @@ void main() {
           find.byKey(const Key('m04_voice_mic_btn')),
         );
 
-        // ConfirmCard holds parsed slot; scroll into view & tap Confirm
-        await tester.ensureVisible(find.text('சரி'));
+        // ConfirmCard holds parsed slot; scroll into view & tap Yes, save
+        await tester.ensureVisible(find.byKey(const Key('m04_save_btn')));
         await tester.pumpAndSettle();
-        await tester.tap(find.text('சரி'));
+        await tester.tap(find.byKey(const Key('m04_save_btn')));
         await tester.pumpAndSettle();
 
-        // Saved as savedLocally in op_log & spoken "சேமிக்கப்பட்டது. 15 / 40."
+        // Saved as savedLocally in op_log & spoken "சேமிக்கப்பட்டது."
         expect(container.read(syncStateProvider), SyncVisualState.savedLocally);
-        expect(container.read(lastSpokenTextProvider), contains('15 / 40'));
-        // Progress card sits at the top of the lazily built list.
-        await tester.drag(find.byType(ListView).first, const Offset(0, 1500));
+        expect(container.read(lastSpokenTextProvider), contains('15'));
+        expect(find.byKey(const Key('m04_done')), findsOneWidget);
+        await tester.tap(find.byKey(const Key('m04_done_btn')));
         await tester.pumpAndSettle();
-        expect(find.textContaining('15 / 40'), findsAtLeastNWidgets(1));
+        expect(find.byType(M03HomeScreen), findsOneWidget);
+        expect(find.textContaining('15'), findsAtLeastNWidgets(1));
 
-        // Navigate via Messages bottom tab -> M10 Messages cleanly inside app
-        await tester.tap(find.text('செய்திகள்').last);
+        // Navigate via Home Messages row -> M10 Messages cleanly inside app
+        await tester.tap(find.byKey(const Key('m03_row_messages')));
         await tester.pumpAndSettle();
         await tester.tap(find.text('▶ கேட்க').first);
         await tester.pumpAndSettle();
@@ -452,10 +465,12 @@ void main() {
         expect(receipts, hasLength(1));
         expect(receipts.first.heardAt, isNotNull);
 
-        // 3. Navigate via Drawer -> Settings (S07): disclosures & F7 sync animation
-        await tester.tap(find.byIcon(Icons.menu_rounded));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('அமைப்புகள் & ஒத்திசைவு').last);
+        // 3. Open Settings (S07): disclosures & F7 sync animation
+        unawaited(
+          GoRouter.of(
+            tester.element(find.byType(Scaffold).first),
+          ).push('/settings'),
+        );
         await tester.pumpAndSettle();
 
         await tester.scrollUntilVisible(

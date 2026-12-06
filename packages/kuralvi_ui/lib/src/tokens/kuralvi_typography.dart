@@ -18,8 +18,8 @@ abstract final class KuralviTypography {
     fontFamily: latinFontFamily,
     package: package,
     fontFamilyFallback: fallbackFamilies,
-    fontSize: 28,
-    height: 1.25,
+    fontSize: 24,
+    height: 1.4,
     fontWeight: FontWeight.w700,
     color: KuralviColors.textPrimary,
   );
@@ -28,9 +28,9 @@ abstract final class KuralviTypography {
     fontFamily: latinFontFamily,
     package: package,
     fontFamilyFallback: fallbackFamilies,
-    fontSize: 20,
-    height: 1.35,
-    fontWeight: FontWeight.w700,
+    fontSize: 22,
+    height: 1.4,
+    fontWeight: FontWeight.w600,
     color: KuralviColors.textPrimary,
   );
 
@@ -48,9 +48,31 @@ abstract final class KuralviTypography {
     fontFamily: latinFontFamily,
     package: package,
     fontFamilyFallback: fallbackFamilies,
-    fontSize: 15,
-    height: 1.5,
+    fontSize: 16,
+    height: 1.4,
     fontWeight: FontWeight.w400,
+    color: KuralviColors.textPrimary,
+  );
+
+  /// bodyMedium: secondary lines (14sp).
+  static const TextStyle bodyMd = TextStyle(
+    fontFamily: latinFontFamily,
+    package: package,
+    fontFamilyFallback: fallbackFamilies,
+    fontSize: 14,
+    height: 1.4,
+    fontWeight: FontWeight.w400,
+    color: KuralviColors.textSecondary,
+  );
+
+  /// labelMedium: chips and pills (12sp, 600).
+  static const TextStyle labelSm = TextStyle(
+    fontFamily: latinFontFamily,
+    package: package,
+    fontFamilyFallback: fallbackFamilies,
+    fontSize: 12,
+    height: 1.4,
+    fontWeight: FontWeight.w600,
     color: KuralviColors.textPrimary,
   );
 
@@ -58,9 +80,9 @@ abstract final class KuralviTypography {
     fontFamily: latinFontFamily,
     package: package,
     fontFamilyFallback: fallbackFamilies,
-    fontSize: 13,
+    fontSize: 14,
     height: 1.4,
-    fontWeight: FontWeight.w500,
+    fontWeight: FontWeight.w600,
     color: KuralviColors.textSecondary,
   );
 
@@ -79,8 +101,8 @@ abstract final class KuralviTypography {
     fontFamily: latinFontFamily,
     package: package,
     fontFamilyFallback: fallbackFamilies,
-    fontSize: 28,
-    height: 1.2,
+    fontSize: 24,
+    height: 1.4,
     fontWeight: FontWeight.w700,
     fontFeatures: [FontFeature.tabularFigures()],
     color: KuralviColors.textPrimary,
@@ -90,8 +112,8 @@ abstract final class KuralviTypography {
     fontFamily: latinFontFamily,
     package: package,
     fontFamilyFallback: fallbackFamilies,
-    fontSize: 20,
-    height: 1.3,
+    fontSize: 18,
+    height: 1.4,
     fontWeight: FontWeight.w700,
     fontFeatures: [FontFeature.tabularFigures()],
     color: KuralviColors.textPrimary,
@@ -99,14 +121,14 @@ abstract final class KuralviTypography {
 
   // Compatibility aliases
   static const TextStyle headline = title;
-  static const TextStyle bodyLg = subtitle;
+  static const TextStyle bodyLg = body;
   static const TextStyle moneyLg = moneyDisplay;
   static const TextStyle moneyXl = TextStyle(
     fontFamily: latinFontFamily,
     package: package,
     fontFamilyFallback: fallbackFamilies,
-    fontSize: 28,
-    height: 1.2,
+    fontSize: 24,
+    height: 1.4,
     fontWeight: FontWeight.w700,
     fontFeatures: [FontFeature.tabularFigures()],
     color: KuralviColors.onPrimary,
@@ -135,16 +157,33 @@ abstract final class KuralviTypography {
     ).copyWith(fontFamilyFallback: fallbacks);
   }
 
-  /// Builds the app [TextTheme] using Google Fonts NotoSans + NotoSansTamil.
+  /// Headings and hero numbers use Anek Tamil when it can be fetched
+  /// (Google Fonts); offline it falls back to the bundled Noto Sans so the
+  /// rupee sign (U+20B9) always renders. See docs/DEVIATIONS.md.
+  static TextStyle _withHeadingFont(TextStyle base) {
+    if (!GoogleFonts.config.allowRuntimeFetching) {
+      return base;
+    }
+    return GoogleFonts.anekTamil(textStyle: base).copyWith(
+      fontFamilyFallback: [
+        tamilFontFamily,
+        latinFontFamily,
+      ],
+    );
+  }
+
+  /// Builds the app [TextTheme] (Material 3 roles, design v2).
   static TextTheme buildTextTheme() {
     return TextTheme(
-      displaySmall: _withGoogleFont(display),
-      headlineMedium: _withGoogleFont(display),
-      titleLarge: _withGoogleFont(title),
+      displaySmall: _withHeadingFont(display),
+      headlineSmall: _withHeadingFont(display),
+      headlineMedium: _withHeadingFont(display),
+      titleLarge: _withHeadingFont(title),
       titleMedium: _withGoogleFont(subtitle),
-      bodyLarge: _withGoogleFont(subtitle),
-      bodyMedium: _withGoogleFont(body),
+      bodyLarge: _withGoogleFont(body),
+      bodyMedium: _withGoogleFont(bodyMd),
       labelLarge: _withGoogleFont(label),
+      labelMedium: _withGoogleFont(labelSm),
       bodySmall: _withGoogleFont(caption),
     );
   }

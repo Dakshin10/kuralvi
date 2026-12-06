@@ -26,6 +26,7 @@ export 'src/widgets/roadmap_banner.dart';
 export 'src/widgets/sandbox_badge.dart';
 export 'src/widgets/section_card.dart';
 export 'src/widgets/segmented_tabs.dart';
+export 'src/widgets/skeleton.dart';
 export 'src/widgets/stat_tile.dart';
 export 'src/widgets/status_chip.dart';
 export 'src/widgets/status_pill.dart';

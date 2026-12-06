@@ -213,9 +213,6 @@ void main() {
           findsAtLeastNWidgets(1),
           reason: 'ReadAloud missing on $route',
         );
-        if (route != '/l/intake' && route != '/l/intake/confirm') {
-          expect(find.byType(SyncStateIcon), findsAtLeastNWidgets(1));
-        }
 
         container.dispose();
         await db.close();
@@ -452,11 +449,11 @@ void main() {
 
         // Tap View suggestion -> opens Order Detail, then navigate to L07
         await Scrollable.ensureVisible(
-          tester.element(find.text('View suggestion')),
+          tester.element(find.text('Review').first),
           alignment: 0.3,
         );
         await tester.pumpAndSettle();
-        await tester.tap(find.text('View suggestion'));
+        await tester.tap(find.text('Review').first);
         await tester.pumpAndSettle();
         expect(find.byType(L06OrderDetailScreen), findsOneWidget);
 

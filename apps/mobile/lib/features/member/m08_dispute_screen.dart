@@ -9,6 +9,7 @@ import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/shells.dart';
 import 'package:kuralvi_mobile/core/agent/tools.dart';
 import 'package:kuralvi_mobile/core/db/kuralvi_database.dart';
+import 'package:kuralvi_mobile/features/member/member_comfort.dart';
 import 'package:kuralvi_ui/kuralvi_ui.dart';
 
 /// M08 — Raise a Problem / Dispute (`docs/12` M08, `FR-09`, `T-Q-2`).
@@ -111,10 +112,17 @@ class _M08DisputeScreenState extends ConsumerState<M08DisputeScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 if (_errorMsg != null) ...[
-                  Text(
-                    _errorMsg!,
-                    style: KuralviTypography.body.copyWith(
-                      color: KuralviColors.danger500,
+                  Container(
+                    padding: const EdgeInsets.all(KuralviSpacing.s12),
+                    decoration: BoxDecoration(
+                      color: KuralviStatus.of(context).warnContainer,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      _errorMsg!,
+                      style: memberBody16.copyWith(
+                        color: KuralviStatus.of(context).warnText,
+                      ),
                     ),
                   ),
                   const SizedBox(height: KuralviSpacing.s8),
@@ -174,16 +182,24 @@ class _M08DisputeScreenState extends ConsumerState<M08DisputeScreen> {
                   decoration: const InputDecoration(labelText: 'Claimed units'),
                 ),
                 const SizedBox(height: KuralviSpacing.s16),
-                FilledButton.icon(
+                FilledButton(
                   key: const Key('m08_submit_btn'),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 56),
+                  ),
                   onPressed: _submitDispute,
-                  icon: const Icon(Icons.verified_user_outlined),
-                  label: const Text('Submit Dispute (PIN)'),
+                  child: memberButtonChild(
+                    icon: Icons.verified_user_outlined,
+                    label: 'Submit Dispute (PIN)',
+                  ),
                 ),
-                const SizedBox(height: KuralviSpacing.s8),
+                const SizedBox(height: KuralviSpacing.s16),
                 OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(double.infinity, 56),
+                  ),
                   onPressed: () => context.go('/m/earnings'),
-                  child: const Text('Back to My Earnings'),
+                  child: const Text('Back to My money'),
                 ),
                 if (disputes.isNotEmpty) ...[
                   const SizedBox(height: KuralviSpacing.s16),

@@ -77,7 +77,7 @@ EdgeInsets kuralviScreenPadding(BuildContext context) {
       : MediaQuery.paddingOf(context).bottom + KuralviSpacing.s24;
   return EdgeInsets.fromLTRB(
     KuralviSpacing.screenPadding,
-    KuralviSpacing.screenPadding,
+    KuralviSpacing.s20,
     KuralviSpacing.screenPadding,
     bottom,
   );
@@ -180,6 +180,7 @@ class KuralviPageScaffold extends ConsumerWidget {
     required this.title,
     required this.body,
     this.titleWidget,
+    this.centerTitle = false,
     this.spokenSummary,
     this.isTabRoot = false,
     this.isHomeTab = false,
@@ -193,6 +194,7 @@ class KuralviPageScaffold extends ConsumerWidget {
 
   final String title;
   final Widget? titleWidget;
+  final bool centerTitle;
   final Widget body;
   final String? spokenSummary;
   final bool isTabRoot;
@@ -210,32 +212,59 @@ class KuralviPageScaffold extends ConsumerWidget {
     final isOnline = ref.watch(onlineConnectivityProvider);
     final isSpeaking = ref.watch(uiSpeakingProvider);
     final insideShell = KuralviShellScope.of(context)?.isInsideShell ?? false;
-    final homeRoute =
-        (profile.role == Role.leader || profile.role == Role.operator)
-        ? '/l/home'
-        : '/m/home';
+    final isLeaderSide =
+        profile.role == Role.leader || profile.role == Role.operator;
+    final homeRoute = isLeaderSide ? '/l/home' : '/m/home';
+    final routePath =
+        GoRouter.maybeOf(context)?.routeInformationProvider.value.uri.path ??
+        '';
+    // Every non-Home member screen uses the spoke top bar ("Home" back +
+    // Listen) with no drawer, no bottom bar, and no FAB.
+    final isMemberSpoke =
+        !isLeaderSide &&
+        !isHomeTab &&
+        (routePath.startsWith('/m/') || isTabRoot);
+    final useCurvedSheet = isMemberSpoke || isLeaderSide;
+    final isTaUi = ref.watch(localeProvider).languageCode == 'ta';
 
     return PopScope(
-      // Home leaves the app with no dialog; other tab roots return to Home;
-      // pushed screens pop normally.
-      canPop: !isTabRoot || isHomeTab,
+      // Home leaves the app with no dialog; pushed screens pop normally;
+      // non-Home member spokes opened directly (e.g. notification tap) land
+      // on Home; leader tab roots return to /l/home.
+      canPop: isMemberSpoke ? context.canPop() : (!isTabRoot || isHomeTab),
       onPopInvokedWithResult: (didPop, _) {
         if (didPop) return;
-        if (isTabRoot && !isHomeTab) context.go(homeRoute);
+        if (isMemberSpoke || (isTabRoot && !isHomeTab)) {
+          context.go(homeRoute);
+        }
       },
       child: Scaffold(
-        drawer: isTabRoot && !insideShell ? const KuralviDrawer() : null,
+        backgroundColor: useCurvedSheet ? KuralviColors.primary : null,
+        drawer: isTabRoot && !insideShell && !isMemberSpoke && isLeaderSide
+            ? const KuralviDrawer()
+            : null,
         appBar: KuralviHeader(
           title: title,
           titleWidget: titleWidget,
-          showDrawer: isTabRoot,
-          showBack: !isTabRoot,
+          centerTitle: centerTitle,
+          extraBottomPadding: useCurvedSheet ? 6 : 0,
+          showDrawer: isTabRoot && !isMemberSpoke && isLeaderSide,
+          showBack: !isTabRoot || isMemberSpoke,
+          backLabel: isMemberSpoke ? (isTaUi ? 'முகப்பு' : 'Home') : null,
           showBell: showBell,
           hasUnreadNotifications: hasUnreadNotifications,
           unreadCount: unreadCount,
           onBellPressed: onBellPressed,
           onMenuPressed: () => KuralviShellScope.openDrawer(context),
-          onBackPressed: () => Navigator.of(context).maybePop(),
+          onBackPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else if (isMemberSpoke) {
+              context.go(homeRoute);
+            } else {
+              unawaited(Navigator.of(context).maybePop());
+            }
+          },
           readAloudSemanticLabel: l10n.readAloud,
           isSpeaking: isSpeaking,
           onReadAloud: () {
@@ -244,71 +273,30 @@ class KuralviPageScaffold extends ConsumerWidget {
           onStopReadAloud: () => unawaited(stopUiSpeech(ref)),
           extraActions: extraActions,
         ),
-        body: Column(
-          children: [
-            if (!isOnline) OfflineBanner(onTap: () => context.push('/offline')),
-            Expanded(child: body),
-          ],
-        ),
+        body: useCurvedSheet
+            ? ClipRRect(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(24),
+                ),
+                child: Material(
+                  color: KuralviColors.surface,
+                  child: Column(
+                    children: [
+                      if (!isOnline)
+                        OfflineBanner(onTap: () => context.push('/offline')),
+                      Expanded(child: body),
+                    ],
+                  ),
+                ),
+              )
+            : Column(
+                children: [
+                  if (!isOnline)
+                    OfflineBanner(onTap: () => context.push('/offline')),
+                  Expanded(child: body),
+                ],
+              ),
       ),
-    );
-  }
-}
-
-class MemberShell extends ConsumerStatefulWidget {
-  const MemberShell({required this.navigationShell, super.key});
-
-  final StatefulNavigationShell navigationShell;
-
-  @override
-  ConsumerState<MemberShell> createState() => _MemberShellState();
-}
-
-class _MemberShellState extends ConsumerState<MemberShell> {
-  final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = KuralviLocalizations.of(context);
-    final isTa = ref.watch(localeProvider).languageCode == 'ta';
-    final currentIndex = widget.navigationShell.currentIndex;
-    final uriPath = GoRouterState.of(context).uri.path;
-    final hideCenterFab = RegExp(r'^/m/work/.+').hasMatch(uriPath);
-
-    return _ShellFrame(
-      scaffoldKey: _scaffoldKey,
-      currentIndex: currentIndex,
-      showCenterFab: !hideCenterFab,
-      onTabSelected: (index) => widget.navigationShell.goBranch(
-        index,
-        initialLocation: index == currentIndex,
-      ),
-      onMicPressed: () => context.push('/m/work/report'),
-      micTooltip: l10n.micTapToSpeak,
-      micLabel: isTa ? 'பேசு' : 'Speak',
-      destinations: [
-        _NavTab(
-          icon: Icons.home_outlined,
-          selectedIcon: Icons.home_rounded,
-          label: l10n.navHome,
-        ),
-        _NavTab(
-          icon: Icons.work_outline_rounded,
-          selectedIcon: Icons.work_rounded,
-          label: isTa ? l10n.navWork : 'My Work',
-        ),
-        _NavTab(
-          icon: Icons.currency_rupee_rounded,
-          selectedIcon: Icons.currency_rupee_rounded,
-          label: l10n.navEarnings,
-        ),
-        _NavTab(
-          icon: Icons.chat_bubble_outline_rounded,
-          selectedIcon: Icons.chat_bubble_rounded,
-          label: l10n.m10Title,
-        ),
-      ],
-      child: widget.navigationShell,
     );
   }
 }
@@ -382,11 +370,17 @@ class _LeaderShellState extends ConsumerState<LeaderShell> {
     return _ShellFrame(
       scaffoldKey: _scaffoldKey,
       currentIndex: currentIndex,
-      showCenterFab: true,
-      onTabSelected: (index) => widget.navigationShell.goBranch(
-        index,
-        initialLocation: index == currentIndex,
-      ),
+      showCenterFab: false,
+      onTabSelected: (index) {
+        if (index == 4) {
+          _scaffoldKey.currentState?.openDrawer();
+          return;
+        }
+        widget.navigationShell.goBranch(
+          index,
+          initialLocation: index == currentIndex,
+        );
+      },
       onMicPressed: () => context.push('/l/intake'),
       micTooltip: l10n.micTapToSpeak,
       micLabel: isTa ? 'பேசு' : 'Speak',
@@ -410,6 +404,11 @@ class _LeaderShellState extends ConsumerState<LeaderShell> {
           icon: Icons.payments_outlined,
           selectedIcon: Icons.payments_rounded,
           label: isTa ? 'பட்டுவாடா' : 'Payments',
+        ),
+        _NavTab(
+          icon: Icons.more_horiz_rounded,
+          selectedIcon: Icons.more_horiz_rounded,
+          label: isTa ? 'மேலும்' : 'More',
         ),
       ],
       child: widget.navigationShell,
@@ -488,65 +487,90 @@ class _ShellFrame extends StatelessWidget {
         data: MediaQuery.of(context).copyWith(textScaler: barScaler),
         child: BottomAppBar(
           height: _kBottomBarHeight + bottomInset,
-          padding: const EdgeInsets.symmetric(horizontal: KuralviSpacing.s8),
+          padding: showCenterFab
+              ? const EdgeInsets.symmetric(horizontal: KuralviSpacing.s8)
+              : EdgeInsets.zero,
           color: KuralviColors.surface,
           surfaceTintColor: KuralviColors.transparent,
           shadowColor: KuralviColors.sheetShadowColor,
-          elevation: 4,
+          elevation: showCenterFab ? 4 : 0,
           notchMargin: 5,
           shape: showCenterFab ? const CircularNotchedRectangle() : null,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (var i = 0; i < 2; i++)
-                Expanded(
-                  child: _TabItem(
-                    tab: destinations[i],
-                    index: i,
-                    total: destinations.length,
-                    selected: currentIndex == i,
-                    onTap: () => onTabSelected(i),
-                  ),
-                ),
-              if (showCenterFab)
-                SizedBox(
-                  width: _kNavFabSize + KuralviSpacing.s16,
-                  child: InkWell(
-                    onTap: onMicPressed,
-                    borderRadius: BorderRadius.circular(
-                      KuralviSpacing.radiusInput,
+          child: DecoratedBox(
+            decoration: showCenterFab
+                ? const BoxDecoration()
+                : const BoxDecoration(
+                    border: Border(
+                      top: BorderSide(color: KuralviColors.border),
                     ),
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: KuralviSpacing.s8),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.end,
-                        children: [
-                          Text(
-                            micLabel,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            textAlign: TextAlign.center,
-                            style: KuralviTypography.labelSm.copyWith(
-                              color: KuralviColors.primary,
-                              fontWeight: FontWeight.w600,
+                  ),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: showCenterFab
+                  ? [
+                      for (var i = 0; i < 2; i++)
+                        Expanded(
+                          child: _TabItem(
+                            tab: destinations[i],
+                            index: i,
+                            total: destinations.length,
+                            selected: currentIndex == i,
+                            onTap: () => onTabSelected(i),
+                          ),
+                        ),
+                      SizedBox(
+                        width: _kNavFabSize + KuralviSpacing.s16,
+                        child: InkWell(
+                          onTap: onMicPressed,
+                          borderRadius: BorderRadius.circular(
+                            KuralviSpacing.radiusInput,
+                          ),
+                          child: Padding(
+                            padding: const EdgeInsets.only(
+                              bottom: KuralviSpacing.s8,
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.end,
+                              children: [
+                                Text(
+                                  micLabel,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: KuralviTypography.labelSm.copyWith(
+                                    color: KuralviColors.primary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ],
+                        ),
                       ),
-                    ),
-                  ),
-                ),
-              for (var i = 2; i < 4; i++)
-                Expanded(
-                  child: _TabItem(
-                    tab: destinations[i],
-                    index: i,
-                    total: destinations.length,
-                    selected: currentIndex == i,
-                    onTap: () => onTabSelected(i),
-                  ),
-                ),
-            ],
+                      for (var i = 2; i < 4; i++)
+                        Expanded(
+                          child: _TabItem(
+                            tab: destinations[i],
+                            index: i,
+                            total: destinations.length,
+                            selected: currentIndex == i,
+                            onTap: () => onTabSelected(i),
+                          ),
+                        ),
+                    ]
+                  : [
+                      for (var i = 0; i < destinations.length; i++)
+                        Expanded(
+                          child: _TabItem(
+                            tab: destinations[i],
+                            index: i,
+                            total: destinations.length,
+                            selected: currentIndex == i,
+                            onTap: () => onTabSelected(i),
+                          ),
+                        ),
+                    ],
+            ),
           ),
         ),
       ),

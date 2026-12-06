@@ -77,8 +77,8 @@ String _formatRupeesIndian(int amount) {
   return '₹${groups.join(',')},$lastThree';
 }
 
-/// L10 — Group Members tab: header count, search, single-select filters,
-/// 3-tile summary strip, member cards, profile bottom sheet, and add member.
+/// L10 — Group Members tab: search, count-bearing filter chips, one grouped
+/// member list, profile bottom sheet, and add member.
 class L10GroupListScreen extends ConsumerStatefulWidget {
   const L10GroupListScreen({super.key});
 
@@ -167,11 +167,12 @@ class _L10GroupListScreenState extends ConsumerState<L10GroupListScreen> {
   Future<void> _openAddMemberSheet() async {
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: KuralviColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
-          top: Radius.circular(KuralviSpacing.radiusHeaderBottom),
+          top: Radius.circular(KuralviSpacing.radiusSheet),
         ),
       ),
       builder: (_) => const _AddMemberSheet(),
@@ -187,11 +188,12 @@ class _L10GroupListScreenState extends ConsumerState<L10GroupListScreen> {
   ) async {
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: KuralviColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
-          top: Radius.circular(KuralviSpacing.radiusHeaderBottom),
+          top: Radius.circular(KuralviSpacing.radiusSheet),
         ),
       ),
       builder: (_) => _MemberProfileSheet(
@@ -204,14 +206,55 @@ class _L10GroupListScreenState extends ConsumerState<L10GroupListScreen> {
     );
   }
 
+  Future<_MembersViewData>? _future;
+  int _loadedRevision = -1;
+
+  /// Leader first, then behind, then working (least progress first), then
+  /// free. Ties keep the repository order.
+  List<Member> _sorted(
+    List<Member> members,
+    Map<String, List<_MemberAssignment>> assignments,
+    Set<String> behindIds,
+  ) {
+    double progress(Member m) {
+      final list = assignments[m.id];
+      if (list == null || list.isEmpty) return 1;
+      final a = list.first.allocation;
+      return a.assigned > 0 ? a.completed / a.assigned : 0;
+    }
+
+    int rank(Member m) {
+      if (m.role == MemberRole.leader) return 0;
+      if (behindIds.contains(m.id)) return 1;
+      if ((assignments[m.id] ?? const []).isNotEmpty) return 2;
+      return 3;
+    }
+
+    final indexed = [for (var i = 0; i < members.length; i++) (i, members[i])];
+    indexed.sort((x, y) {
+      final r = rank(x.$2).compareTo(rank(y.$2));
+      if (r != 0) return r;
+      if (rank(x.$2) == 2) {
+        final p = progress(x.$2).compareTo(progress(y.$2));
+        if (p != 0) return p;
+      }
+      return x.$1.compareTo(y.$1);
+    });
+    return [for (final e in indexed) e.$2];
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = KuralviLocalizations.of(context);
     final profile = ref.watch(activeProfileProvider);
-    ref.watch(dataRevisionProvider);
+    final revision = ref.watch(dataRevisionProvider);
+    if (_future == null || revision != _loadedRevision) {
+      _loadedRevision = revision;
+      _future = _load();
+    }
 
     return FutureBuilder<_MembersViewData>(
-      future: _load(),
+      future: _future,
       builder: (context, snapshot) {
         final data = snapshot.data;
         if (data != null && data.isEmptyGroupFallback) {
@@ -259,70 +302,33 @@ class _L10GroupListScreenState extends ConsumerState<L10GroupListScreen> {
 
         final rawQuery = _searchCtrl.text.trim();
         final query = rawQuery.toLowerCase();
-        final filtered = allMembers
-            .where((m) {
-              final isWorking =
-                  (assignmentsByMember[m.id] ?? const []).isNotEmpty;
-              final isBehind = behindByMember.containsKey(m.id);
-              final passesFilter = switch (_filter) {
-                _MemberFilter.all => true,
-                _MemberFilter.working => isWorking,
-                _MemberFilter.free => !isWorking,
-                _MemberFilter.behind => isBehind,
-              };
-              if (!passesFilter) return false;
-              if (query.isEmpty) return true;
-              return m.name.toLowerCase().contains(query) ||
-                  m.skills.any((s) => s.toLowerCase().contains(query));
-            })
-            .toList(growable: false);
-
-        final textScale = MediaQuery.textScalerOf(context).scale(1);
-        final compactSummary = textScale <= 1.35;
+        final filtered = _sorted(
+          allMembers
+              .where((m) {
+                final isWorking =
+                    (assignmentsByMember[m.id] ?? const []).isNotEmpty;
+                final isBehind = behindByMember.containsKey(m.id);
+                final passesFilter = switch (_filter) {
+                  _MemberFilter.all => true,
+                  _MemberFilter.working => isWorking,
+                  _MemberFilter.free => !isWorking,
+                  _MemberFilter.behind => isBehind,
+                };
+                if (!passesFilter) return false;
+                if (query.isEmpty) return true;
+                return m.name.toLowerCase().contains(query) ||
+                    m.skills.any((s) => s.toLowerCase().contains(query));
+              })
+              .toList(growable: false),
+          assignmentsByMember,
+          behindByMember.keys.toSet(),
+        );
 
         return KuralviPageScaffold(
           title: 'Members',
-          titleWidget: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Members',
-                  style: KuralviTypography.title.copyWith(
-                    color: KuralviColors.onPrimary,
-                  ),
-                ),
-                const SizedBox(width: KuralviSpacing.s8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: KuralviSpacing.s8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: KuralviColors.onPrimaryMuted,
-                    borderRadius: BorderRadius.circular(
-                      KuralviSpacing.radiusPill,
-                    ),
-                  ),
-                  child: Text(
-                    '${allMembers.length}',
-                    style: KuralviTypography.label.copyWith(
-                      color: KuralviColors.onPrimary,
-                      fontWeight: FontWeight.w700,
-                      fontFeatures: const <FontFeature>[
-                        FontFeature.tabularFigures(),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
           spokenSummary:
-              '${allMembers.length} members. $workingCount working, '
-              '$freeCount free, $behindCount behind.',
+              '${allMembers.length} members. $workingCount are working, '
+              '$freeCount are free, $behindCount are behind.',
           isTabRoot: true,
           extraActions: [
             IconButton(
@@ -334,146 +340,115 @@ class _L10GroupListScreenState extends ConsumerState<L10GroupListScreen> {
                 minHeight: KuralviSpacing.minTouchTarget,
               ),
               icon: const Icon(
-                Icons.add_rounded,
+                Icons.person_add_alt_1_rounded,
                 color: KuralviColors.onPrimary,
               ),
             ),
           ],
-          body: ListView(
-            padding: kuralviScreenPadding(context),
-            children: [
-              TextField(
-                key: const Key('l10_search_field'),
-                controller: _searchCtrl,
-                onChanged: (_) => setState(() {}),
-                decoration: InputDecoration(
-                  filled: true,
-                  fillColor: KuralviColors.surface,
-                  prefixIcon: const Icon(Icons.search_rounded),
+          body: RefreshIndicator(
+            color: KuralviColors.primary,
+            onRefresh: () async {
+              setState(() => _future = _load());
+              await _future;
+            },
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: kuralviScreenPadding(context),
+              children: [
+                SearchBar(
+                  key: const Key('l10_search_field'),
+                  controller: _searchCtrl,
                   hintText: 'Search name or skill',
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(
-                      KuralviSpacing.radiusInput,
-                    ),
-                    borderSide: const BorderSide(color: KuralviColors.border),
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(
-                      KuralviSpacing.radiusInput,
-                    ),
-                    borderSide: const BorderSide(color: KuralviColors.border),
+                  leading: const Icon(Icons.search_rounded),
+                  onChanged: (_) => setState(() {}),
+                ),
+                const SizedBox(height: KuralviSpacing.s12),
+                // Filters carry the counts, so there are no summary tiles.
+                SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: Row(
+                    children: [
+                      for (final entry in <(_MemberFilter, String, int)>[
+                        (_MemberFilter.all, 'All', allMembers.length),
+                        (_MemberFilter.working, 'Working', workingCount),
+                        (_MemberFilter.free, 'Free', freeCount),
+                        (_MemberFilter.behind, 'Behind', behindCount),
+                      ]) ...[
+                        FilterChip(
+                          key: Key('l10_filter_${entry.$1.name}'),
+                          selected: _filter == entry.$1,
+                          showCheckmark: true,
+                          label: Text('${entry.$2} ${entry.$3}'),
+                          onSelected: (_) => setState(() => _filter = entry.$1),
+                        ),
+                        const SizedBox(width: KuralviSpacing.s8),
+                      ],
+                    ],
                   ),
                 ),
-              ),
-              const SizedBox(height: KuralviSpacing.s12),
-
-              // Single-select filter chips row
-              Wrap(
-                spacing: KuralviSpacing.s8,
-                runSpacing: KuralviSpacing.s8,
-                children: [
-                  _FilterPill(
-                    label: 'All',
-                    selected: _filter == _MemberFilter.all,
-                    onTap: () => setState(() => _filter = _MemberFilter.all),
-                  ),
-                  _FilterPill(
-                    label: 'Working now',
-                    selected: _filter == _MemberFilter.working,
-                    onTap: () =>
-                        setState(() => _filter = _MemberFilter.working),
-                  ),
-                  _FilterPill(
-                    label: 'Free',
-                    selected: _filter == _MemberFilter.free,
-                    onTap: () => setState(() => _filter = _MemberFilter.free),
-                  ),
-                  _FilterPill(
-                    label: 'Behind',
-                    selected: _filter == _MemberFilter.behind,
-                    onTap: () => setState(() => _filter = _MemberFilter.behind),
-                  ),
-                ],
-              ),
-              const SizedBox(height: KuralviSpacing.s12),
-
-              // 3 mini StatTiles summary strip
-              if (compactSummary)
-                Row(
-                  children: [
-                    Expanded(
-                      child: _MiniStatTile(
-                        label: '$workingCount working',
-                        tint: KuralviColors.tintMint,
+                const SizedBox(height: KuralviSpacing.s16),
+                if (snapshot.hasError)
+                  const EmptyState(
+                    icon: Icons.cloud_off_rounded,
+                    title: "Couldn't load members",
+                    hint: 'Pull down to try again.',
+                  )
+                else if (data == null)
+                  const SkeletonRows(rows: 4)
+                else if (filtered.isEmpty)
+                  EmptyState(
+                    icon: Icons.person_search_rounded,
+                    title: rawQuery.isNotEmpty
+                        ? "No member named '$rawQuery'."
+                        : 'No members match this filter',
+                    hint: rawQuery.isNotEmpty
+                        ? 'Check the spelling or add her.'
+                        : 'Try a different filter.',
+                    actionLabel: rawQuery.isNotEmpty ? 'Add member' : null,
+                    onAction: rawQuery.isNotEmpty
+                        ? () => unawaited(_openAddMemberSheet())
+                        : null,
+                  )
+                else
+                  Material(
+                    color: KuralviColors.surface,
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(
+                        KuralviSpacing.radiusCard,
                       ),
+                      side: const BorderSide(color: KuralviColors.border),
                     ),
-                    const SizedBox(width: KuralviSpacing.s8),
-                    Expanded(
-                      child: _MiniStatTile(
-                        label: '$freeCount free',
-                        tint: KuralviColors.tintSky,
-                      ),
-                    ),
-                    const SizedBox(width: KuralviSpacing.s8),
-                    Expanded(
-                      child: _MiniStatTile(
-                        label: '$behindCount behind',
-                        tint: KuralviColors.tintPeach,
-                      ),
-                    ),
-                  ],
-                )
-              else
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _MiniStatTile(
-                      label: '$workingCount working',
-                      tint: KuralviColors.tintMint,
-                    ),
-                    const SizedBox(height: KuralviSpacing.s8),
-                    _MiniStatTile(
-                      label: '$freeCount free',
-                      tint: KuralviColors.tintSky,
-                    ),
-                    const SizedBox(height: KuralviSpacing.s8),
-                    _MiniStatTile(
-                      label: '$behindCount behind',
-                      tint: KuralviColors.tintPeach,
-                    ),
-                  ],
-                ),
-              const SizedBox(height: KuralviSpacing.s12),
-
-              if (data != null && filtered.isEmpty)
-                EmptyState(
-                  icon: Icons.person_search_rounded,
-                  title: rawQuery.isNotEmpty
-                      ? 'No member named ‘$rawQuery’'
-                      : 'No members match this filter',
-                  hint: 'Try a different name, skill, or filter.',
-                )
-              else
-                for (final member in filtered)
-                  _MemberRowCard(
-                    member: member,
-                    assignments:
-                        assignmentsByMember[member.id] ??
-                        const <_MemberAssignment>[],
-                    isBehind: behindByMember.containsKey(member.id),
-                    onTap: () => unawaited(
-                      _openProfileSheet(
-                        member,
-                        assignmentsByMember[member.id] ??
-                            const <_MemberAssignment>[],
-                        data?.earningsByMember[member.id] ?? 0,
-                        data?.reportsByMember[member.id] ??
-                            const <ProgressReport>[],
-                        data?.activeOrderIds ?? const <String>[],
-                      ),
+                    clipBehavior: Clip.antiAlias,
+                    child: Column(
+                      children: [
+                        for (var i = 0; i < filtered.length; i++) ...[
+                          if (i > 0) const Divider(height: 1, indent: 72),
+                          _MemberRow(
+                            member: filtered[i],
+                            assignments:
+                                assignmentsByMember[filtered[i].id] ??
+                                const <_MemberAssignment>[],
+                            isBehind: behindByMember.containsKey(
+                              filtered[i].id,
+                            ),
+                            onTap: () => unawaited(
+                              _openProfileSheet(
+                                filtered[i],
+                                assignmentsByMember[filtered[i].id] ??
+                                    const <_MemberAssignment>[],
+                                data.earningsByMember[filtered[i].id] ?? 0,
+                                data.reportsByMember[filtered[i].id] ??
+                                    const <ProgressReport>[],
+                                data.activeOrderIds,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ),
-            ],
+              ],
+            ),
           ),
         );
       },
@@ -481,87 +456,12 @@ class _L10GroupListScreenState extends ConsumerState<L10GroupListScreen> {
   }
 }
 
-class _FilterPill extends StatelessWidget {
-  const _FilterPill({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
+String _capitalize(String s) =>
+    s.isEmpty ? s : '${s[0].toUpperCase()}${s.substring(1)}';
 
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: selected ? KuralviColors.primaryLight : KuralviColors.surface,
-      borderRadius: BorderRadius.circular(KuralviSpacing.radiusPill),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(KuralviSpacing.radiusPill),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 40),
-          padding: const EdgeInsets.symmetric(
-            horizontal: KuralviSpacing.s16,
-            vertical: KuralviSpacing.s8,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(KuralviSpacing.radiusPill),
-            border: Border.all(
-              color: selected ? KuralviColors.primary : KuralviColors.border,
-            ),
-          ),
-          child: Text(
-            label,
-            style: KuralviTypography.label.copyWith(
-              color: selected
-                  ? KuralviColors.primary
-                  : KuralviColors.textSecondary,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _MiniStatTile extends StatelessWidget {
-  const _MiniStatTile({required this.label, required this.tint});
-
-  final String label;
-  final Color tint;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: KuralviSpacing.s12,
-        vertical: KuralviSpacing.s12,
-      ),
-      decoration: BoxDecoration(
-        color: tint,
-        borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
-        border: Border.all(color: KuralviColors.border),
-      ),
-      child: Text(
-        label,
-        textAlign: TextAlign.center,
-        maxLines: 2,
-        overflow: TextOverflow.ellipsis,
-        style: KuralviTypography.label.copyWith(
-          color: KuralviColors.textPrimary,
-          fontWeight: FontWeight.w700,
-          fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-        ),
-      ),
-    );
-  }
-}
-
-class _MemberRowCard extends StatelessWidget {
-  const _MemberRowCard({
+/// One row of the grouped member list (min height 72, 3 lines max).
+class _MemberRow extends StatelessWidget {
+  const _MemberRow({
     required this.member,
     required this.assignments,
     required this.isBehind,
@@ -575,6 +475,7 @@ class _MemberRowCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final status = KuralviStatus.of(context);
     final isLeader = member.role == MemberRole.leader;
     final primary = assignments.isNotEmpty ? assignments.first : null;
     final primaryFrac = primary != null && primary.allocation.assigned > 0
@@ -583,17 +484,31 @@ class _MemberRowCard extends StatelessWidget {
             1.0,
           )
         : 0.0;
+    final skills = member.skills.map(_capitalize).join(', ');
+    final stateWord = primary == null
+        ? 'free'
+        : (isBehind ? 'behind' : 'working');
+    final workText = primary == null
+        ? ''
+        : ', ${primary.allocation.completed} of '
+              '${primary.allocation.assigned}';
 
-    return Padding(
-      padding: const EdgeInsets.only(bottom: KuralviSpacing.s12),
-      child: SectionCard(
-        padding: EdgeInsets.zero,
-        child: InkWell(
-          key: Key('l10_member_${member.id}'),
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
+    return Semantics(
+      button: true,
+      label:
+          '${member.name}${isLeader ? ', leader' : ''}, $skills, '
+          '$stateWord$workText',
+      excludeSemantics: true,
+      child: InkWell(
+        key: Key('l10_member_${member.id}'),
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 72),
           child: Padding(
-            padding: const EdgeInsets.all(KuralviSpacing.s16),
+            padding: const EdgeInsets.symmetric(
+              horizontal: KuralviSpacing.s16,
+              vertical: KuralviSpacing.s12,
+            ),
             child: Row(
               children: [
                 MemberAvatar(name: member.name),
@@ -603,72 +518,26 @@ class _MemberRowCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Wrap(
-                        spacing: KuralviSpacing.s4,
-                        runSpacing: 2,
+                        spacing: KuralviSpacing.s8,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           Text(member.name, style: KuralviTypography.subtitle),
                           if (isLeader)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: KuralviSpacing.s8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: KuralviColors.accentLight,
-                                borderRadius: BorderRadius.circular(
-                                  KuralviSpacing.radiusPill,
-                                ),
-                              ),
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Icon(
-                                    Icons.workspace_premium_rounded,
-                                    size: 13,
-                                    color: KuralviColors.accent,
-                                  ),
-                                  const SizedBox(width: 2),
-                                  Flexible(
-                                    child: Text(
-                                      'Leader',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: KuralviTypography.caption.copyWith(
-                                        fontWeight: FontWeight.w600,
-                                      ),
-                                    ),
-                                  ),
-                                ],
+                            Text(
+                              'Leader',
+                              style: KuralviTypography.labelSm.copyWith(
+                                color: KuralviColors.primary,
                               ),
                             ),
                         ],
                       ),
-                      const SizedBox(height: KuralviSpacing.s4),
-                      Wrap(
-                        spacing: KuralviSpacing.s4,
-                        runSpacing: KuralviSpacing.s4,
-                        children: [
-                          for (final skill in member.skills)
-                            Container(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: KuralviSpacing.s8,
-                                vertical: 2,
-                              ),
-                              decoration: BoxDecoration(
-                                color: KuralviColors.background,
-                                borderRadius: BorderRadius.circular(
-                                  KuralviSpacing.radiusPill,
-                                ),
-                                border: Border.all(color: KuralviColors.border),
-                              ),
-                              child: Text(
-                                skill,
-                                style: KuralviTypography.caption,
-                              ),
-                            ),
-                        ],
-                      ),
+                      if (skills.isNotEmpty)
+                        Text(
+                          skills,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: KuralviTypography.bodyMd,
+                        ),
                     ],
                   ),
                 ),
@@ -681,15 +550,10 @@ class _MemberRowCard extends StatelessWidget {
                     children: [
                       if (primary != null) ...[
                         Text(
-                          '${primary.allocation.completed}/'
-                          '${primary.allocation.assigned} '
-                          '${_shortProductLabel(primary.order.product)}',
-                          textAlign: TextAlign.end,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: KuralviTypography.caption.copyWith(
+                          '${primary.allocation.completed} of '
+                          '${primary.allocation.assigned}',
+                          style: KuralviTypography.bodyMd.copyWith(
                             color: KuralviColors.textPrimary,
-                            fontWeight: FontWeight.w600,
                             fontFeatures: const <FontFeature>[
                               FontFeature.tabularFigures(),
                             ],
@@ -701,35 +565,30 @@ class _MemberRowCard extends StatelessWidget {
                           child: KProgressBar(
                             value: primaryFrac,
                             isBehind: isBehind,
+                            height: 6,
                           ),
                         ),
-                      ] else
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: KuralviSpacing.s12,
-                            vertical: KuralviSpacing.s4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: KuralviColors.tintMint,
-                            borderRadius: BorderRadius.circular(
-                              KuralviSpacing.radiusPill,
-                            ),
-                          ),
-                          child: Text(
-                            'Free',
-                            style: KuralviTypography.caption.copyWith(
-                              color: KuralviColors.success,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      if (isBehind) ...[
                         const SizedBox(height: KuralviSpacing.s4),
-                        const StatusPill(
-                          variant: StatusPillVariant.behind,
-                          label: 'Behind',
+                        Text(
+                          _shortProductLabel(primary.order.product),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: KuralviTypography.caption,
                         ),
-                      ],
+                        if (isBehind) ...[
+                          const SizedBox(height: KuralviSpacing.s4),
+                          const StatusPill(
+                            variant: StatusPillVariant.behind,
+                            label: 'Behind',
+                          ),
+                        ],
+                      ] else
+                        Text(
+                          'Free',
+                          style: KuralviTypography.subtitle.copyWith(
+                            color: status.paidText,
+                          ),
+                        ),
                     ],
                   ),
                 ),

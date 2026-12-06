@@ -33,6 +33,7 @@ import 'package:kuralvi_mobile/features/member/m08_dispute_screen.dart';
 import 'package:kuralvi_mobile/features/member/m09_agree_payout_screen.dart';
 import 'package:kuralvi_mobile/features/member/m10_messages_screen.dart';
 import 'package:kuralvi_mobile/features/member/m11_records_screen.dart';
+import 'package:kuralvi_mobile/features/member/m12_me_screen.dart';
 import 'package:kuralvi_mobile/features/shared/m05_voice_capture_modal.dart';
 import 'package:kuralvi_mobile/features/shared/offline_info_screen.dart';
 import 'package:kuralvi_mobile/features/shared/s01_language_screen.dart';
@@ -131,78 +132,52 @@ GoRouter createKuralviRouter(WidgetRef ref, {String initialLocation = '/s01'}) {
       ),
       GoRoute(path: '/m/records', builder: (_, __) => const M11RecordsScreen()),
 
-      // Member shell: Home, My Work, [mic], Earnings, Messages
-      StatefulShellRoute.indexedStack(
-        builder: (context, state, navigationShell) =>
-            MemberShell(navigationShell: navigationShell),
-        branches: [
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/m/home',
-                builder: (_, __) => const M03HomeScreen(),
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/m/work',
-                builder: (_, __) => const M05MyWorkScreen(),
-                routes: [
-                  GoRoute(
-                    path: 'report',
-                    builder: (_, __) => const M04ReportProgressScreen(),
-                  ),
-                  GoRoute(
-                    path: ':orderId/report',
-                    builder: (_, state) => M04ReportProgressScreen(
-                      orderId: state.pathParameters['orderId'],
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/m/earnings',
-                builder: (_, __) => const M06MyEarningsScreen(),
-                routes: [
-                  GoRoute(
-                    path: ':lineId',
-                    builder: (_, state) => M07WhyAmountScreen(
-                      lineId: state.pathParameters['lineId'],
-                    ),
-                    routes: [
-                      GoRoute(
-                        path: 'dispute',
-                        builder: (_, state) => M08DisputeScreen(
-                          lineId: state.pathParameters['lineId'],
-                        ),
-                      ),
-                    ],
-                  ),
-                  GoRoute(
-                    path: ':ledgerId/agree',
-                    builder: (_, state) => M09AgreePayoutScreen(
-                      ledgerId: state.pathParameters['ledgerId'],
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: '/m/messages',
-                builder: (_, __) => const M10MessagesScreen(),
-              ),
-            ],
-          ),
-        ],
+      // Member hub-and-spoke: Home, and every other screen is a plain push
+      // that goes straight back to Home (max depth 2). No shell, no bottom
+      // bar, no drawer.
+      GoRoute(path: '/m/home', builder: (_, __) => const M03HomeScreen()),
+      GoRoute(path: '/m/me', builder: (_, __) => const M12MeScreen()),
+      GoRoute(path: '/m/work', builder: (_, __) => const M05MyWorkScreen()),
+      GoRoute(
+        path: '/m/work/report',
+        builder: (_, state) => M04ReportProgressScreen(
+          autoListen: state.uri.queryParameters['listen'] == '1',
+        ),
+      ),
+      GoRoute(
+        path: '/m/work/:orderId/report',
+        builder: (_, state) => M04ReportProgressScreen(
+          orderId: state.pathParameters['orderId'],
+          autoListen: state.uri.queryParameters['listen'] == '1',
+        ),
+      ),
+      GoRoute(
+        path: '/m/earnings',
+        builder: (_, __) => const M06MyEarningsScreen(),
+      ),
+      GoRoute(
+        path: '/m/earnings/:lineId',
+        builder: (_, state) =>
+            M07WhyAmountScreen(lineId: state.pathParameters['lineId']),
+      ),
+      GoRoute(
+        path: '/m/earnings/:lineId/dispute',
+        builder: (_, state) =>
+            M08DisputeScreen(lineId: state.pathParameters['lineId']),
+      ),
+      GoRoute(
+        path: '/m/earnings/:ledgerId/agree',
+        builder: (_, state) =>
+            M09AgreePayoutScreen(ledgerId: state.pathParameters['ledgerId']),
+      ),
+      GoRoute(
+        path: '/m/messages',
+        builder: (_, __) => const M10MessagesScreen(),
+      ),
+      GoRoute(
+        path: '/m/messages/:id',
+        builder: (_, state) =>
+            M10MessageDetailScreen(messageId: state.pathParameters['id']!),
       ),
 
       // Leader fullscreen intake & standalone routes
@@ -318,7 +293,10 @@ GoRouter createKuralviRouter(WidgetRef ref, {String initialLocation = '/s01'}) {
             routes: [
               GoRoute(
                 path: '/l/payments',
-                builder: (_, __) => const L19PaymentsScreen(),
+                builder: (_, state) => L19PaymentsScreen(
+                  initialTab: state.uri.queryParameters['tab'],
+                  initialFilter: state.uri.queryParameters['filter'],
+                ),
               ),
             ],
           ),

@@ -15,6 +15,7 @@ import 'package:kuralvi_mobile/features/leader/order_detail/progress_math.dart';
 import 'package:kuralvi_mobile/features/leader/order_detail/progress_tab.dart';
 import 'package:kuralvi_mobile/theme/kuralvi_theme.dart';
 import 'package:kuralvi_mobile/widgets/kuralvi_widgets.dart';
+import 'package:kuralvi_mobile/widgets/leader_ui_chrome.dart';
 
 enum OrderDetailTab { allocation, progress, details }
 
@@ -119,6 +120,7 @@ class _RepoOrderDetailViewState extends ConsumerState<RepoOrderDetailView> {
 
     final picked = await showModalBottomSheet<String>(
       context: context,
+      useRootNavigator: true,
       backgroundColor: KuralviColors.surface,
       builder: (sheetCtx) => SafeArea(
         child: ListView(
@@ -335,9 +337,10 @@ class _RepoOrderDetailViewState extends ConsumerState<RepoOrderDetailView> {
     );
 
     return Scaffold(
-      backgroundColor: KuralviColors.background,
+      backgroundColor: KuralviColors.primary,
       appBar: KuralviHeader(
         title: order.id,
+        extraBottomPadding: 6,
         showBack: true,
         onBackPressed: _back,
         extraActions: [
@@ -365,38 +368,42 @@ class _RepoOrderDetailViewState extends ConsumerState<RepoOrderDetailView> {
           ),
         ],
       ),
-      body: Column(
-        children: [
-          if (!ref.watch(onlineConnectivityProvider))
-            OfflineBanner(onTap: () => context.push('/offline')),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(KuralviSpacing.screenPadding),
-              children: [
-                OrderSummaryCard(
-                  order: order,
-                  daysLeft: daysLeft,
-                  status: status,
-                ),
-                const SizedBox(height: KuralviSpacing.s12),
-                SegmentedTabs<OrderDetailTab>(
-                  selected: _tab,
-                  onChanged: (t) => setState(() => _tab = t),
-                  items: const [
-                    SegmentedTabItem(
-                      value: OrderDetailTab.allocation,
-                      label: 'Allocation',
+      body: ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        child: Material(
+          color: KuralviColors.surface,
+          child: Column(
+            children: [
+              if (!ref.watch(onlineConnectivityProvider))
+                OfflineBanner(onTap: () => context.push('/offline')),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(KuralviSpacing.screenPadding),
+                  children: [
+                    OrderSummaryCard(
+                      order: order,
+                      daysLeft: daysLeft,
+                      status: status,
                     ),
-                    SegmentedTabItem(
-                      value: OrderDetailTab.progress,
-                      label: 'Progress',
+                    const SizedBox(height: KuralviSpacing.s12),
+                    KuralviUnderlineTabs<OrderDetailTab>(
+                      selected: _tab,
+                      onChanged: (t) => setState(() => _tab = t),
+                      items: const [
+                        KuralviUnderlineTabItem(
+                          value: OrderDetailTab.allocation,
+                          label: 'Allocation',
+                        ),
+                        KuralviUnderlineTabItem(
+                          value: OrderDetailTab.progress,
+                          label: 'Progress',
+                        ),
+                        KuralviUnderlineTabItem(
+                          value: OrderDetailTab.details,
+                          label: 'Details',
+                        ),
+                      ],
                     ),
-                    SegmentedTabItem(
-                      value: OrderDetailTab.details,
-                      label: 'Details',
-                    ),
-                  ],
-                ),
                 const SizedBox(height: KuralviSpacing.s12),
                 switch (_tab) {
                   OrderDetailTab.allocation => AllocationTab(
@@ -437,6 +444,8 @@ class _RepoOrderDetailViewState extends ConsumerState<RepoOrderDetailView> {
             ),
           ),
         ],
+      ),
+        ),
       ),
       bottomNavigationBar: _tab == OrderDetailTab.allocation && !completed
           ? _StickyBar(

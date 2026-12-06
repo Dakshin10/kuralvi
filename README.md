@@ -144,7 +144,7 @@ flutter run -d <android-device> -t apps/mobile/lib/main.dart
 ```bash
 cd apps/dashboard_web
 npm install
-npm run dev
+npm run dev![alt text](image.png)
 npm run typecheck && npm run lint && npm test && npm run build
 ```
 

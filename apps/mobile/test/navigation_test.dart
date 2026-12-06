@@ -33,6 +33,7 @@ import 'package:kuralvi_mobile/features/member/m08_dispute_screen.dart';
 import 'package:kuralvi_mobile/features/member/m09_agree_payout_screen.dart';
 import 'package:kuralvi_mobile/features/member/m10_messages_screen.dart';
 import 'package:kuralvi_mobile/features/member/m11_records_screen.dart';
+import 'package:kuralvi_mobile/features/member/m12_me_screen.dart';
 import 'package:kuralvi_mobile/features/shared/m05_voice_capture_modal.dart';
 import 'package:kuralvi_mobile/features/shared/s01_language_screen.dart';
 import 'package:kuralvi_mobile/features/shared/s02_join_create_screen.dart';
@@ -53,7 +54,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(
-        find.text('Choose your language / மொழியைத் தேர்ந்தெடுங்கள்'),
+        find.text('Choose your language'),
         findsOneWidget,
       );
       expect(find.text('Kuralvi'), findsOneWidget);
@@ -124,6 +125,12 @@ void main() {
         normalizeKuralviDeepLink(Uri.parse('kuralvi://m/earnings')),
         equals('/m/earnings'),
       );
+      expect(
+        normalizeKuralviDeepLink(
+          Uri.parse('kuralvi://m/messages/msg_meena_paid'),
+        ),
+        equals('/m/messages/msg_meena_paid'),
+      );
     });
 
     test('voice navigation global intents', () {
@@ -187,6 +194,8 @@ void main() {
         ('/m/earnings/ln_1/dispute', M08DisputeScreen),
         ('/m/earnings/led_1/agree', M09AgreePayoutScreen),
         ('/m/messages', M10MessagesScreen),
+        ('/m/messages/msg_meena_paid', M10MessageDetailScreen),
+        ('/m/me', M12MeScreen),
         ('/m/records', M11RecordsScreen),
       ];
 
@@ -261,13 +270,13 @@ void main() {
       }
     });
 
-    testWidgets('centre FAB shows on /m/home and not on report progress', (
+    testWidgets('no centre FAB on /m/home; report progress has its own orb', (
       tester,
     ) async {
       await tester.binding.setSurfaceSize(const Size(360, 800));
       addTearDown(() => tester.binding.setSurfaceSize(null));
 
-      // Centre VoiceOrb FAB visible on /m/home, hidden on report progress
+      // Member side has no centre mic; only Report Progress shows an orb
       await tester.pumpWidget(
         const ProviderScope(
           key: ValueKey('fab_home_scope'),
@@ -278,7 +287,7 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.byType(VoiceOrb), findsOneWidget);
+      expect(find.byType(VoiceOrb), findsNothing);
 
       await tester.pumpWidget(
         const ProviderScope(

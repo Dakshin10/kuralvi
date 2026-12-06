@@ -11,9 +11,14 @@ class SectionCard extends StatelessWidget {
     this.actionLabel,
     this.onActionTap,
     this.onTap,
+    this.elevated = false,
     this.padding = const EdgeInsets.all(KuralviSpacing.s16),
     super.key,
   });
+
+  /// level1 shadow. Only the one hero card per screen sets this; every
+  /// other surface is level0 (hairline border, no shadow).
+  final bool elevated;
 
   final Widget child;
   final String? title;
@@ -30,7 +35,7 @@ class SectionCard extends StatelessWidget {
       width: double.infinity,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
-        boxShadow: KuralviSpacing.cardShadow,
+        boxShadow: elevated ? KuralviSpacing.cardShadow : null,
       ),
       child: Material(
         color: KuralviColors.surface,

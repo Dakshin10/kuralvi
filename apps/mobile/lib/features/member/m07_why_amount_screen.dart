@@ -10,6 +10,7 @@ import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/shells.dart';
 import 'package:kuralvi_mobile/core/db/kuralvi_database.dart';
 import 'package:kuralvi_mobile/core/repositories/role_scoped_repository.dart';
+import 'package:kuralvi_mobile/features/member/member_comfort.dart';
 import 'package:kuralvi_ui/kuralvi_ui.dart';
 
 /// M07 — Why This Amount? (`docs/12` M07, `FR-08`).
@@ -138,13 +139,13 @@ class _M07WhyAmountScreenState extends ConsumerState<M07WhyAmountScreen> {
                     Card(
                       child: ListTile(
                         title: Text(
-                          '${ln.kind.toUpperCase()} · '
+                          '${_kindLabel(ln.kind, isTa: isTa)} · '
                           '₹${ln.amountPaise ~/ 100}',
                           style: KuralviTypography.title,
                         ),
                         subtitle: Text(
                           isTa ? ln.explanationTa : ln.explanationEn,
-                          style: KuralviTypography.body,
+                          style: memberBody16,
                         ),
                         trailing: ReadAloudButton(
                           onPressed: () => unawaited(
@@ -175,16 +176,21 @@ class _M07WhyAmountScreenState extends ConsumerState<M07WhyAmountScreen> {
                     ),
                   ),
                   const SizedBox(height: KuralviSpacing.s12),
-                  OutlinedButton.icon(
+                  OutlinedButton(
                     key: const Key('m07_hear_simple_btn'),
+                    style: OutlinedButton.styleFrom(
+                      minimumSize: const Size(double.infinity, 56),
+                    ),
                     onPressed: _loadingExplain
                         ? null
                         : () => unawaited(
                             _explainInSimpleWords(mainLine, isTa: isTa),
                           ),
-                    icon: const Icon(Icons.record_voice_over_outlined),
-                    label: Text(
-                      _loadingExplain ? 'Loading...' : 'Hear in simple words',
+                    child: memberButtonChild(
+                      icon: Icons.record_voice_over_outlined,
+                      label: _loadingExplain
+                          ? 'Loading...'
+                          : 'Hear in simple words',
                     ),
                   ),
                   if (_simpleText case final text?) ...[
@@ -203,12 +209,14 @@ class _M07WhyAmountScreenState extends ConsumerState<M07WhyAmountScreen> {
                                 if (_isAiExplanation)
                                   const StatusPill(
                                     key: Key('m07_ai_explanation_badge'),
+                                    fontSize: 14,
                                     variant: StatusPillVariant.done,
                                     label: 'AI explanation',
                                   ),
                                 if (_usedOfflineFallback)
                                   StatusPill(
                                     key: const Key('m07_local_fallback_badge'),
+                                    fontSize: 14,
                                     variant: StatusPillVariant.pending,
                                     label: isTa
                                         ? 'சாதன விளக்கம்'
@@ -227,9 +235,12 @@ class _M07WhyAmountScreenState extends ConsumerState<M07WhyAmountScreen> {
                   if (widget.lineId != null)
                     FilledButton.tonalIcon(
                       key: const Key('m07_wrong_btn'),
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size(double.infinity, 56),
+                      ),
                       onPressed: () =>
-                          context.go('/m/earnings/${widget.lineId}/dispute'),
-                      icon: const Icon(Icons.report_problem_outlined),
+                          context.push('/m/earnings/${widget.lineId}/dispute'),
+                      icon: const Icon(Icons.help_outline_rounded),
                       label: const Text('This is wrong'),
                     ),
                 ],
@@ -239,5 +250,17 @@ class _M07WhyAmountScreenState extends ConsumerState<M07WhyAmountScreen> {
         );
       },
     );
+  }
+
+  static String _kindLabel(String kind, {required bool isTa}) {
+    if (isTa) {
+      return switch (kind) {
+        'earning' => 'வருமானம்',
+        'deduction' => 'கழிவு',
+        _ => kind,
+      };
+    }
+    if (kind.isEmpty) return kind;
+    return '${kind[0].toUpperCase()}${kind.substring(1)}';
   }
 }

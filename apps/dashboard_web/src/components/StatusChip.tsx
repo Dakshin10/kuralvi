@@ -22,7 +22,10 @@ export type StatusKind =
   | 'pending'
   | 'ok'
   | 'thin'
-  | 'loss';
+  | 'loss'
+  | 'new'
+  | 'dueSoon'
+  | 'delivered';
 
 interface StatusStyle {
   bg: string;
@@ -110,6 +113,24 @@ const STYLES: Record<StatusKind, StatusStyle> = {
     defaultLabel: 'Loss (LOSS)',
     icon: <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />,
   },
+  new: {
+    bg: 'var(--info-100)',
+    fg: 'var(--info-500)',
+    defaultLabel: 'New',
+    icon: <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />,
+  },
+  dueSoon: {
+    bg: 'var(--warning-100)',
+    fg: 'var(--warning-500)',
+    defaultLabel: 'Due soon',
+    icon: <Clock className="h-3.5 w-3.5" aria-hidden="true" />,
+  },
+  delivered: {
+    bg: 'var(--tile-lilac)',
+    fg: 'var(--tile-lilac-fg)',
+    defaultLabel: 'Delivered',
+    icon: <PackageCheck className="h-3.5 w-3.5" aria-hidden="true" />,
+  },
 };
 
 export interface StatusChipProps {
@@ -123,7 +144,7 @@ export function StatusChip({ kind, label, 'data-testid': testId }: StatusChipPro
   return (
     <span
       data-testid={testId}
-      className="inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-xs font-bold whitespace-nowrap"
+      className="k-chip"
       style={{ backgroundColor: s.bg, color: s.fg }}
     >
       {s.icon}

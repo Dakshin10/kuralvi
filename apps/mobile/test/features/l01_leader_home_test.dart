@@ -98,70 +98,88 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // GreetingCard content + header + legacy removals
+        // Brand header + warm cream greeting card + legacy removals
         expect(find.byType(L01LeaderHomeScreen), findsOneWidget);
+        expect(find.text('Kuralvi'), findsOneWidget);
+        expect(find.byKey(const Key('l01_greeting_card')), findsOneWidget);
         expect(find.text('Vanakkam, Kavitha! 👋'), findsOneWidget);
-        expect(find.text('Group Leader · Mullai SHG'), findsOneWidget);
-        expect(find.text('Perur, Coimbatore'), findsOneWidget);
+        expect(find.text('Mullai SHG'), findsOneWidget);
+        expect(find.text('Perur, Tamil Nadu'), findsOneWidget);
+        expect(find.byType(GreetingCard), findsNothing);
         expect(find.textContaining('Roadmap Modules'), findsNothing);
         expect(find.text('Demo Simulation Menu (Debug)'), findsNothing);
-        expect(find.text('Offline mode — voice still works'), findsNothing);
         expect(find.byType(OfflineBanner), findsNothing);
 
-        // GreetingCard overlaps header bottom by 24px
-        final headerBox = tester.getRect(find.byType(KuralviHeader));
-        final greetingBox = tester.getRect(find.byType(GreetingCard));
-        expect(headerBox.bottom - greetingBox.top, closeTo(24, 1));
-
-        // 2x2 StatTiles with exact seed values and danger color on payouts > 0
-        expect(find.text('2'), findsOneWidget);
-        expect(find.text('15'), findsOneWidget);
+        // Priority money card + 3-up compact metric strip
+        expect(find.byKey(const Key('l01_pay_members')), findsOneWidget);
+        expect(find.text('Pending Payments'), findsOneWidget);
         expect(find.text('₹10,190'), findsOneWidget);
-        expect(find.text('₹36,000'), findsOneWidget);
         final payoutText = tester.widget<Text>(find.text('₹10,190'));
         expect(payoutText.style?.color, KuralviColors.danger);
+        expect(find.byKey(const Key('l01_stat_active_orders')), findsOneWidget);
+        expect(find.text('Active orders'), findsWidgets);
+        expect(find.byKey(const Key('l01_stat_members')), findsOneWidget);
+        expect(find.text('Total members'), findsOneWidget);
+        expect(find.byKey(const Key('l01_stat_revenue')), findsOneWidget);
+        expect(find.text('Revenue'), findsOneWidget);
+        expect(find.text('₹36,000'), findsOneWidget);
+
+        // Speak to your SHG Assistant hero card
+        expect(find.byKey(const Key('l01_voice_hero_card')), findsOneWidget);
+        expect(find.text('Speak to your SHG Assistant'), findsOneWidget);
+
+        // 5-tab bottom bar (Home, Orders, Members, Payments, More)
+        expect(find.text('More'), findsOneWidget);
 
         // Needs you alert for Selvi P.
-        expect(find.text('Needs you'), findsOneWidget);
+        await tester.scrollUntilVisible(
+          find.byKey(const Key('l01_needs_you_alert')),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(find.textContaining('Needs you'), findsOneWidget);
         expect(
-          find.text('Selvi P. is behind by 20 bags on Jute Bags'),
+          find.text('Selvi P. is 20 bags behind on Jute Bags'),
           findsOneWidget,
         );
-        expect(find.text('View suggestion'), findsOneWidget);
+        expect(find.text('Review'), findsAtLeastNWidgets(1));
 
         // Speaker button speaks expected summary
         await tester.tap(find.byType(ReadAloudButton));
         await tester.pump();
         expect(
           ttsDriver.spoken.last,
-          '2 active orders. ₹10,190 to pay. Selvi is behind by 20 bags.',
+          'Selvi needs help with 20 bags. You owe 6 members 10,190 rupees. '
+          '2 orders are active.',
         );
-
-        // Scroll to inspect voice hero, active orders, quick actions, activity
-        await tester.scrollUntilVisible(
-          find.byKey(const Key('l01_voice_hero_card')),
-          200,
-          scrollable: find.byType(Scrollable).first,
-        );
-        expect(find.text('Speak to your SHG Assistant'), findsOneWidget);
 
         await tester.scrollUntilVisible(
           find.byKey(const Key('l01_order_ORD-0109')),
           200,
           scrollable: find.byType(Scrollable).first,
         );
-        expect(find.textContaining('205 / 500 · 41%'), findsOneWidget);
-        expect(find.textContaining('24 / 200 · 12%'), findsOneWidget);
+        expect(
+          find.textContaining(
+            '205 of 500 bags, 10 days left',
+            skipOffstage: false,
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.textContaining('24 of 200', skipOffstage: false),
+          findsOneWidget,
+        );
 
         await tester.scrollUntilVisible(
           find.byKey(const Key('l01_qa_announce')),
           200,
           scrollable: find.byType(Scrollable).first,
         );
-        expect(find.text('New Order'), findsOneWidget);
-        expect(find.text('Allocate Work'), findsOneWidget);
-        expect(find.text('Record Payment'), findsOneWidget);
-        expect(find.text('Announcement'), findsOneWidget);
+        expect(find.text('New Order'), findsNothing);
+        expect(find.text('Assign work'), findsOneWidget);
+        expect(find.text('Record payment'), findsOneWidget);
+        expect(find.text('Send announcement'), findsOneWidget);
+        expect(find.text('Record for a member'), findsOneWidget);
 
         await tester.scrollUntilVisible(
           find.text('ORD-0109 created by voice'),
@@ -171,9 +189,9 @@ void main() {
         expect(find.text('Kalyani reported 10 bags'), findsOneWidget);
         expect(find.text('Payment ₹4,200 to Meena'), findsOneWidget);
         expect(find.text('ORD-0109 created by voice'), findsOneWidget);
-        expect(find.text('5h ago'), findsOneWidget);
-        expect(find.text('2d ago'), findsOneWidget);
-        expect(find.text('3d ago'), findsOneWidget);
+        expect(find.text('5 h ago'), findsOneWidget);
+        expect(find.text('2 d ago'), findsOneWidget);
+        expect(find.text('3 d ago'), findsOneWidget);
       },
     );
 
@@ -204,6 +222,38 @@ void main() {
 
       expect(find.byType(OfflineBanner), findsOneWidget);
 
+      // 5 bottom tabs visible
+      expect(find.text('Home'), findsOneWidget);
+      expect(find.text('Orders'), findsOneWidget);
+      expect(find.text('Members'), findsOneWidget);
+      expect(find.text('Payments'), findsOneWidget);
+      expect(find.text('More'), findsOneWidget);
+
+      // Voice hero -> Voice Intake
+      await tester.tap(find.byKey(const Key('l01_voice_hero_card')));
+      await tester.pumpAndSettle();
+      expect(find.byType(L02VoiceIntakeScreen), findsOneWidget);
+      tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+      await tester.pumpAndSettle();
+
+      // Review opens the Progress tab of the delayed order
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('l01_needs_you_alert')),
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await Scrollable.ensureVisible(
+        tester.element(find.text('Review').first),
+        alignment: 0.5,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Review').first);
+      await tester.pumpAndSettle();
+      expect(find.byType(L06OrderDetailScreen), findsOneWidget);
+      expect(find.textContaining('Jute Bags'), findsAtLeastNWidgets(1));
+      tester.state<NavigatorState>(find.byType(Navigator).last).pop();
+      await tester.pumpAndSettle();
+
       // Bell opens Announcements
       await tester.tap(find.byIcon(Icons.notifications_none_rounded));
       await tester.pumpAndSettle();
@@ -211,40 +261,25 @@ void main() {
       tester.state<NavigatorState>(find.byType(Navigator).last).pop();
       await tester.pumpAndSettle();
 
-      // Pending payouts tile navigates to Payments tab
-      await tester.ensureVisible(
-        find.byKey(const Key('l01_stat_pending_payouts')),
+      // Pending Payments tile opens the Payments tab filtered to Due
+      await tester.scrollUntilVisible(
+        find.byKey(const Key('l01_pay_members')),
+        -200,
+        scrollable: find.byType(Scrollable).first,
       );
-      await tester.tap(find.byKey(const Key('l01_stat_pending_payouts')));
+      await Scrollable.ensureVisible(
+        tester.element(find.byKey(const Key('l01_pay_members'))),
+        alignment: 0.5,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('l01_pay_members')));
       await tester.pumpAndSettle();
       expect(find.byType(L19PaymentsScreen), findsOneWidget);
 
-      // Return Home tab and test View suggestion -> Order Detail
-      await tester.tap(find.text('Home'));
+      // Return to the Home tab
+      await tester.tap(find.text('Home').last);
       await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.text('View suggestion'),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.text('View suggestion'));
-      await tester.pumpAndSettle();
-      expect(find.byType(L06OrderDetailScreen), findsOneWidget);
-      expect(find.textContaining('Jute Bags'), findsAtLeastNWidgets(1));
-      tester.state<NavigatorState>(find.byType(Navigator).last).pop();
-      await tester.pumpAndSettle();
-
-      // Voice hero -> Voice Intake
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('l01_voice_hero_card')),
-        200,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.tap(find.byKey(const Key('l01_voice_hero_card')));
-      await tester.pumpAndSettle();
-      expect(find.byType(L02VoiceIntakeScreen), findsOneWidget);
-      tester.state<NavigatorState>(find.byType(Navigator).last).pop();
-      await tester.pumpAndSettle();
+      expect(find.byType(L01LeaderHomeScreen), findsOneWidget);
 
       // See all -> Orders
       await tester.scrollUntilVisible(
@@ -252,6 +287,11 @@ void main() {
         200,
         scrollable: find.byType(Scrollable).first,
       );
+      await Scrollable.ensureVisible(
+        tester.element(find.text('See all').first),
+        alignment: 0.5,
+      );
+      await tester.pumpAndSettle();
       await tester.tap(find.text('See all').first);
       await tester.pumpAndSettle();
       expect(find.byType(L12OrdersListScreen), findsOneWidget);
@@ -292,14 +332,13 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('Needs you'), findsNothing);
+      expect(find.textContaining('Needs you'), findsNothing);
       expect(find.byKey(const Key('l01_needs_you_alert')), findsNothing);
-      expect(find.text('All orders on track ✓'), findsOneWidget);
+      expect(find.text('Everything is on track'), findsOneWidget);
     });
 
     testWidgets(
-      'renders cleanly in Tamil at 200% text scale with equal-height stat '
-      'tiles and clears centre FAB',
+      'renders cleanly in Tamil at 200% text scale and clears the centre mic',
       (tester) async {
         await tester.binding.setSurfaceSize(const Size(360, 800));
         addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -332,23 +371,6 @@ void main() {
         expect(tester.takeException(), isNull);
 
         expect(find.text('வணக்கம், Kavitha! 👋'), findsOneWidget);
-
-        // Equal height in each 2x2 StatTile row despite wrapped Tamil labels
-        final topLeft = tester.getSize(
-          find.byKey(const Key('l01_stat_active_orders')),
-        );
-        final topRight = tester.getSize(
-          find.byKey(const Key('l01_stat_members')),
-        );
-        expect(topLeft.height, closeTo(topRight.height, 0.5));
-
-        final bottomLeft = tester.getSize(
-          find.byKey(const Key('l01_stat_pending_payouts')),
-        );
-        final bottomRight = tester.getSize(
-          find.byKey(const Key('l01_stat_revenue')),
-        );
-        expect(bottomLeft.height, closeTo(bottomRight.height, 0.5));
 
         // Scroll all the way to the bottom and verify nothing overflows and the
         // last activity sits cleanly above the notched bottom nav & centre FAB

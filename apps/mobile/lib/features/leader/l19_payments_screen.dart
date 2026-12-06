@@ -3,14 +3,17 @@ import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/shells.dart';
 import 'package:kuralvi_mobile/core/db/kuralvi_database.dart';
 import 'package:kuralvi_mobile/core/oplog/uuidv7.dart';
 import 'package:kuralvi_mobile/data/models/models.dart';
+import 'package:kuralvi_mobile/features/leader/shared/order_progress.dart';
 import 'package:kuralvi_mobile/theme/kuralvi_theme.dart';
 import 'package:kuralvi_mobile/widgets/kuralvi_widgets.dart';
+import 'package:kuralvi_mobile/widgets/leader_ui_chrome.dart';
 
 enum _PaymentsTab { thisOrder, allPayments, ledger }
 
@@ -84,20 +87,7 @@ final class _PaymentsViewData {
   final int monthOut;
 }
 
-String _formatRupeesIndian(int amount) {
-  final negative = amount < 0;
-  final digits = amount.abs().toString();
-  if (digits.length <= 3) return '${negative ? '-' : ''}₹$digits';
-  final lastThree = digits.substring(digits.length - 3);
-  var rest = digits.substring(0, digits.length - 3);
-  final groups = <String>[];
-  while (rest.length > 2) {
-    groups.insert(0, rest.substring(rest.length - 2));
-    rest = rest.substring(0, rest.length - 2);
-  }
-  if (rest.isNotEmpty) groups.insert(0, rest);
-  return '${negative ? '-' : ''}₹${groups.join(',')},$lastThree';
-}
+String _formatRupeesIndian(int amount) => formatInr(amount);
 
 String _maskUpiId(String upiId) {
   final trimmed = upiId.trim();
@@ -135,16 +125,55 @@ String _formatShortDate(DateTime dt) {
 
 /// Leader Payments tab: This order, All payments, and Ledger with mock UPI.
 class L19PaymentsScreen extends ConsumerStatefulWidget {
-  const L19PaymentsScreen({super.key});
+  const L19PaymentsScreen({this.initialTab, this.initialFilter, super.key});
+
+  /// Optional `?tab=` value: `order`, `all` or `ledger`.
+  final String? initialTab;
+
+  /// Optional `?filter=` value: `due`, `paid` or `all`.
+  final String? initialFilter;
 
   @override
   ConsumerState<L19PaymentsScreen> createState() => _L19PaymentsScreenState();
 }
 
 class _L19PaymentsScreenState extends ConsumerState<L19PaymentsScreen> {
-  _PaymentsTab _tab = _PaymentsTab.thisOrder;
-  _AllPaymentsFilter _allFilter = _AllPaymentsFilter.all;
+  late _PaymentsTab _tab = _tabFromQuery(widget.initialTab);
+  late _AllPaymentsFilter _allFilter = _filterFromQuery(
+    widget.initialFilter,
+    _tab,
+  );
   String? _selectedOrderId;
+  DateTime? _month;
+  Future<_PaymentsViewData>? _future;
+  int _loadedRevision = -1;
+
+  static _PaymentsTab _tabFromQuery(String? raw) => switch (raw) {
+    'all' => _PaymentsTab.allPayments,
+    'ledger' => _PaymentsTab.ledger,
+    _ => _PaymentsTab.thisOrder,
+  };
+
+  static _AllPaymentsFilter _filterFromQuery(String? raw, _PaymentsTab tab) =>
+      switch (raw) {
+        'due' => _AllPaymentsFilter.due,
+        'paid' => _AllPaymentsFilter.paid,
+        'all' => _AllPaymentsFilter.all,
+        _ =>
+          tab == _PaymentsTab.allPayments
+              ? _AllPaymentsFilter.due
+              : _AllPaymentsFilter.all,
+      };
+
+  @override
+  void didUpdateWidget(covariant L19PaymentsScreen oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.initialTab != widget.initialTab ||
+        oldWidget.initialFilter != widget.initialFilter) {
+      _tab = _tabFromQuery(widget.initialTab);
+      _allFilter = _filterFromQuery(widget.initialFilter, _tab);
+    }
+  }
 
   Future<_PaymentsViewData> _load() async {
     final repo = ref.read(kuralviRepositoryProvider);
@@ -245,17 +274,19 @@ class _L19PaymentsScreenState extends ConsumerState<L19PaymentsScreen> {
     required String note,
     required String firstName,
     bool payAll = false,
+    bool autoStart = false,
   }) async {
     if (paymentsToPay.isEmpty) return;
     final totalAmount = paymentsToPay.fold<int>(0, (s, p) => s + p.amount);
 
     await showModalBottomSheet<void>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: KuralviColors.surface,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(
-          top: Radius.circular(KuralviSpacing.radiusHeaderBottom),
+          top: Radius.circular(KuralviSpacing.radiusSheet),
         ),
       ),
       builder: (_) => _UpiPaySheet(
@@ -264,6 +295,7 @@ class _L19PaymentsScreenState extends ConsumerState<L19PaymentsScreen> {
         amount: totalAmount,
         note: note,
         firstName: firstName,
+        autoStart: autoStart,
         onExecute: () async {
           final isOnline = ref.read(onlineConnectivityProvider);
           if (!isOnline) {
@@ -316,11 +348,15 @@ class _L19PaymentsScreenState extends ConsumerState<L19PaymentsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.watch(dataRevisionProvider);
+    final revision = ref.watch(dataRevisionProvider);
     final queuedIds = ref.watch(queuedPaymentIdsProvider);
+    if (_future == null || revision != _loadedRevision) {
+      _loadedRevision = revision;
+      _future = _load();
+    }
 
     return FutureBuilder<_PaymentsViewData>(
-      future: _load(),
+      future: _future,
       builder: (context, snapshot) {
         final data = snapshot.data;
         final orders = data?.orders ?? const <Order>[];
@@ -335,97 +371,128 @@ class _L19PaymentsScreenState extends ConsumerState<L19PaymentsScreen> {
           );
         }
 
-        final spoken =
-            '${_formatRupeesIndian(pendingTotal)} to pay to '
-            '$dueMembers members';
+        final selectedPaid = selectedOrder == null
+            ? 0
+            : (data?.summaryByOrder[selectedOrder.id]?.paid ?? 0);
+        final spoken = selectedOrder == null
+            ? 'No payments yet'
+            : 'You owe $dueMembers members '
+                  '${_spokenRupees(pendingTotal)}. '
+                  '${_spokenRupees(selectedPaid)} paid for '
+                  '${shortProductName(selectedOrder.product)}.';
 
         return KuralviPageScaffold(
           title: 'Payments',
-          titleWidget: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Payments',
-                  style: KuralviTypography.title.copyWith(
-                    color: KuralviColors.onPrimary,
-                  ),
-                ),
-                const SizedBox(width: KuralviSpacing.s8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: KuralviSpacing.s8,
-                    vertical: 2,
-                  ),
-                  decoration: BoxDecoration(
-                    color: KuralviColors.onPrimaryMuted,
-                    borderRadius: BorderRadius.circular(
-                      KuralviSpacing.radiusPill,
-                    ),
-                  ),
-                  child: Text(
-                    'UPI',
-                    style: KuralviTypography.caption.copyWith(
-                      color: KuralviColors.onPrimary,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
           spokenSummary: spoken,
           isTabRoot: true,
-          body: data == null
-              ? const Center(child: CircularProgressIndicator())
-              : Column(
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        KuralviSpacing.screenPadding,
-                        KuralviSpacing.s12,
-                        KuralviSpacing.screenPadding,
-                        KuralviSpacing.s8,
-                      ),
-                      child: SegmentedTabs<_PaymentsTab>(
-                        selected: _tab,
-                        onChanged: (t) => setState(() => _tab = t),
-                        items: const [
-                          SegmentedTabItem(
-                            value: _PaymentsTab.thisOrder,
-                            label: 'This order',
-                          ),
-                          SegmentedTabItem(
-                            value: _PaymentsTab.allPayments,
-                            label: 'All payments',
-                          ),
-                          SegmentedTabItem(
-                            value: _PaymentsTab.ledger,
-                            label: 'Ledger',
-                          ),
-                        ],
-                      ),
+          body: Column(
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  KuralviSpacing.screenPadding,
+                  KuralviSpacing.s8,
+                  KuralviSpacing.screenPadding,
+                  0,
+                ),
+                child: KuralviUnderlineTabs<_PaymentsTab>(
+                  selected: _tab,
+                  onChanged: (t) => setState(() => _tab = t),
+                  items: const [
+                    KuralviUnderlineTabItem(
+                      value: _PaymentsTab.thisOrder,
+                      label: 'This order',
                     ),
-                    Expanded(
-                      child: switch (_tab) {
-                        _PaymentsTab.thisOrder => _buildThisOrderTab(
-                          data: data,
-                          selectedOrder: selectedOrder,
-                          queuedIds: queuedIds,
-                        ),
-                        _PaymentsTab.allPayments => _buildAllPaymentsTab(
-                          data: data,
-                          queuedIds: queuedIds,
-                        ),
-                        _PaymentsTab.ledger => _buildLedgerTab(data: data),
-                      },
+                    KuralviUnderlineTabItem(
+                      value: _PaymentsTab.allPayments,
+                      label: 'All payments',
+                    ),
+                    KuralviUnderlineTabItem(
+                      value: _PaymentsTab.ledger,
+                      label: 'Ledger',
                     ),
                   ],
                 ),
+              ),
+              Expanded(
+                child: RefreshIndicator(
+                  color: KuralviColors.primary,
+                  onRefresh: () async {
+                    setState(() => _future = _load());
+                    await _future;
+                  },
+                  child: data == null
+                      ? ListView(
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          padding: kuralviScreenPadding(context),
+                          children: [
+                            if (snapshot.hasError)
+                              const EmptyState(
+                                icon: Icons.cloud_off_rounded,
+                                title: "Couldn't load payments",
+                                hint: 'Pull down to try again.',
+                              )
+                            else
+                              const SkeletonRows(rows: 4),
+                          ],
+                        )
+                      : switch (_tab) {
+                          _PaymentsTab.thisOrder => _buildThisOrderTab(
+                            data: data,
+                            selectedOrder: selectedOrder,
+                            queuedIds: queuedIds,
+                          ),
+                          _PaymentsTab.allPayments => _buildAllPaymentsTab(
+                            data: data,
+                            queuedIds: queuedIds,
+                          ),
+                          _PaymentsTab.ledger => _buildLedgerTab(data: data),
+                        },
+                ),
+              ),
+            ],
+          ),
         );
       },
+    );
+  }
+
+  Future<void> _confirmPayAll(
+    Order order,
+    List<Payment> due,
+    int amount,
+  ) async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        key: const Key('l19_pay_all_dialog'),
+        title: Text(
+          'Pay ${_formatRupeesIndian(amount)} to '
+          '${due.length} ${due.length == 1 ? 'member' : 'members'} by UPI?',
+        ),
+        content: const Text('Simulated UPI. No real money moves.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            key: const Key('l19_pay_all_confirm'),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Pay'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+    await _openPaySheet(
+      order: order,
+      paymentsToPay: due,
+      recipientLabel: '${due.length} members, ${order.id}',
+      maskedUpi: 'batch••@okaxis',
+      note: '${order.product}, all due',
+      firstName: '${due.length} members',
+      payAll: true,
+      autoStart: true,
     );
   }
 
@@ -436,6 +503,7 @@ class _L19PaymentsScreenState extends ConsumerState<L19PaymentsScreen> {
   }) {
     if (selectedOrder == null) {
       return ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
         padding: kuralviScreenPadding(context),
         children: const [
           EmptyState(
@@ -447,6 +515,7 @@ class _L19PaymentsScreenState extends ConsumerState<L19PaymentsScreen> {
       );
     }
 
+    final status = KuralviStatus.of(context);
     final summary =
         data.summaryByOrder[selectedOrder.id] ??
         const _OrderPayoutSummary(
@@ -459,7 +528,7 @@ class _L19PaymentsScreenState extends ConsumerState<L19PaymentsScreen> {
         .where((p) => p.orderId == selectedOrder.id)
         .toList(growable: false);
 
-    // Build rows per allocated member (preserving allocation order).
+    // One row per allocated member (allocation order), due rows first.
     final rows = <_MemberOrderPaymentRow>[];
     final seenMemberIds = <String>{};
     for (final alloc in selectedOrder.allocations) {
@@ -500,6 +569,9 @@ class _L19PaymentsScreenState extends ConsumerState<L19PaymentsScreen> {
         ),
       );
     }
+    bool isDue(_MemberOrderPaymentRow r) =>
+        r.payment?.status == PaymentStatus.due;
+    final sortedRows = [...rows.where(isDue), ...rows.where((r) => !isDue(r))];
 
     final duePayments = orderPayments
         .where(
@@ -507,246 +579,161 @@ class _L19PaymentsScreenState extends ConsumerState<L19PaymentsScreen> {
         )
         .toList(growable: false);
     final dueButtonAmount = duePayments.fold<int>(0, (s, p) => s + p.amount);
-    final scope = KuralviShellScope.of(context);
-    final bottomPad = scope != null && scope.isInsideShell
-        ? scope.navBarHeight + KuralviSpacing.s24
-        : KuralviSpacing.s24;
 
-    return Column(
+    return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: kuralviScreenPadding(context),
       children: [
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.fromLTRB(
-              KuralviSpacing.screenPadding,
-              KuralviSpacing.s4,
-              KuralviSpacing.screenPadding,
-              KuralviSpacing.s16,
-            ),
-            children: [
-              // Order picker dropdown
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: KuralviSpacing.s12,
-                  vertical: KuralviSpacing.s4,
-                ),
-                decoration: BoxDecoration(
-                  color: KuralviColors.surface,
-                  borderRadius: BorderRadius.circular(
-                    KuralviSpacing.radiusInput,
-                  ),
-                  border: Border.all(color: KuralviColors.border),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.shopping_bag_outlined,
-                      size: 20,
-                      color: KuralviColors.primary,
-                    ),
-                    const SizedBox(width: KuralviSpacing.s8),
-                    Expanded(
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String>(
-                          key: const Key('l19_order_dropdown'),
-                          isExpanded: true,
-                          value: selectedOrder.id,
-                          items: [
-                            for (final o in data.orders)
-                              DropdownMenuItem<String>(
-                                value: o.id,
-                                child: Text(
-                                  _shortOrderLabel(o),
-                                  overflow: TextOverflow.ellipsis,
-                                  style: KuralviTypography.subtitle,
-                                ),
-                              ),
-                          ],
-                          onChanged: (id) {
-                            if (id != null) {
-                              setState(() => _selectedOrderId = id);
-                            }
-                          },
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: KuralviSpacing.s12),
-
-              // Summary card with stacked bar
-              SectionCard(
-                key: const Key('l19_summary_card'),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _SummaryAmountRow(
-                      label: 'Total payout',
-                      amount: summary.totalPayout,
-                      valueColor: KuralviColors.textPrimary,
-                    ),
-                    _SummaryAmountRow(
-                      label: 'Paid',
-                      amount: summary.paid,
-                      valueColor: KuralviColors.success,
-                    ),
-                    _SummaryAmountRow(
-                      label: 'Due now',
-                      amount: summary.dueNow,
-                      valueColor: summary.dueNow > 0
-                          ? KuralviColors.danger
-                          : KuralviColors.textPrimary,
-                    ),
-                    _SummaryAmountRow(
-                      label: 'On completion',
-                      amount: summary.remainingOnCompletion,
-                      valueColor: KuralviColors.textSecondary,
-                    ),
-                    const SizedBox(height: KuralviSpacing.s8),
-                    _StackedPayoutBar(summary: summary),
-                  ],
-                ),
-              ),
-              const SizedBox(height: KuralviSpacing.s16),
-
-              const Text('Member payments', style: KuralviTypography.subtitle),
-              const SizedBox(height: KuralviSpacing.s8),
-              for (final row in rows)
-                _buildMemberPaymentCard(
-                  order: selectedOrder,
-                  row: row,
-                  isQueued:
-                      row.payment != null &&
-                      queuedIds.contains(row.payment!.id),
+        // The field keeps a single line, so cap its text scale at 130%.
+        MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            textScaler: MediaQuery.textScalerOf(
+              context,
+            ).clamp(maxScaleFactor: 1.3),
+          ),
+          child: DropdownMenu<String>(
+            key: const Key('l19_order_dropdown'),
+            expandedInsets: EdgeInsets.zero,
+            leadingIcon: const Icon(Icons.shopping_bag_outlined),
+            initialSelection: selectedOrder.id,
+            requestFocusOnTap: false,
+            dropdownMenuEntries: [
+              for (final o in data.orders)
+                DropdownMenuEntry<String>(
+                  value: o.id,
+                  label: _shortOrderLabel(o),
                 ),
             ],
+            onSelected: (id) {
+              if (id != null) setState(() => _selectedOrderId = id);
+            },
           ),
         ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            KuralviSpacing.screenPadding,
-            KuralviSpacing.s8,
-            KuralviSpacing.screenPadding,
-            bottomPad,
+        const SizedBox(height: KuralviSpacing.s16),
+        Material(
+          key: const Key('l19_summary_card'),
+          color: const Color(0xFFEEF6F2),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(18),
+            side: const BorderSide(color: Color(0xFFD6E7DF)),
           ),
-          child: PrimaryButton(
-            key: const Key('l19_pay_all_due_btn'),
-            icon: Icons.account_balance_wallet_outlined,
-            label: 'Pay all due (${_formatRupeesIndian(dueButtonAmount)})',
-            onPressed: duePayments.isEmpty
-                ? null
-                : () => unawaited(
-                    _openPaySheet(
-                      order: selectedOrder,
-                      paymentsToPay: duePayments,
-                      recipientLabel:
-                          '${duePayments.length} members · ${selectedOrder.id}',
-                      maskedUpi: 'batch••@okaxis',
-                      note: '${selectedOrder.product} – all due',
-                      firstName: '${duePayments.length} members',
-                      payAll: true,
-                    ),
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: const EdgeInsets.all(KuralviSpacing.s16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                _SummaryAmountRow(
+                  label: 'Total payout',
+                  amount: summary.totalPayout,
+                  valueColor: KuralviColors.textPrimary,
+                ),
+                _SummaryAmountRow(
+                  label: 'Paid',
+                  amount: summary.paid,
+                  valueColor: status.paidText,
+                ),
+                // The key number: what the leader owes right now.
+                _SummaryAmountRow(
+                  label: 'Due now',
+                  amount: summary.dueNow,
+                  valueColor: summary.dueNow > 0
+                      ? status.oweText
+                      : KuralviColors.textPrimary,
+                  emphasis: true,
+                ),
+                _SummaryAmountRow(
+                  label: 'On completion',
+                  amount: summary.remainingOnCompletion,
+                  valueColor: KuralviColors.textSecondary,
+                ),
+                const SizedBox(height: KuralviSpacing.s12),
+                _StackedPayoutBar(summary: summary),
+                const SizedBox(height: KuralviSpacing.s16),
+                FilledButton.icon(
+                  key: const Key('l19_pay_all_due_btn'),
+                  onPressed: duePayments.isEmpty
+                      ? null
+                      : () => unawaited(
+                          _confirmPayAll(
+                            selectedOrder,
+                            duePayments,
+                            dueButtonAmount,
+                          ),
+                        ),
+                  icon: const Icon(
+                    Icons.account_balance_wallet_outlined,
+                    size: 20,
                   ),
+                  label: Text(
+                    'Pay all due, ${_formatRupeesIndian(dueButtonAmount)}',
+                  ),
+                ),
+              ],
+            ),
           ),
+        ),
+        const SizedBox(height: KuralviSpacing.s24),
+        const Text('Members', style: KuralviTypography.subtitle),
+        const SizedBox(height: KuralviSpacing.s8),
+        _GroupedSurface(
+          children: [
+            for (final row in sortedRows)
+              _buildMemberPaymentRow(
+                order: selectedOrder,
+                row: row,
+                isQueued:
+                    row.payment != null && queuedIds.contains(row.payment!.id),
+              ),
+          ],
         ),
       ],
     );
   }
 
-  Widget _buildMemberPaymentCard({
+  Widget _buildMemberPaymentRow({
     required Order order,
     required _MemberOrderPaymentRow row,
     required bool isQueued,
   }) {
     final p = row.payment;
-    final Widget pill;
-    if (isQueued) {
-      pill = const StatusPill(
-        variant: StatusPillVariant.pending,
-        label: 'Will pay when online',
-      );
-    } else if (p != null && p.status == PaymentStatus.paid) {
-      pill = StatusPill(
-        key: Key('l19_paid_${row.member.id}'),
-        variant: StatusPillVariant.paid,
-        label: 'Paid ✓',
-        onTap: () {
-          final dateStr = p.paidAt != null
-              ? _formatShortDate(p.paidAt!)
-              : 'recently';
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Paid on $dateStr (${p.method})')),
-          );
-        },
-      );
-    } else if (p != null && p.status == PaymentStatus.due) {
-      pill = StatusPill(
-        key: Key('l19_pay_now_${row.member.id}'),
-        variant: StatusPillVariant.payNow,
-        label: 'Pay now',
-        onTap: () => unawaited(
-          _openPaySheet(
-            order: order,
-            paymentsToPay: [p],
-            recipientLabel: row.member.name,
-            maskedUpi: _maskUpiId(row.member.upiId),
-            note: '${order.product} – ${row.completedUnits} ${order.unit}',
-            firstName: row.member.name.split(' ').first,
-          ),
-        ),
-      );
-    } else {
-      pill = const StatusPill(
-        variant: StatusPillVariant.pending,
-        label: 'On completion',
-      );
-    }
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: KuralviSpacing.s12),
-      child: SectionCard(
-        key: Key('l19_row_${row.member.id}'),
-        padding: const EdgeInsets.all(KuralviSpacing.s12),
-        child: Row(
-          children: [
-            MemberAvatar(name: row.member.name),
-            const SizedBox(width: KuralviSpacing.s12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(row.member.name, style: KuralviTypography.subtitle),
-                  const SizedBox(height: 2),
-                  Text(
-                    '${row.completedUnits} ${order.unit} done',
-                    style: KuralviTypography.caption,
-                  ),
-                ],
+    final shortName = shortMemberName(row.member.name);
+    return _PaymentRow(
+      key: Key('l19_row_${row.member.id}'),
+      name: row.member.name,
+      detail: '${row.completedUnits} ${order.unit} done',
+      amount: row.amount,
+      state: isQueued
+          ? _RowState.queued
+          : (p == null
+                ? _RowState.later
+                : (p.status == PaymentStatus.paid
+                      ? _RowState.paid
+                      : _RowState.due)),
+      payKey: Key('l19_pay_now_${row.member.id}'),
+      paidKey: Key('l19_paid_${row.member.id}'),
+      onPaidTap: p == null
+          ? null
+          : () {
+              final dateStr = p.paidAt != null
+                  ? _formatShortDate(p.paidAt!)
+                  : 'recently';
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Paid on $dateStr (${p.method})')),
+              );
+            },
+      onPay: p == null
+          ? null
+          : () => unawaited(
+              _openPaySheet(
+                order: order,
+                paymentsToPay: [p],
+                recipientLabel: row.member.name,
+                maskedUpi: _maskUpiId(row.member.upiId),
+                note: '${order.product}, ${row.completedUnits} ${order.unit}',
+                firstName: shortName,
               ),
             ),
-            const SizedBox(width: KuralviSpacing.s8),
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(
-                  _formatRupeesIndian(row.amount),
-                  style: KuralviTypography.subtitle.copyWith(
-                    fontWeight: FontWeight.w700,
-                    fontFeatures: const <FontFeature>[
-                      FontFeature.tabularFigures(),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: KuralviSpacing.s4),
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 145),
-                  child: FittedBox(fit: BoxFit.scaleDown, child: pill),
-                ),
-              ],
-            ),
-          ],
-        ),
-      ),
     );
   }
 
@@ -755,227 +742,534 @@ class _L19PaymentsScreenState extends ConsumerState<L19PaymentsScreen> {
     required Set<String> queuedIds,
   }) {
     final orderById = {for (final o in data.orders) o.id: o};
-    final filtered =
+    final dueAll = data.allPayments
+        .where((p) => p.status == PaymentStatus.due)
+        .toList(growable: false);
+    final paidAll =
         data.allPayments
-            .where((p) {
-              return switch (_allFilter) {
-                _AllPaymentsFilter.all => true,
-                _AllPaymentsFilter.due => p.status == PaymentStatus.due,
-                _AllPaymentsFilter.paid => p.status == PaymentStatus.paid,
-              };
-            })
+            .where((p) => p.status == PaymentStatus.paid)
             .toList(growable: false)
           ..sort((a, b) {
-            if (a.status != b.status) {
-              return a.status == PaymentStatus.due ? -1 : 1;
-            }
             final ad = a.paidAt ?? DateTime(2000);
             final bd = b.paidAt ?? DateTime(2000);
             return bd.compareTo(ad);
           });
 
+    final showDue = _allFilter != _AllPaymentsFilter.paid;
+    final showPaid = _allFilter != _AllPaymentsFilter.due;
+
+    Widget rowFor(Payment p) {
+      final member = data.membersById[p.memberId];
+      final order = orderById[p.orderId];
+      final memberName = member?.name ?? p.memberId;
+      final isQueued = queuedIds.contains(p.id);
+      final product = order == null ? '' : shortProductName(order.product);
+      return _PaymentRow(
+        key: Key('l19_all_${p.id}'),
+        name: memberName,
+        detail: '${p.orderId}, $product',
+        amount: p.amount,
+        state: isQueued
+            ? _RowState.queued
+            : (p.status == PaymentStatus.paid ? _RowState.paid : _RowState.due),
+        onPay: order == null || member == null
+            ? null
+            : () => unawaited(
+                _openPaySheet(
+                  order: order,
+                  paymentsToPay: [p],
+                  recipientLabel: member.name,
+                  maskedUpi: _maskUpiId(member.upiId),
+                  note: order.product,
+                  firstName: shortMemberName(member.name),
+                ),
+              ),
+      );
+    }
+
+    final empty =
+        (!showDue || dueAll.isEmpty) && (!showPaid || paidAll.isEmpty);
+
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: kuralviScreenPadding(context),
       children: [
-        Wrap(
-          spacing: KuralviSpacing.s8,
-          runSpacing: KuralviSpacing.s8,
-          children: [
-            _FilterChipPill(
-              label: 'All',
-              selected: _allFilter == _AllPaymentsFilter.all,
-              onTap: () => setState(() => _allFilter = _AllPaymentsFilter.all),
-            ),
-            _FilterChipPill(
-              label: 'Due',
-              selected: _allFilter == _AllPaymentsFilter.due,
-              onTap: () => setState(() => _allFilter = _AllPaymentsFilter.due),
-            ),
-            _FilterChipPill(
-              label: 'Paid',
-              selected: _allFilter == _AllPaymentsFilter.paid,
-              onTap: () => setState(() => _allFilter = _AllPaymentsFilter.paid),
-            ),
-          ],
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            children: [
+              for (final entry in <(_AllPaymentsFilter, String, int)>[
+                (_AllPaymentsFilter.due, 'Due', dueAll.length),
+                (_AllPaymentsFilter.paid, 'Paid', paidAll.length),
+                (_AllPaymentsFilter.all, 'All', data.allPayments.length),
+              ]) ...[
+                FilterChip(
+                  key: Key('l19_filter_${entry.$1.name}'),
+                  selected: _allFilter == entry.$1,
+                  label: Text('${entry.$2} ${entry.$3}'),
+                  onSelected: (_) => setState(() => _allFilter = entry.$1),
+                ),
+                const SizedBox(width: KuralviSpacing.s8),
+              ],
+            ],
+          ),
         ),
-        const SizedBox(height: KuralviSpacing.s12),
-        if (filtered.isEmpty)
+        const SizedBox(height: KuralviSpacing.s16),
+        if (empty)
           const EmptyState(
             icon: Icons.payments_outlined,
             title: 'No matching payments',
-            hint: 'Try switching the filter above.',
+            hint: 'Try another filter.',
           )
-        else
-          for (final p in filtered)
-            () {
-              final member = data.membersById[p.memberId];
-              final order = orderById[p.orderId];
-              final memberName = member?.name ?? p.memberId;
-              final isQueued = queuedIds.contains(p.id);
-              return Padding(
-                padding: const EdgeInsets.only(bottom: KuralviSpacing.s12),
-                child: SectionCard(
-                  padding: const EdgeInsets.all(KuralviSpacing.s12),
-                  child: Row(
-                    children: [
-                      MemberAvatar(name: memberName),
-                      const SizedBox(width: KuralviSpacing.s12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(memberName, style: KuralviTypography.subtitle),
-                            const SizedBox(height: 2),
-                            Text(
-                              '${p.orderId} · ${order?.product ?? ''}',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: KuralviTypography.caption,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(width: KuralviSpacing.s8),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          Text(
-                            _formatRupeesIndian(p.amount),
-                            style: KuralviTypography.subtitle.copyWith(
-                              fontWeight: FontWeight.w700,
-                              fontFeatures: const <FontFeature>[
-                                FontFeature.tabularFigures(),
-                              ],
-                            ),
-                          ),
-                          const SizedBox(height: KuralviSpacing.s4),
-                          if (isQueued)
-                            const StatusPill(
-                              variant: StatusPillVariant.pending,
-                              label: 'Will pay when online',
-                            )
-                          else if (p.status == PaymentStatus.paid)
-                            const StatusPill(
-                              variant: StatusPillVariant.paid,
-                              label: 'Paid ✓',
-                            )
-                          else
-                            StatusPill(
-                              variant: StatusPillVariant.payNow,
-                              label: 'Pay now',
-                              onTap: order == null || member == null
-                                  ? null
-                                  : () => unawaited(
-                                      _openPaySheet(
-                                        order: order,
-                                        paymentsToPay: [p],
-                                        recipientLabel: member.name,
-                                        maskedUpi: _maskUpiId(member.upiId),
-                                        note: order.product,
-                                        firstName: member.name.split(' ').first,
-                                      ),
-                                    ),
-                            ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              );
-            }(),
+        else ...[
+          if (showDue && dueAll.isNotEmpty) ...[
+            const Text('Waiting to be paid', style: KuralviTypography.subtitle),
+            const SizedBox(height: KuralviSpacing.s8),
+            _GroupedSurface(children: [for (final p in dueAll) rowFor(p)]),
+            const SizedBox(height: KuralviSpacing.s24),
+          ],
+          if (showPaid && paidAll.isNotEmpty) ...[
+            const Text('Paid', style: KuralviTypography.subtitle),
+            const SizedBox(height: KuralviSpacing.s8),
+            _GroupedSurface(children: [for (final p in paidAll) rowFor(p)]),
+          ],
+        ],
       ],
     );
   }
 
+  static const List<String> _monthNames = <String>[
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
+  ];
+
+  static String _dayHeader(DateTime d, DateTime now) {
+    const short = <String>[
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    final base = '${d.day} ${short[d.month - 1]}';
+    return d.year == now.year ? base : '$base ${d.year}';
+  }
+
   Widget _buildLedgerTab({required _PaymentsViewData data}) {
-    final netMonth = data.monthIn - data.monthOut;
+    final status = KuralviStatus.of(context);
+    final now = ref.read(nowProvider)();
+    final month = _month ?? DateTime(now.year, now.month);
+    bool inMonth(DateTime d) => d.year == month.year && d.month == month.month;
+    final entries = data.ledgerEntries
+        .where((e) => inMonth(e.date))
+        .toList(growable: false);
+    final moneyIn = entries
+        .where((e) => e.delta > 0)
+        .fold<int>(0, (s, e) => s + e.delta);
+    final moneyOut = entries
+        .where((e) => e.delta < 0)
+        .fold<int>(0, (s, e) => s - e.delta);
+    final net = moneyIn - moneyOut;
+    final isCurrentMonth = month.year == now.year && month.month == now.month;
+
+    // Group by day, newest first (ledgerEntries is already newest first).
+    final groups = <DateTime, List<_LedgerEntry>>{};
+    for (final e in entries) {
+      final day = DateTime(e.date.year, e.date.month, e.date.day);
+      groups.putIfAbsent(day, () => <_LedgerEntry>[]).add(e);
+    }
+
+    TextStyle money(Color c, {FontWeight w = FontWeight.w600}) =>
+        KuralviTypography.subtitle.copyWith(
+          color: c,
+          fontWeight: w,
+          fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+        );
+
     return ListView(
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: kuralviScreenPadding(context),
       children: [
         SectionCard(
           key: const Key('l19_ledger_month_card'),
+          elevated: true,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const Text(
-                'This month summary',
-                style: KuralviTypography.subtitle,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  IconButton(
+                    key: const Key('l19_month_prev'),
+                    tooltip: 'Previous month',
+                    onPressed: () => setState(
+                      () => _month = DateTime(month.year, month.month - 1),
+                    ),
+                    icon: const Icon(Icons.chevron_left_rounded),
+                  ),
+                  Expanded(
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '${_monthNames[month.month - 1]} ${month.year}',
+                        style: KuralviTypography.subtitle,
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    key: const Key('l19_month_next'),
+                    tooltip: 'Next month',
+                    onPressed: isCurrentMonth
+                        ? null
+                        : () => setState(
+                            () =>
+                                _month = DateTime(month.year, month.month + 1),
+                          ),
+                    icon: const Icon(Icons.chevron_right_rounded),
+                  ),
+                ],
               ),
-              const SizedBox(height: KuralviSpacing.s8),
-              _SummaryAmountRow(
+              _LabelValueRow(
                 label: 'Money in',
-                amount: data.monthIn,
-                valueColor: KuralviColors.success,
+                value: '+${_formatRupeesIndian(moneyIn)}',
+                style: money(status.paidText),
               ),
-              _SummaryAmountRow(
+              // Spending is normal, so money out is ink, not red.
+              _LabelValueRow(
                 label: 'Money out',
-                amount: data.monthOut,
-                valueColor: KuralviColors.danger,
+                value: '−${_formatRupeesIndian(moneyOut)}',
+                style: money(KuralviColors.textPrimary),
               ),
-              const Divider(color: KuralviColors.border),
-              _SummaryAmountRow(
-                label: 'Month net',
-                amount: netMonth,
-                valueColor: KuralviColors.primary,
+              const Divider(),
+              _LabelValueRow(
+                label: 'Net',
+                value:
+                    '${net < 0 ? '−' : ''}'
+                    '${_formatRupeesIndian(net.abs())}',
+                style: money(KuralviColors.textPrimary, w: FontWeight.w700),
               ),
             ],
           ),
         ),
-        const SizedBox(height: KuralviSpacing.s12),
-        for (final entry in data.ledgerEntries)
-          Padding(
-            padding: const EdgeInsets.only(bottom: KuralviSpacing.s8),
-            child: SectionCard(
-              padding: const EdgeInsets.all(KuralviSpacing.s12),
-              child: Row(
+        const SizedBox(height: KuralviSpacing.s24),
+        if (entries.isEmpty)
+          EmptyState(
+            icon: Icons.receipt_long_outlined,
+            title: 'No entries in ${_monthNames[month.month - 1]}',
+            hint: 'Payments and buyer income appear here.',
+          )
+        else
+          for (final day in groups.keys) ...[
+            Padding(
+              padding: const EdgeInsets.only(bottom: KuralviSpacing.s8),
+              child: Semantics(
+                header: true,
+                child: Text(
+                  _dayHeader(day, now),
+                  style: KuralviTypography.bodyMd,
+                ),
+              ),
+            ),
+            _GroupedSurface(
+              children: [
+                for (final entry in groups[day]!) _LedgerRow(entry: entry),
+              ],
+            ),
+            const SizedBox(height: KuralviSpacing.s16),
+          ],
+      ],
+    );
+  }
+}
+
+String _spokenRupees(int amount) =>
+    '${_formatRupeesIndian(amount).replaceFirst('₹', '')} rupees';
+
+/// White grouped surface: rows separated by hairline dividers.
+class _GroupedSurface extends StatelessWidget {
+  const _GroupedSurface({required this.children});
+
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: KuralviColors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
+        side: const BorderSide(color: KuralviColors.border),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const Divider(height: 1, indent: 72),
+            children[i],
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+enum _RowState { due, paid, queued, later }
+
+/// One member payment row: avatar, name, detail, amount and exactly one
+/// status cue (a tonal Pay button, or Paid with one tick).
+class _PaymentRow extends StatelessWidget {
+  const _PaymentRow({
+    required this.name,
+    required this.detail,
+    required this.amount,
+    required this.state,
+    this.onPay,
+    this.onPaidTap,
+    this.payKey,
+    this.paidKey,
+    super.key,
+  });
+
+  final String name;
+  final String detail;
+  final int amount;
+  final _RowState state;
+  final VoidCallback? onPay;
+  final VoidCallback? onPaidTap;
+  final Key? payKey;
+  final Key? paidKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = KuralviStatus.of(context);
+    final statusText = switch (state) {
+      _RowState.due => 'waiting to be paid',
+      _RowState.paid => 'paid',
+      _RowState.queued => 'will pay when online',
+      _RowState.later => 'on completion',
+    };
+
+    final Widget statusWidget = switch (state) {
+      _RowState.due => FilledButton.tonal(
+        key: payKey,
+        onPressed: onPay,
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(64, 40),
+          padding: const EdgeInsets.symmetric(horizontal: KuralviSpacing.s16),
+          tapTargetSize: MaterialTapTargetSize.padded,
+        ),
+        child: const Text('Pay'),
+      ),
+      _RowState.paid => InkWell(
+        key: paidKey,
+        onTap: onPaidTap,
+        borderRadius: BorderRadius.circular(KuralviSpacing.radiusInput),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 40, minWidth: 48),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.check_rounded, size: 18, color: status.paidText),
+              const SizedBox(width: KuralviSpacing.s4),
+              Text(
+                'Paid',
+                style: KuralviTypography.label.copyWith(color: status.paidText),
+              ),
+            ],
+          ),
+        ),
+      ),
+      _RowState.queued => Text(
+        'Will pay when online',
+        textAlign: TextAlign.end,
+        style: KuralviTypography.labelSm.copyWith(color: status.warnText),
+      ),
+      _RowState.later => const Text(
+        'On completion',
+        style: KuralviTypography.caption,
+      ),
+    };
+
+    return ConstrainedBox(
+      constraints: const BoxConstraints(minHeight: 72),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: KuralviSpacing.s16,
+          vertical: KuralviSpacing.s8,
+        ),
+        child: Row(
+          children: [
+            MemberAvatar(name: name),
+            const SizedBox(width: KuralviSpacing.s12),
+            Expanded(
+              child: Semantics(
+                label: '$name, ${_spokenRupees(amount)}, $statusText. $detail',
+                excludeSemantics: true,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: KuralviTypography.subtitle,
+                    ),
+                    Text(
+                      detail,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: KuralviTypography.bodyMd,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: KuralviSpacing.s8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 132),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(entry.title, style: KuralviTypography.subtitle),
-                        const SizedBox(height: 2),
-                        Text(
-                          '${_formatShortDate(entry.date)} · '
-                          '${entry.subtitle}',
-                          style: KuralviTypography.caption,
-                        ),
-                      ],
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text(
+                      _formatRupeesIndian(amount),
+                      style: KuralviTypography.subtitle.copyWith(
+                        fontFeatures: const <FontFeature>[
+                          FontFeature.tabularFigures(),
+                        ],
+                      ),
                     ),
                   ),
-                  const SizedBox(width: KuralviSpacing.s8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        '${entry.delta >= 0 ? '+' : '-'}'
-                        '${_formatRupeesIndian(entry.delta.abs())}',
-                        style: KuralviTypography.subtitle.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: entry.delta >= 0
-                              ? KuralviColors.success
-                              : KuralviColors.textPrimary,
-                          fontFeatures: const <FontFeature>[
-                            FontFeature.tabularFigures(),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Bal ${_formatRupeesIndian(entry.runningBalance)}',
-                        style: KuralviTypography.caption.copyWith(
-                          fontFeatures: const <FontFeature>[
-                            FontFeature.tabularFigures(),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                  const SizedBox(height: KuralviSpacing.s4),
+                  statusWidget,
                 ],
               ),
             ),
-          ),
-      ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LedgerRow extends StatelessWidget {
+  const _LedgerRow({required this.entry});
+
+  final _LedgerEntry entry;
+
+  @override
+  Widget build(BuildContext context) {
+    final status = KuralviStatus.of(context);
+    final isIn = entry.delta >= 0;
+    final detail = entry.subtitle
+        .replaceAll(' · ', ', ')
+        .replaceAll(' (Buyer)', '');
+    final sign = isIn ? '+' : '−';
+    return Semantics(
+      label:
+          '${entry.title}, ${isIn ? 'money in' : 'money out'} '
+          '${_spokenRupees(entry.delta.abs())}, balance '
+          '${_spokenRupees(entry.runningBalance)}. $detail',
+      excludeSemantics: true,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(
+          horizontal: KuralviSpacing.s16,
+          vertical: KuralviSpacing.s12,
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: KuralviSpacing.s8,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(entry.title, style: KuralviTypography.subtitle),
+                      if (isIn)
+                        Text(
+                          'Buyer',
+                          style: KuralviTypography.labelSm.copyWith(
+                            color: status.paidText,
+                          ),
+                        ),
+                    ],
+                  ),
+                  Text(detail, style: KuralviTypography.caption),
+                ],
+              ),
+            ),
+            const SizedBox(width: KuralviSpacing.s8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                Text(
+                  '$sign${_formatRupeesIndian(entry.delta.abs())}',
+                  style: KuralviTypography.subtitle.copyWith(
+                    color: isIn ? status.paidText : KuralviColors.textPrimary,
+                    fontFeatures: const <FontFeature>[
+                      FontFeature.tabularFigures(),
+                    ],
+                  ),
+                ),
+                Text(
+                  'Balance ${_formatRupeesIndian(entry.runningBalance)}',
+                  style: KuralviTypography.caption.copyWith(
+                    fontFeatures: const <FontFeature>[
+                      FontFeature.tabularFigures(),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _LabelValueRow extends StatelessWidget {
+  const _LabelValueRow({
+    required this.label,
+    required this.value,
+    required this.style,
+  });
+
+  final String label;
+  final String value;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: KuralviSpacing.s4),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: KuralviTypography.body)),
+          Text(value, style: style),
+        ],
+      ),
     );
   }
 }
@@ -985,11 +1279,13 @@ class _SummaryAmountRow extends StatelessWidget {
     required this.label,
     required this.amount,
     required this.valueColor,
+    this.emphasis = false,
   });
 
   final String label;
   final int amount;
   final Color valueColor;
+  final bool emphasis;
 
   @override
   Widget build(BuildContext context) {
@@ -997,13 +1293,32 @@ class _SummaryAmountRow extends StatelessWidget {
       padding: const EdgeInsets.symmetric(vertical: KuralviSpacing.s4),
       child: Row(
         children: [
-          Expanded(child: Text(label, style: KuralviTypography.body)),
-          Text(
-            _formatRupeesIndian(amount),
-            style: KuralviTypography.subtitle.copyWith(
-              color: valueColor,
-              fontWeight: FontWeight.w700,
-              fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+          Expanded(
+            child: Text(
+              label,
+              style: emphasis
+                  ? KuralviTypography.subtitle
+                  : KuralviTypography.body,
+            ),
+          ),
+          AnimatedSwitcher(
+            duration: KuralviSpacing.effectiveDuration(
+              context,
+              KuralviSpacing.motionShort,
+            ),
+            child: Text(
+              _formatRupeesIndian(amount),
+              key: ValueKey<int>(amount),
+              style:
+                  (emphasis
+                          ? KuralviTypography.display.copyWith(fontSize: 22)
+                          : KuralviTypography.subtitle)
+                      .copyWith(
+                        color: valueColor,
+                        fontFeatures: const <FontFeature>[
+                          FontFeature.tabularFigures(),
+                        ],
+                      ),
             ),
           ),
         ],
@@ -1012,6 +1327,8 @@ class _SummaryAmountRow extends StatelessWidget {
   }
 }
 
+/// 10dp stacked bar (paid | due | remaining) with a text legend so colour is
+/// never the only cue.
 class _StackedPayoutBar extends StatelessWidget {
   const _StackedPayoutBar({required this.summary});
 
@@ -1019,83 +1336,71 @@ class _StackedPayoutBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final status = KuralviStatus.of(context);
     final total = summary.totalPayout;
-    if (total <= 0) {
-      return const KProgressBar(value: 0);
-    }
     final paidFlex = math.max(0, summary.paid);
     final dueFlex = math.max(0, summary.dueNow);
     final remFlex = math.max(0, summary.remainingOnCompletion);
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(KuralviSpacing.radiusPill),
-      child: SizedBox(
-        height: 8,
-        child: Row(
+    final dueColor = status.oweText.withValues(alpha: 0.7);
+
+    Widget legend(Color c, String text) => Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(
+            color: c,
+            borderRadius: BorderRadius.circular(2),
+          ),
+        ),
+        const SizedBox(width: KuralviSpacing.s4),
+        Flexible(child: Text(text, style: KuralviTypography.caption)),
+      ],
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (total <= 0)
+          const KProgressBar(value: 0, height: 10)
+        else
+          ClipRRect(
+            borderRadius: BorderRadius.circular(KuralviSpacing.radiusPill),
+            child: ColoredBox(
+              color: KuralviColors.border,
+              child: SizedBox(
+                height: 10,
+                child: Row(
+                  children: [
+                    if (paidFlex > 0)
+                      Expanded(
+                        flex: paidFlex,
+                        child: ColoredBox(color: status.paidText),
+                      ),
+                    if (dueFlex > 0)
+                      Expanded(
+                        flex: dueFlex,
+                        child: ColoredBox(color: dueColor),
+                      ),
+                    if (remFlex > 0)
+                      Expanded(flex: remFlex, child: const SizedBox.shrink()),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        const SizedBox(height: KuralviSpacing.s8),
+        Wrap(
+          spacing: KuralviSpacing.s16,
+          runSpacing: KuralviSpacing.s4,
           children: [
-            if (paidFlex > 0)
-              Expanded(
-                flex: paidFlex,
-                child: const ColoredBox(color: KuralviColors.success),
-              ),
-            if (dueFlex > 0)
-              Expanded(
-                flex: dueFlex,
-                child: const ColoredBox(color: KuralviColors.danger),
-              ),
-            if (remFlex > 0)
-              Expanded(
-                flex: remFlex,
-                child: const ColoredBox(color: KuralviColors.border),
-              ),
+            legend(status.paidText, 'Paid'),
+            legend(dueColor, 'Due now'),
+            legend(KuralviColors.border, 'On completion'),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _FilterChipPill extends StatelessWidget {
-  const _FilterChipPill({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Material(
-      color: selected ? KuralviColors.primaryLight : KuralviColors.surface,
-      borderRadius: BorderRadius.circular(KuralviSpacing.radiusPill),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(KuralviSpacing.radiusPill),
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 40),
-          padding: const EdgeInsets.symmetric(
-            horizontal: KuralviSpacing.s16,
-            vertical: KuralviSpacing.s8,
-          ),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(KuralviSpacing.radiusPill),
-            border: Border.all(
-              color: selected ? KuralviColors.primary : KuralviColors.border,
-            ),
-          ),
-          child: Text(
-            label,
-            style: KuralviTypography.label.copyWith(
-              color: selected
-                  ? KuralviColors.primary
-                  : KuralviColors.textSecondary,
-              fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-            ),
-          ),
-        ),
-      ),
+      ],
     );
   }
 }
@@ -1110,13 +1415,17 @@ class _UpiPaySheet extends StatefulWidget {
     required this.note,
     required this.firstName,
     required this.onExecute,
+    this.autoStart = false,
   });
 
   final String recipientLabel;
   final String maskedUpi;
   final int amount;
   final String note;
+
+  /// Short name used in the success line, for example "Lakshmi S.".
   final String firstName;
+  final bool autoStart;
   final Future<bool> Function() onExecute;
 
   @override
@@ -1128,6 +1437,16 @@ class _UpiPaySheetState extends State<_UpiPaySheet> {
   late final String _utr =
       'KRV2612${1000 + DateTime.now().millisecond * 8 % 9000}';
 
+  @override
+  void initState() {
+    super.initState();
+    if (widget.autoStart) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) unawaited(_submit());
+      });
+    }
+  }
+
   Future<void> _submit() async {
     setState(() => _step = _UpiStep.processing);
     await Future<void>.delayed(const Duration(milliseconds: 1500));
@@ -1136,122 +1455,123 @@ class _UpiPaySheetState extends State<_UpiPaySheet> {
     if (!paidOnline) {
       Navigator.of(context).pop();
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Offline: queued — will pay when online.'),
-        ),
+        const SnackBar(content: Text('Queued. Will pay when online.')),
       );
       return;
     }
+    // Money sent: the one heavy haptic of the payment flow.
+    unawaited(HapticFeedback.heavyImpact());
     setState(() => _step = _UpiStep.success);
   }
 
   @override
   Widget build(BuildContext context) {
+    final status = KuralviStatus.of(context);
+    final amountText = _formatRupeesIndian(widget.amount);
+    final reduce = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     return SafeArea(
-      child: Padding(
-        key: const Key('l19_upi_sheet'),
-        padding: const EdgeInsets.all(KuralviSpacing.s20),
-        child: switch (_step) {
-          _UpiStep.confirm => Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      widget.recipientLabel,
-                      style: KuralviTypography.title,
-                    ),
+      child: SingleChildScrollView(
+        child: Padding(
+          key: const Key('l19_upi_sheet'),
+          padding: const EdgeInsets.fromLTRB(
+            KuralviSpacing.s24,
+            KuralviSpacing.s8,
+            KuralviSpacing.s24,
+            KuralviSpacing.s24,
+          ),
+          child: switch (_step) {
+            _UpiStep.confirm => Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(widget.recipientLabel, style: KuralviTypography.title),
+                const SizedBox(height: KuralviSpacing.s4),
+                Text(
+                  'UPI ID ${widget.maskedUpi}',
+                  style: KuralviTypography.bodyMd,
+                ),
+                Text(widget.note, style: KuralviTypography.bodyMd),
+                const SizedBox(height: KuralviSpacing.s16),
+                Text(
+                  amountText,
+                  style: KuralviTypography.display.copyWith(
+                    fontFeatures: const <FontFeature>[
+                      FontFeature.tabularFigures(),
+                    ],
                   ),
-                  const StatusPill(
-                    variant: StatusPillVariant.pending,
-                    label: 'UPI',
+                ),
+                const SizedBox(height: KuralviSpacing.s16),
+                FilledButton(
+                  key: const Key('l19_upi_pay_btn'),
+                  onPressed: () => unawaited(_submit()),
+                  child: Text('Pay $amountText'),
+                ),
+                const SizedBox(height: KuralviSpacing.s8),
+                const Text(
+                  'Simulated UPI. No real money moves.',
+                  textAlign: TextAlign.center,
+                  style: KuralviTypography.caption,
+                ),
+              ],
+            ),
+            _UpiStep.processing => Padding(
+              padding: const EdgeInsets.symmetric(vertical: KuralviSpacing.s24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const CircularProgressIndicator(color: KuralviColors.primary),
+                  const SizedBox(height: KuralviSpacing.s16),
+                  Text(
+                    'Sending $amountText',
+                    style: KuralviTypography.subtitle,
                   ),
                 ],
               ),
-              const SizedBox(height: KuralviSpacing.s8),
-              Text(
-                'UPI ID: ${widget.maskedUpi}',
-                style: KuralviTypography.body,
-              ),
-              const SizedBox(height: KuralviSpacing.s4),
-              Text(widget.note, style: KuralviTypography.caption),
-              const SizedBox(height: KuralviSpacing.s16),
-              Text(
-                _formatRupeesIndian(widget.amount),
-                style: KuralviTypography.display.copyWith(
-                  fontFeatures: const <FontFeature>[
-                    FontFeature.tabularFigures(),
-                  ],
-                ),
-              ),
-              const SizedBox(height: KuralviSpacing.s16),
-              PrimaryButton(
-                key: const Key('l19_upi_pay_btn'),
-                label: 'Pay with UPI',
-                onPressed: () => unawaited(_submit()),
-              ),
-            ],
-          ),
-          _UpiStep.processing => const Padding(
-            padding: EdgeInsets.symmetric(vertical: KuralviSpacing.s24),
-            child: Column(
+            ),
+            _UpiStep.success => Column(
+              key: const Key('l19_upi_success'),
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                CircularProgressIndicator(color: KuralviColors.primary),
-                SizedBox(height: KuralviSpacing.s16),
-                Text('Processing UPI…', style: KuralviTypography.subtitle),
+                Center(
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: reduce ? 1 : 0.4, end: 1),
+                    duration: reduce
+                        ? Duration.zero
+                        : KuralviSpacing.motionLong,
+                    curve: Curves.easeOutBack,
+                    builder: (_, value, __) => Transform.scale(
+                      scale: value,
+                      child: Icon(
+                        Icons.check_circle_rounded,
+                        size: 64,
+                        color: status.paidText,
+                      ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: KuralviSpacing.s12),
+                Text(
+                  '$amountText sent to ${widget.firstName}',
+                  textAlign: TextAlign.center,
+                  style: KuralviTypography.title,
+                ),
+                const SizedBox(height: KuralviSpacing.s4),
+                Text(
+                  'Reference $_utr. Simulated UPI.',
+                  textAlign: TextAlign.center,
+                  style: KuralviTypography.caption,
+                ),
+                const SizedBox(height: KuralviSpacing.s16),
+                FilledButton(
+                  key: const Key('l19_upi_done_btn'),
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: const Text('Done'),
+                ),
               ],
             ),
-          ),
-          _UpiStep.success => Column(
-            key: const Key('l19_upi_success'),
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TweenAnimationBuilder<double>(
-                tween: Tween(begin: 0.4, end: 1),
-                duration: const Duration(milliseconds: 350),
-                builder: _scaleTick,
-              ),
-              const SizedBox(height: KuralviSpacing.s12),
-              Text(
-                _formatRupeesIndian(widget.amount),
-                style: KuralviTypography.display.copyWith(
-                  fontFeatures: const <FontFeature>[
-                    FontFeature.tabularFigures(),
-                  ],
-                ),
-              ),
-              const SizedBox(height: KuralviSpacing.s4),
-              Text('Ref $_utr · UPI', style: KuralviTypography.caption),
-              const SizedBox(height: KuralviSpacing.s8),
-              Text(
-                'Message sent to ${widget.firstName}',
-                style: KuralviTypography.subtitle.copyWith(
-                  color: KuralviColors.success,
-                ),
-              ),
-              const SizedBox(height: KuralviSpacing.s16),
-              PrimaryButton(
-                key: const Key('l19_upi_done_btn'),
-                label: 'Done',
-                onPressed: () => Navigator.of(context).pop(),
-              ),
-            ],
-          ),
-        },
-      ),
-    );
-  }
-
-  static Widget _scaleTick(BuildContext _, double value, Widget? __) {
-    return Transform.scale(
-      scale: value,
-      child: const Icon(
-        Icons.check_circle_rounded,
-        size: 64,
-        color: KuralviColors.success,
+          },
+        ),
       ),
     );
   }

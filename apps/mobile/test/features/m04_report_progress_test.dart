@@ -18,6 +18,7 @@ ProviderContainer _makeContainer({
   String profileId = 'mem_meena',
   String profileName = 'Meena K',
   bool online = true,
+  String sttTranscript = 'இன்னைக்கு 20 பை முடிச்சேன்',
 }) {
   return ProviderContainer(
     overrides: [
@@ -30,9 +31,7 @@ ProviderContainer _makeContainer({
       kuralviRepositoryProvider.overrideWithValue(repo),
       appDbProvider.overrideWithValue(db),
       onlineConnectivityProvider.overrideWith((ref) => online),
-      localSttEngineProvider.overrideWithValue(
-        FakeSttEngine('இன்னைக்கு 20 பை முடிச்சேன்'),
-      ),
+      localSttEngineProvider.overrideWithValue(FakeSttEngine(sttTranscript)),
       voiceRecorderFactoryProvider.overrideWithValue(fakeVoiceRecorder),
     ],
   );
@@ -41,8 +40,8 @@ ProviderContainer _makeContainer({
 void main() {
   final fixedNow = DateTime.utc(2026, 12, 6, 9);
 
-  testWidgets('Voice mode parses Tamil speech, reads back, saves 60 -> 80, '
-      'and updates history', (tester) async {
+  testWidgets('Voice mode parses Tamil speech, shows Yes save / Say again, '
+      'saves 60 -> 80, and shows calm confirmation', (tester) async {
     final db = KuralviDatabase(NativeDatabase.memory());
     addTearDown(db.close);
     final repo = MockKuralviRepository(nowProvider: () => fixedNow);
@@ -61,7 +60,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('For: Jute Bags · 60 / 120 done'), findsOneWidget);
-    expect(find.byType(VoiceOrb), findsOneWidget);
+    final orb = tester.widget<VoiceOrb>(find.byType(VoiceOrb));
+    expect(orb.size, 96);
+    expect(find.byKey(const Key('m04_mode_switch')), findsOneWidget);
     expect(find.text('Voice'), findsOneWidget);
     expect(find.text('Type'), findsOneWidget);
 
@@ -71,8 +72,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('You said:'), findsOneWidget);
-    expect(find.text('20 bags today'), findsOneWidget);
-    expect(find.text('60 → 80 / 120'), findsOneWidget);
+    expect(find.text('20 bags today, 60 → 80'), findsOneWidget);
+    expect(find.byKey(const Key('m04_save_btn')), findsOneWidget);
+    expect(find.byKey(const Key('m04_say_again_btn')), findsOneWidget);
     expect(
       container.read(lastSpokenTextProvider),
       '20 bags. Total 80. Shall I save?',
@@ -84,12 +86,12 @@ void main() {
     await tester.tap(saveBtn);
     await tester.pumpAndSettle();
 
-    await tester.drag(find.byType(ListView).first, const Offset(0, 600));
-    await tester.pumpAndSettle();
-    expect(find.text('For: Jute Bags · 80 / 120 done'), findsOneWidget);
-    await tester.drag(find.byType(ListView).first, const Offset(0, -600));
-    await tester.pumpAndSettle();
-    expect(find.text('+20 bags'), findsOneWidget);
+    // Calm full-screen confirmation with the spoken sentence
+    expect(find.byKey(const Key('m04_done')), findsOneWidget);
+    expect(
+      find.text('Saved. 80 of 120 bags done. Well done, Meena.'),
+      findsOneWidget,
+    );
 
     final updatedOrder = await repo.getOrder('ORD-0108');
     final meenaAlloc = updatedOrder!.allocations.firstWhere(
@@ -98,8 +100,69 @@ void main() {
     expect(meenaAlloc.completed, 80);
   });
 
+  testWidgets('Recognition failure never pre-fills text and asks to retry', (
+    tester,
+  ) async {
+    final db = KuralviDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final repo = MockKuralviRepository(nowProvider: () => fixedNow);
+    final container = _makeContainer(
+      fixedNow: fixedNow,
+      db: db,
+      repo: repo,
+      sttTranscript: '',
+    );
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MediaQuery(
+          data: MediaQueryData(size: Size(390, 844)),
+          child: KuralviMobileApp(initialLocation: '/m/work/ORD-0108/report'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tapMicAndSettle(tester, find.byKey(const Key('m04_voice_mic_btn')));
+
+    expect(
+      find.text("I couldn't hear that. Please try again or type the number."),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('m04_confirm_card')), findsNothing);
+    expect(find.textContaining('இன்னைக்கு 20 பை முடிச்சேன்'), findsNothing);
+  });
+
+  testWidgets('Say again clears confirmation and re-listens', (tester) async {
+    final db = KuralviDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final repo = MockKuralviRepository(nowProvider: () => fixedNow);
+    final container = _makeContainer(fixedNow: fixedNow, db: db, repo: repo);
+    addTearDown(container.dispose);
+
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const MediaQuery(
+          data: MediaQueryData(size: Size(390, 844)),
+          child: KuralviMobileApp(initialLocation: '/m/work/ORD-0108/report'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tapMicAndSettle(tester, find.byKey(const Key('m04_voice_mic_btn')));
+    expect(find.byKey(const Key('m04_confirm_card')), findsOneWidget);
+
+    await tester.ensureVisible(find.byKey(const Key('m04_say_again_btn')));
+    await tapMicAndSettle(tester, find.byKey(const Key('m04_say_again_btn')));
+    expect(find.byKey(const Key('m04_confirm_card')), findsOneWidget);
+  });
+
   testWidgets(
-    'Type mode stepper (+1 / long-press +5) and validation against remaining units',
+    'Type mode stepper (64dp buttons, +1 / long-press +5) and validation',
     (tester) async {
       final db = KuralviDatabase(NativeDatabase.memory());
       addTearDown(db.close);
@@ -120,6 +183,17 @@ void main() {
 
       await tester.tap(find.text('Type'));
       await tester.pumpAndSettle();
+
+      final minusSize = tester.getSize(
+        find.byKey(const Key('m04_stepper_minus')),
+      );
+      final plusSize = tester.getSize(
+        find.byKey(const Key('m04_stepper_plus')),
+      );
+      expect(minusSize.width, greaterThanOrEqualTo(64));
+      expect(minusSize.height, greaterThanOrEqualTo(64));
+      expect(plusSize.width, greaterThanOrEqualTo(64));
+      expect(plusSize.height, greaterThanOrEqualTo(64));
 
       expect(find.text('20'), findsOneWidget);
       await tester.tap(find.byKey(const Key('m04_stepper_plus')));
@@ -151,9 +225,8 @@ void main() {
       await tester.tap(find.byKey(const Key('m04_type_save_btn')));
       await tester.pumpAndSettle();
 
-      await tester.drag(find.byType(ListView).first, const Offset(0, 600));
-      await tester.pumpAndSettle();
-      expect(find.text('For: Jute Bags · 120 / 120 done'), findsOneWidget);
+      expect(find.byKey(const Key('m04_done')), findsOneWidget);
+      expect(find.textContaining('120 of 120 bags done'), findsOneWidget);
     },
   );
 

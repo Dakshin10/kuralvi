@@ -8,6 +8,7 @@ import 'package:kuralvi_mobile/core/voice/recorder/voice_recorder.dart';
 import 'package:kuralvi_mobile/data/models/models.dart';
 import 'package:kuralvi_mobile/theme/kuralvi_theme.dart';
 import 'package:kuralvi_mobile/widgets/kuralvi_widgets.dart';
+import 'package:kuralvi_mobile/widgets/leader_ui_chrome.dart';
 
 enum L03VoiceReplyAction { confirm, edit, unknown }
 
@@ -233,6 +234,7 @@ class _L03UnderstoodOrderScreenState
   Future<void> _openEditDetailsSheet() async {
     final result = await showModalBottomSheet<_EditedDetails>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       backgroundColor: KuralviColors.surface,
       shape: const RoundedRectangleBorder(
@@ -601,9 +603,27 @@ class _L03UnderstoodOrderScreenState
         : '$_quantity $_product, $_deadlineDays days, ₹$_ratePerUnit';
 
     return Scaffold(
-      backgroundColor: KuralviColors.background,
+      backgroundColor: KuralviColors.primary,
       appBar: KuralviHeader(
         title: 'SHG Assistant',
+        titleWidget: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const KuralviCollectiveMark(size: 26),
+            const SizedBox(width: KuralviSpacing.s8),
+            Flexible(
+              child: Text(
+                'SHG Assistant',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: KuralviTypography.title.copyWith(
+                  color: KuralviColors.onPrimary,
+                ),
+              ),
+            ),
+          ],
+        ),
+        extraBottomPadding: 6,
         showBack: true,
         onBackPressed: () {
           if (context.canPop()) {
@@ -633,44 +653,54 @@ class _L03UnderstoodOrderScreenState
           ),
         ],
       ),
-      body: Column(
-        children: [
-          if (!ref.watch(onlineConnectivityProvider))
-            OfflineBanner(onTap: () => context.push('/offline')),
-          Expanded(
-            child: ListView(
-              padding: const EdgeInsets.all(KuralviSpacing.screenPadding),
-              children: [
-                // 1. User transcript bubble (right-aligned, primaryLight)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 310),
-                    child: Container(
-                      key: const Key('l03_user_bubble'),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: KuralviSpacing.s16,
-                        vertical: KuralviSpacing.s12,
-                      ),
-                      decoration: BoxDecoration(
-                        color: KuralviColors.primaryLight,
-                        borderRadius: const BorderRadius.only(
-                          topLeft: Radius.circular(KuralviSpacing.radiusCard),
-                          topRight: Radius.circular(KuralviSpacing.radiusCard),
-                          bottomLeft: Radius.circular(
-                            KuralviSpacing.radiusCard,
+      body: ClipRRect(
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(24)),
+        child: Material(
+          color: KuralviColors.surface,
+          child: Column(
+            children: [
+              if (!ref.watch(onlineConnectivityProvider))
+                OfflineBanner(onTap: () => context.push('/offline')),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.all(KuralviSpacing.screenPadding),
+                  children: [
+                    // 1. User transcript bubble (right-aligned, soft mint)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 310),
+                        child: Container(
+                          key: const Key('l03_user_bubble'),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: KuralviSpacing.s16,
+                            vertical: KuralviSpacing.s12,
                           ),
-                          bottomRight: Radius.circular(KuralviSpacing.s4),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFFE2F5E8),
+                            borderRadius: const BorderRadius.only(
+                              topLeft: Radius.circular(
+                                KuralviSpacing.radiusCard,
+                              ),
+                              topRight: Radius.circular(
+                                KuralviSpacing.radiusCard,
+                              ),
+                              bottomLeft: Radius.circular(
+                                KuralviSpacing.radiusCard,
+                              ),
+                              bottomRight: Radius.circular(KuralviSpacing.s4),
+                            ),
+                            border: Border.all(
+                              color: const Color(0xFFCBEAD5),
+                            ),
+                          ),
+                          child: Text(
+                            '“$displayTranscript”',
+                            style: KuralviTypography.body,
+                          ),
                         ),
-                        border: Border.all(color: KuralviColors.border),
-                      ),
-                      child: Text(
-                        '“$displayTranscript”',
-                        style: KuralviTypography.body,
                       ),
                     ),
-                  ),
-                ),
                 const SizedBox(height: KuralviSpacing.s12),
 
                 // 2. Assistant understanding card
@@ -773,16 +803,16 @@ class _L03UnderstoodOrderScreenState
                 ),
                 const SizedBox(height: KuralviSpacing.s12),
 
-                // 3. Assistant question card (tintSand + auto-play speaker icon)
+                // 3. Assistant question card (warm cream + speaker icon)
                 Container(
                   key: const Key('l03_question_card'),
                   padding: const EdgeInsets.all(KuralviSpacing.s16),
                   decoration: BoxDecoration(
-                    color: KuralviColors.tintSand,
+                    color: const Color(0xFFFFF7EA),
                     borderRadius: BorderRadius.circular(
                       KuralviSpacing.radiusCard,
                     ),
-                    border: Border.all(color: KuralviColors.border),
+                    border: Border.all(color: const Color(0xFFF2DFC0)),
                   ),
                   child: Row(
                     children: [
@@ -900,6 +930,8 @@ class _L03UnderstoodOrderScreenState
             ),
           ),
         ],
+      ),
+        ),
       ),
     );
   }

@@ -3,6 +3,7 @@ package dev.kuralvi.kuralvi_mobile
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
@@ -62,6 +63,33 @@ class MainActivity : FlutterActivity() {
                     activeRecognizer?.destroy()
                     activeRecognizer = null
                     result.success(null)
+                }
+                else -> result.notImplemented()
+            }
+        }
+
+        MethodChannel(
+            flutterEngine.dartExecutor.binaryMessenger,
+            "kuralvi/dialer",
+        ).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "dial" -> {
+                    val rawPhone = call.argument<String>("phone") ?: ""
+                    val cleanPhone = rawPhone.replace(Regex("[^0-9+*#]"), "")
+                    if (cleanPhone.isEmpty()) {
+                        result.success(false)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        val intent = Intent(
+                            Intent.ACTION_DIAL,
+                            Uri.parse("tel:$cleanPhone"),
+                        )
+                        startActivity(intent)
+                        result.success(true)
+                    } catch (_: Throwable) {
+                        result.success(false)
+                    }
                 }
                 else -> result.notImplemented()
             }

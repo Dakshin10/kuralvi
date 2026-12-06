@@ -1,60 +1,85 @@
 import 'package:flutter/material.dart';
 
-/// All Kuralvi colour tokens.
+/// All Kuralvi colour tokens (design v2).
 /// This is the ONLY file permitted to contain raw colour literals.
+///
+/// Every text/background pair below is >= 4.5:1:
+///   white on forest 7.7 · forest on leaf 6.7 · ink on white 16.3 ·
+///   ink-soft on white/paper > 5 · ink on turmeric 8.0 ·
+///   turmeric-text on warnContainer 4.7 · kumkum on white 6.5 ·
+///   paid-green on white 5.3.
 abstract final class KuralviColors {
   // Core brand palette
-  static const Color primary = Color(0xFF0F5E4B);
+  static const Color primary = Color(0xFF0F5E4B); // forest
   static const Color primaryDark = Color(0xFF0A4537);
-  static const Color primaryLight = Color(0xFFE3F2EC);
-  static const Color accent = Color(0xFFF5A524);
-  static const Color accentLight = Color(0xFFFFF4E2);
-  static const Color danger = Color(0xFFD64545);
-  static const Color success = Color(0xFF2E9E5B);
-  static const Color background = Color(0xFFF4F7F5);
+  static const Color primaryLight = Color(0xFFE3F2EC); // leaf
+  static const Color accent = Color(0xFFF2A31B); // turmeric: FILL only
+  static const Color accentLight = Color(0xFFFFF4E2); // warnContainer
+  static const Color danger = Color(0xFFB3261E); // kumkum
+  static const Color success = Color(0xFF1E7A47); // paid-green
+  static const Color background = Color(0xFFF6F7F4); // paper
   static const Color surface = Color(0xFFFFFFFF);
-  static const Color textPrimary = Color(0xFF14231D);
-  static const Color textSecondary = Color(0xFF5B6B64);
-  static const Color border = Color(0xFFE2E8E4);
+  static const Color textPrimary = Color(0xFF14231D); // ink
+  static const Color textSecondary = Color(0xFF4A5A53); // ink-soft
+  static const Color border = Color(0xFFE1E6E2); // hairline
+  static const Color outline = Color(0xFFC5CEC8);
 
-  // Tile tints
-  static const Color tintMint = Color(0xFFE6F4EE);
+  // Tints (surfaces only, never behind icons)
+  static const Color tintMint = Color(0xFFE3F2EC);
   static const Color tintSky = Color(0xFFE4F0F7);
-  static const Color tintPeach = Color(0xFFFDEDE3);
+  static const Color tintPeach = Color(0xFFFCE8E6); // errorContainer
   static const Color tintSand = Color(0xFFF7F2E8);
   static const Color tintLilac = Color(0xFFEFEBF8);
 
-  // Avatar palette (8 colors, picked by hash of member name)
-  static const List<Color> avatarPalette = [
-    Color(0xFFE57373),
-    Color(0xFFFFB74D),
-    Color(0xFF81C784),
-    Color(0xFF4FC3F7),
-    Color(0xFFBA68C8),
-    Color(0xFFF06292),
-    Color(0xFF4DB6AC),
-    Color(0xFF9575CD),
+  /// Avatar pairs: (background tint, initials colour). All >= 4.5:1.
+  static const List<(Color, Color)> avatarPairs = [
+    (Color(0xFFDDF1E4), Color(0xFF0B5D3B)),
+    (Color(0xFFDCEFF8), Color(0xFF0B4F6C)),
+    (Color(0xFFFBE3D6), Color(0xFF7A2E0E)),
+    (Color(0xFFEDE3F7), Color(0xFF5A2D82)),
+    (Color(0xFFF9DDE8), Color(0xFF7A1F45)),
+    (Color(0xFFF7EBC8), Color(0xFF6B4E00)),
+    (Color(0xFFE0F2F1), Color(0xFF00534B)),
+    (Color(0xFFE8EAF6), Color(0xFF283593)),
   ];
 
-  /// Deterministically picks an avatar color from [avatarPalette] by [name].
-  static Color avatarColorFor(String name) {
+  /// Background tints of [avatarPairs] (kept for compatibility).
+  static const List<Color> avatarPalette = [
+    Color(0xFFDDF1E4),
+    Color(0xFFDCEFF8),
+    Color(0xFFFBE3D6),
+    Color(0xFFEDE3F7),
+    Color(0xFFF9DDE8),
+    Color(0xFFF7EBC8),
+    Color(0xFFE0F2F1),
+    Color(0xFFE8EAF6),
+  ];
+
+  static int _avatarIndex(String name) {
     final trimmed = name.trim();
-    if (trimmed.isEmpty) return avatarPalette.first;
+    if (trimmed.isEmpty) return 0;
     var hash = 0;
     for (final unit in trimmed.codeUnits) {
       hash = ((hash << 5) - hash + unit) & 0x7FFFFFFF;
     }
-    return avatarPalette[hash % avatarPalette.length];
+    return hash % avatarPairs.length;
   }
 
+  /// Deterministic avatar background tint for [name].
+  static Color avatarColorFor(String name) =>
+      avatarPairs[_avatarIndex(name)].$1;
+
+  /// Deterministic dark initials colour that pairs with [avatarColorFor].
+  static Color avatarInkFor(String name) => avatarPairs[_avatarIndex(name)].$2;
+
   // Derived semantic & compatibility aliases
-  // (re-themed automatically from core tokens)
   static const Color bg = background;
   static const Color surfaceRaised = surface;
   static const Color onPrimary = surface;
   static const Color transparent = Color(0x00000000);
   static const Color overlay = Color.fromRGBO(20, 35, 29, 0.55);
   static const Color onPrimaryMuted = Color.fromRGBO(255, 255, 255, 0.22);
+  static const Color onPrimarySoft = Color.fromRGBO(255, 255, 255, 0.85);
 
   static const Color primary50 = primaryLight;
   static const Color primary100 = primaryLight;
@@ -66,7 +91,7 @@ abstract final class KuralviColors {
   static const Color primary700 = primaryDark;
   static const Color primary800 = primaryDark;
   static const Color primary900 = primaryDark;
-  static const Color primaryGradientEnd = primaryDark;
+  static const Color primaryGradientEnd = primary;
   static const Color focus = primary;
 
   static const Color accent500 = accent;
@@ -75,28 +100,30 @@ abstract final class KuralviColors {
   static const Color textDisabled = textSecondary;
 
   // Status
-  static const Color success500 = primary;
+  static const Color success500 = success;
   static const Color success100 = tintMint;
-  static const Color warning500 = Color(0xFF8A5200);
+  static const Color warning500 = Color(0xFF8A6A00); // turmeric-text
   static const Color warning100 = accentLight;
   static const Color danger500 = danger;
   static const Color danger100 = tintPeach;
   static const Color info500 = primaryDark;
   static const Color info100 = tintSky;
 
-  // Money emphasis
+  // Money emphasis. `moneyDue` is only for money the leader still owes.
   static const Color moneyDue = danger;
   static const Color moneyPaid = success;
 
-  // Shadows
-  static const Color cardShadowColor = Color.fromRGBO(0, 0, 0, 0.06);
-  static const Color sheetShadowColor = Color.fromRGBO(0, 0, 0, 0.12);
+  // Shadows (level1 hero card only)
+  static const Color cardShadowColor = Color.fromRGBO(20, 35, 29, 0.08);
+  static const Color sheetShadowColor = Color.fromRGBO(20, 35, 29, 0.12);
 
-  // Gradients
+  /// Soft forest glow, used ONLY behind the live mic.
+  static const Color micGlow = Color.fromRGBO(15, 94, 75, 0.28);
+
+  /// Flat on purpose: design v2 has no gradients. Kept as a const so older
+  /// call sites keep compiling; both stops are the same colour.
   static const LinearGradient headerGradient = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [primary, primaryDark],
+    colors: [primary, primary],
   );
 
   static const LinearGradient gradientEarn = headerGradient;

@@ -43,7 +43,7 @@ class MemberAvatar extends StatelessWidget {
       child: Text(
         initials,
         style: KuralviTypography.label.copyWith(
-          color: KuralviColors.onPrimary,
+          color: KuralviColors.avatarInkFor(name),
           fontWeight: FontWeight.w700,
           fontSize: size * 0.36,
         ),

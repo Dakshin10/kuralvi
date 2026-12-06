@@ -151,6 +151,7 @@ class _L11MemberDetailScreenState extends ConsumerState<L11MemberDetailScreen> {
 
     final newPin = await showModalBottomSheet<String>(
       context: context,
+      useRootNavigator: true,
       isScrollControlled: true,
       builder: (ctx) => SafeArea(
         child: SingleChildScrollView(

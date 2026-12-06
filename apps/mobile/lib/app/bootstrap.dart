@@ -1,7 +1,6 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -35,13 +34,30 @@ class _KuralviMobileAppState extends ConsumerState<KuralviMobileApp>
     WidgetsBinding.instance.addObserver(this);
     final repo = ref.read(kuralviRepositoryProvider);
     final prefsStore = ref.read(launchPreferencesStoreProvider);
+    final settingsStore = ref.read(appSettingsStoreProvider);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(repo.getShg().then<void>((_) {}, onError: (_) {}));
+      unawaited(_restoreAppSettings(settingsStore));
       if (widget.initialLocation == '/s01') {
         unawaited(_restoreLaunchChoice(prefsStore));
       }
     });
+  }
+
+  Future<void> _restoreAppSettings(AppSettingsStore store) async {
+    try {
+      final saved = await store.load();
+      if (!mounted || saved == null) return;
+      final current = ref.read(appSettingsProvider);
+      ref.read(appSettingsProvider.notifier).state = current.copyWith(
+        textScaleFactor: saved.textScaleFactor,
+        readHomeAloud: saved.readHomeAloud,
+      );
+      if (saved.languageCode != null) {
+        ref.read(localeProvider.notifier).state = Locale(saved.languageCode!);
+      }
+    } on Object catch (_) {}
   }
 
   Future<void> _restoreLaunchChoice(LaunchPreferencesStore prefsStore) async {
@@ -84,44 +100,22 @@ class _KuralviMobileAppState extends ConsumerState<KuralviMobileApp>
     '/l/orders': '/l/home',
     '/l/group': '/l/home',
     '/l/payments': '/l/home',
-    '/m/work': '/m/home',
-    '/m/earnings': '/m/home',
-    '/m/messages': '/m/home',
   };
-  static const _homes = <String>{'/l/home', '/m/home'};
 
-  /// System back: pushed screens pop normally; a tab root returns to Home;
-  /// Home asks before exiting.
+  /// System back (Material 3): pushed screens pop normally (max 1 level);
+  /// any non-Home member spoke opened directly (e.g. from a notification tap)
+  /// returns straight to /m/home; Home leaves the app with no dialog.
   @override
   Future<bool> didPopRoute() async {
     if (_router.canPop()) return false;
     final path = _router.routeInformationProvider.value.uri.path;
+    if (path.startsWith('/m/') && path != '/m/home') {
+      _router.go('/m/home');
+      return true;
+    }
     final home = _tabHomes[path];
     if (home != null) {
       _router.go(home);
-      return true;
-    }
-    if (_homes.contains(path)) {
-      final context = _router.routerDelegate.navigatorKey.currentContext;
-      if (context == null) return false;
-      final l10n = KuralviLocalizations.of(context);
-      final exit = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => AlertDialog(
-          title: Text(l10n.exitPrompt),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(l10n.cancel),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text(l10n.confirm),
-            ),
-          ],
-        ),
-      );
-      if (exit ?? false) unawaited(SystemNavigator.pop());
       return true;
     }
     return false;

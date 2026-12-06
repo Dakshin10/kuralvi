@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_l10n/kuralvi_l10n.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
@@ -12,6 +14,7 @@ import 'package:kuralvi_mobile/core/repositories/role_scoped_repository.dart';
 import 'package:kuralvi_mobile/core/voice/nlu/grammar.dart';
 import 'package:kuralvi_mobile/core/voice/nlu/nlu_router.dart';
 import 'package:kuralvi_mobile/data/models/models.dart';
+import 'package:kuralvi_mobile/features/member/member_comfort.dart';
 import 'package:kuralvi_mobile/theme/kuralvi_theme.dart';
 import 'package:kuralvi_mobile/widgets/item_sync_badge.dart';
 import 'package:kuralvi_mobile/widgets/kuralvi_widgets.dart';
@@ -66,21 +69,39 @@ final class _ReportPageData {
   final List<_HistoryItem> history;
 }
 
-/// M04 — Report Progress screen (Voice & Type modes, confirmation card,
-/// validation against remaining units, and progress history).
+/// M04 — Report Progress screen ("Tell today's work"):
+/// - Order already selected
+/// - Voice / Type 2-segment SegmentedButton
+/// - One 96dp mic; 600ms "Listening…" cue when launched from Home's mic button
+/// - Never pre-fills text when recognition fails
+/// - Parsed confirmation shows "You said: …", "20 bags today, 60 → 80",
+///   with "Yes, save" (filled) and "Say again" (outlined)
+/// - Type mode has big 64dp −/+ stepper buttons
+/// - Calm full-screen confirmation after save
 class M04ReportProgressScreen extends ConsumerStatefulWidget {
-  const M04ReportProgressScreen({this.orderId, super.key});
+  const M04ReportProgressScreen({
+    this.orderId,
+    this.autoListen = false,
+    super.key,
+  });
 
   final String? orderId;
+
+  /// Start listening about 600 ms after opening (from Home's voice button).
+  final bool autoListen;
 
   @override
   ConsumerState<M04ReportProgressScreen> createState() =>
       _M04ReportProgressScreenState();
 }
 
+String _firstNameOf(String full) {
+  final parts = full.trim().split(RegExp(r'\s+'));
+  return parts.isEmpty || parts.first.isEmpty ? full : parts.first;
+}
+
 class _M04ReportProgressScreenState
     extends ConsumerState<M04ReportProgressScreen> {
-  final _voiceInputController = TextEditingController();
   final _typeNoteController = TextEditingController();
 
   _InputMode _mode = _InputMode.voice;
@@ -94,16 +115,23 @@ class _M04ReportProgressScreenState
   int? _parsedUnits;
   String? _validationError;
   bool _saving = false;
+  bool _autoStarted = false;
+  bool _autoCuePending = false;
+  Timer? _autoTimer;
+  String? _doneSentence;
 
   @override
   void initState() {
     super.initState();
     _selectedOrderId = widget.orderId;
+    if (widget.autoListen) {
+      _autoCuePending = true;
+    }
   }
 
   @override
   void dispose() {
-    _voiceInputController.dispose();
+    _autoTimer?.cancel();
     _typeNoteController.dispose();
     super.dispose();
   }
@@ -156,7 +184,7 @@ class _M04ReportProgressScreenState
           _AssignmentOption(
             orderId: o.id,
             shortProduct: rawProduct.split(' (').first.trim(),
-            unit: 'bags',
+            unit: isTa ? 'பைகள்' : 'bags',
             assigned: assigned,
             completed: completed,
             isDbBacked: true,
@@ -221,7 +249,7 @@ class _M04ReportProgressScreenState
         _AssignmentOption(
           orderId: order.id,
           shortProduct: rawProduct.split(' (').first.trim(),
-          unit: order.unit,
+          unit: isTa && order.unit == 'bags' ? 'பைகள்' : order.unit,
           assigned: alloc.assigned,
           completed: alloc.completed,
           isDbBacked: false,
@@ -268,21 +296,26 @@ class _M04ReportProgressScreenState
     return options.first;
   }
 
+  String _recognitionFailedMessage(bool isTa) => isTa
+      ? 'சரியாகக் கேட்கவில்லை. மீண்டும் சொல்லுங்கள் '
+            'அல்லது எண்ணை டைப் செய்யுங்கள்.'
+      : "I couldn't hear that. Please try again or type the number.";
+
   Future<void> _onMicPressed(_AssignmentOption selected) async {
     final isTa = ref.read(localeProvider).languageCode == 'ta';
-    final typed = _voiceInputController.text.trim();
-    if (typed.isNotEmpty) {
-      await _parseTranscript(typed, selected);
+    if (_orbState == VoiceOrbState.listening ||
+        _orbState == VoiceOrbState.processing) {
       return;
     }
 
-    if (_orbState == VoiceOrbState.listening) return;
-
     setState(() {
+      _autoCuePending = false;
       _orbState = VoiceOrbState.listening;
       _liveTranscript = '';
       _audioLevel = 0.35;
       _validationError = null;
+      _parsedTranscript = null;
+      _parsedUnits = null;
     });
 
     final recorder = ref.read(voiceRecorderFactoryProvider)();
@@ -306,21 +339,51 @@ class _M04ReportProgressScreenState
             locale: isTa ? 'ta-IN' : 'en-IN',
           );
       if (!mounted) return;
-      final transcript = outcome.result.transcript.trim().isNotEmpty
-          ? outcome.result.transcript.trim()
-          : 'இன்னைக்கு 20 பை முடிச்சேன்';
+      final transcript = outcome.result.transcript.trim();
+      if (transcript.isEmpty) {
+        final msg = _recognitionFailedMessage(isTa);
+        setState(() {
+          _orbState = VoiceOrbState.idle;
+          _audioLevel = 0;
+          _parsedTranscript = null;
+          _parsedUnits = null;
+          _validationError = msg;
+        });
+        unawaited(speakUiSummary(ref, msg));
+        return;
+      }
       await _parseTranscript(transcript, selected);
     } on Object catch (_) {
       await levelSub.cancel();
       await recorder.dispose();
       if (!mounted) return;
-      await _parseTranscript('இன்னைக்கு 20 பை முடிச்சேன்', selected);
+      final msg = _recognitionFailedMessage(isTa);
+      setState(() {
+        _orbState = VoiceOrbState.idle;
+        _audioLevel = 0;
+        _parsedTranscript = null;
+        _parsedUnits = null;
+        _validationError = msg;
+      });
+      unawaited(speakUiSummary(ref, msg));
     }
   }
 
   Future<void> _parseTranscript(String raw, _AssignmentOption selected) async {
-    final text = raw.trim().isEmpty ? 'இன்னைக்கு 20 பை முடிச்சேன்' : raw.trim();
+    final text = raw.trim();
     final isTa = ref.read(localeProvider).languageCode == 'ta';
+    if (text.isEmpty) {
+      final msg = _recognitionFailedMessage(isTa);
+      setState(() {
+        _orbState = VoiceOrbState.idle;
+        _audioLevel = 0;
+        _parsedTranscript = null;
+        _parsedUnits = null;
+        _validationError = msg;
+      });
+      unawaited(speakUiSummary(ref, msg));
+      return;
+    }
 
     if (_parsedUnits != null &&
         (text == 'ஆமா' ||
@@ -360,6 +423,19 @@ class _M04ReportProgressScreenState
     if (!mounted) return;
 
     final extractedUnits = (routed.result.slots['units'] as num?)?.toInt();
+    if (extractedUnits == null || extractedUnits <= 0) {
+      final msg = _recognitionFailedMessage(isTa);
+      setState(() {
+        _orbState = VoiceOrbState.idle;
+        _liveTranscript = '';
+        _parsedTranscript = null;
+        _parsedUnits = null;
+        _validationError = msg;
+      });
+      unawaited(speakUiSummary(ref, msg));
+      return;
+    }
+
     final validationMsg = _validateUnits(extractedUnits, selected, isTa: isTa);
 
     setState(() {
@@ -368,18 +444,18 @@ class _M04ReportProgressScreenState
       _parsedTranscript = text;
       _parsedUnits = extractedUnits;
       _validationError = validationMsg;
-      if (extractedUnits != null && extractedUnits > 0) {
-        _stepperUnits = extractedUnits;
-      }
+      _stepperUnits = extractedUnits;
     });
 
-    if (extractedUnits != null && validationMsg == null) {
+    if (validationMsg == null) {
       final newTotal = selected.completed + extractedUnits;
       final readBack = isTa
           ? '${verbaliseTamilNumber(extractedUnits)} ${selected.unit}. '
                 'மொத்தம் ${verbaliseTamilNumber(newTotal)}. சேமிக்கலாமா?'
           : '$extractedUnits ${selected.unit}. Total $newTotal. Shall I save?';
       unawaited(speakUiSummary(ref, readBack));
+    } else {
+      unawaited(speakUiSummary(ref, validationMsg));
     }
   }
 
@@ -401,37 +477,6 @@ class _M04ReportProgressScreenState
                 'Please enter ${selected.remaining} or less.';
     }
     return null;
-  }
-
-  Future<void> _editParsedTranscript(_AssignmentOption selected) async {
-    final l10n = KuralviLocalizations.of(context);
-    final controller = TextEditingController(text: _parsedTranscript ?? '');
-    final edited = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.m04Title),
-        content: TextField(
-          key: const Key('m04_edit_transcript_field'),
-          controller: controller,
-          autofocus: true,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(),
-            child: Text(l10n.cancel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(ctx).pop(controller.text.trim()),
-            child: Text(l10n.confirm),
-          ),
-        ],
-      ),
-    );
-    controller.dispose();
-    if (edited != null && edited.isNotEmpty && mounted) {
-      _voiceInputController.text = edited;
-      await _parseTranscript(edited, selected);
-    }
   }
 
   Future<void> _saveProgress({
@@ -491,28 +536,25 @@ class _M04ReportProgressScreenState
       }
 
       final newTotal = selected.completed + units;
-      final spoken = isTa
-          ? 'சேமிக்கப்பட்டது. $newTotal / ${selected.assigned}.'
-          : 'Saved. $newTotal of ${selected.assigned}.';
-      final toastText = online
-          ? (isTa
-                ? 'சேமிக்கப்பட்டது ✓ – தலைவி பார்க்கலாம்'
-                : 'Saved ✓ – your leader can see it')
-          : (isTa
-                ? 'போனில் சேமிக்கப்பட்டது, இணையம் வந்ததும் அனுப்பப்படும்'
-                : 'Saved on phone, will send when online');
+      final offlineNote = isTa
+          ? 'போனில் சேமிக்கப்பட்டது, இணையம் வந்ததும் அனுப்பப்படும்.'
+          : 'Saved on this phone, will send when online.';
 
       if (!mounted) return;
+      final name = _firstNameOf(profile.name);
+      final sentence = isTa
+          ? 'சேமிக்கப்பட்டது. ${selected.assigned} இல் $newTotal முடிந்தது. '
+                'நன்று, $name.'
+          : 'Saved. $newTotal of ${selected.assigned} ${selected.unit} done. '
+                'Well done, $name.';
       setState(() {
         _parsedTranscript = null;
         _parsedUnits = null;
-        _voiceInputController.clear();
         _typeNoteController.clear();
+        _doneSentence = online ? sentence : '$sentence $offlineNote';
       });
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(toastText)));
-      unawaited(speakUiSummary(ref, spoken));
+      unawaited(HapticFeedback.heavyImpact());
+      unawaited(speakUiSummary(ref, sentence));
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -525,6 +567,7 @@ class _M04ReportProgressScreenState
   ) async {
     final chosenId = await showModalBottomSheet<String>(
       context: context,
+      useRootNavigator: true,
       builder: (ctx) => SafeArea(
         child: Padding(
           padding: const EdgeInsets.all(KuralviSpacing.s16),
@@ -534,11 +577,12 @@ class _M04ReportProgressScreenState
             children: [
               Text(
                 isTa ? 'வேலையைத் தேர்ந்தெடுக்கவும்' : 'Choose assignment',
-                style: KuralviTypography.subtitle,
+                style: Theme.of(ctx).textTheme.titleLarge,
               ),
               const SizedBox(height: KuralviSpacing.s12),
               for (final opt in options)
                 ListTile(
+                  minTileHeight: 56,
                   leading: Icon(
                     opt.orderId == selected.orderId
                         ? Icons.check_circle_rounded
@@ -547,9 +591,10 @@ class _M04ReportProgressScreenState
                         ? KuralviColors.primary
                         : KuralviColors.textSecondary,
                   ),
-                  title: Text(opt.shortProduct),
+                  title: Text(opt.shortProduct, style: memberBody18),
                   subtitle: Text(
                     '${opt.completed} / ${opt.assigned} ${opt.unit}',
+                    style: memberSecondary14,
                   ),
                   onTap: () => Navigator.of(ctx).pop(opt.orderId),
                 ),
@@ -574,6 +619,8 @@ class _M04ReportProgressScreenState
     final now = ref.watch(nowProvider)();
     ref.watch(dataRevisionProvider);
 
+    final screenTitle = isTa ? 'வேலை சொல்' : 'Report Progress';
+
     return FutureBuilder<_ReportPageData>(
       future: _loadPageData(),
       builder: (context, snapshot) {
@@ -586,14 +633,42 @@ class _M04ReportProgressScreenState
             );
         final selected = data.selected;
 
+        if (widget.autoListen && !_autoStarted && selected != null) {
+          _autoStarted = true;
+          _autoTimer = Timer(const Duration(milliseconds: 600), () {
+            if (mounted && _orbState == VoiceOrbState.idle) {
+              unawaited(_onMicPressed(selected));
+            } else if (mounted) {
+              setState(() => _autoCuePending = false);
+            }
+          });
+        }
+
+        if (_doneSentence != null) {
+          return KuralviPageScaffold(
+            title: screenTitle,
+            spokenSummary: _doneSentence,
+            body: MemberDoneView(
+              doneKey: const Key('m04_done'),
+              buttonKey: const Key('m04_done_btn'),
+              sentence: _doneSentence!,
+              doneLabel: isTa ? 'முடிந்தது' : 'Done',
+              onDone: () => context.go('/m/home'),
+            ),
+          );
+        }
+
+        final showListeningCue =
+            _orbState == VoiceOrbState.listening || _autoCuePending;
+
         return KuralviPageScaffold(
-          title: isTa ? 'முன்னேற்றம் சொல்' : 'Report Progress',
+          title: screenTitle,
           spokenSummary: selected == null
               ? (isTa ? 'வேலை இல்லை' : 'No active work')
-              : '${selected.shortProduct}. '
-                    '${selected.completed} / ${selected.assigned}.',
+              : '${selected.shortProduct}. ${selected.completed} of '
+                    '${selected.assigned} ${selected.unit}.',
           body: ListView(
-            padding: kuralviScreenPadding(context),
+            padding: memberScreenPadding(context),
             children: [
               if (selected == null) ...[
                 EmptyState(
@@ -610,44 +685,62 @@ class _M04ReportProgressScreenState
                   isTa: isTa,
                   onTap: () => _showOrderPicker(data.options, selected, isTa),
                 ),
-                const SizedBox(height: KuralviSpacing.cardGap),
-                SegmentedTabs<_InputMode>(
-                  items: [
-                    SegmentedTabItem(
-                      value: _InputMode.voice,
-                      label: isTa ? 'குரல்' : 'Voice',
-                      icon: Icons.mic_rounded,
-                    ),
-                    SegmentedTabItem(
-                      value: _InputMode.type,
-                      label: isTa ? 'டைப்' : 'Type',
-                      icon: Icons.dialpad_rounded,
-                    ),
-                  ],
-                  selected: _mode,
-                  onChanged: (next) {
-                    setState(() {
-                      _mode = next;
-                      _validationError = null;
-                    });
-                  },
+                const SizedBox(height: KuralviSpacing.s16),
+                ClampedTextScale(
+                  max: 1.4,
+                  child: SegmentedButton<_InputMode>(
+                    key: const Key('m04_mode_switch'),
+                    segments: [
+                      ButtonSegment<_InputMode>(
+                        value: _InputMode.voice,
+                        icon: const Icon(Icons.mic_rounded),
+                        label: Text(
+                          isTa ? 'குரல்' : 'Voice',
+                          style: KuralviTypography.label.copyWith(fontSize: 15),
+                        ),
+                      ),
+                      ButtonSegment<_InputMode>(
+                        value: _InputMode.type,
+                        icon: const Icon(Icons.dialpad_rounded),
+                        label: Text(
+                          isTa ? 'டைப்' : 'Type',
+                          style: KuralviTypography.label.copyWith(fontSize: 15),
+                        ),
+                      ),
+                    ],
+                    selected: <_InputMode>{_mode},
+                    onSelectionChanged: (next) {
+                      setState(() {
+                        _mode = next.first;
+                        _validationError = null;
+                      });
+                    },
+                  ),
                 ),
-                const SizedBox(height: KuralviSpacing.cardGap),
+                const SizedBox(height: KuralviSpacing.s16),
                 if (_mode == _InputMode.voice) ...[
-                  SectionCard(
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.all(KuralviSpacing.s16),
+                    decoration: BoxDecoration(
+                      color: memberBlushBg,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: KuralviColors.border),
+                    ),
                     child: Column(
                       children: [
                         VoiceOrb(
                           key: const Key('m04_voice_mic_btn'),
-                          size: 140,
+                          size: 96,
                           state: _orbState,
                           audioLevel: _audioLevel,
                           showLabel: false,
+                          hapticsOnStop: false,
                           onPressed: () => _onMicPressed(selected),
                         ),
                         const SizedBox(height: KuralviSpacing.s12),
                         Text(
-                          _orbState == VoiceOrbState.listening
+                          showListeningCue
                               ? (isTa ? 'கேட்கிறேன்…' : 'Listening…')
                               : _orbState == VoiceOrbState.processing
                               ? (isTa
@@ -655,8 +748,11 @@ class _M04ReportProgressScreenState
                                     : 'Understanding…')
                               : (isTa
                                     ? 'தட்டிக் கேட்டுக் கொள்ளுங்கள்'
-                                    : 'Tap and speak'),
-                          style: KuralviTypography.subtitle,
+                                    : 'Tap the mic and speak'),
+                          style: memberBody18.copyWith(
+                            fontWeight: FontWeight.w700,
+                            color: memberBlushAccent,
+                          ),
                           textAlign: TextAlign.center,
                         ),
                         if (_orbState == VoiceOrbState.listening) ...[
@@ -669,7 +765,7 @@ class _M04ReportProgressScreenState
                             const SizedBox(height: KuralviSpacing.s8),
                             Text(
                               '"$_liveTranscript"',
-                              style: KuralviTypography.body,
+                              style: memberBody18,
                               textAlign: TextAlign.center,
                             ),
                           ],
@@ -682,8 +778,8 @@ class _M04ReportProgressScreenState
                               child: Text(
                                 isTa
                                     ? 'எ.கா: இன்னைக்கு 20 பை முடிச்சேன்'
-                                    : 'Example: இன்னைக்கு 20 பை முடிச்சேன்',
-                                style: KuralviTypography.caption,
+                                    : 'Example: "20 bags today"',
+                                style: memberSecondary14,
                                 textAlign: TextAlign.center,
                               ),
                             ),
@@ -692,12 +788,14 @@ class _M04ReportProgressScreenState
                               onPressed: () => unawaited(
                                 speakUiSummary(
                                   ref,
-                                  'இன்னைக்கு 20 பை முடிச்சேன்',
+                                  isTa
+                                      ? 'இன்னைக்கு 20 பை முடிச்சேன்'
+                                      : '20 bags today',
                                 ),
                               ),
                               icon: const Icon(
                                 Icons.volume_up_rounded,
-                                size: 18,
+                                size: 22,
                                 color: KuralviColors.primary,
                               ),
                             ),
@@ -707,7 +805,7 @@ class _M04ReportProgressScreenState
                     ),
                   ),
                   if (_parsedTranscript != null) ...[
-                    const SizedBox(height: KuralviSpacing.cardGap),
+                    const SizedBox(height: KuralviSpacing.s16),
                     _ConfirmationCard(
                       transcript: _parsedTranscript!,
                       parsedUnits: _parsedUnits,
@@ -715,7 +813,7 @@ class _M04ReportProgressScreenState
                       validationError: _validationError,
                       saving: _saving,
                       isTa: isTa,
-                      onEdit: () => _editParsedTranscript(selected),
+                      onSayAgain: () => unawaited(_onMicPressed(selected)),
                       onSave: _parsedUnits == null
                           ? null
                           : () => _saveProgress(
@@ -725,17 +823,19 @@ class _M04ReportProgressScreenState
                             ),
                     ),
                   ] else if (_validationError != null) ...[
-                    const SizedBox(height: KuralviSpacing.s12),
+                    const SizedBox(height: KuralviSpacing.s16),
                     _GentleValidationBanner(message: _validationError!),
                   ],
                 ] else ...[
                   SectionCard(
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Text(
                           isTa ? 'எத்தனை முடித்தீர்கள்?' : 'How many today?',
-                          style: KuralviTypography.subtitle,
+                          style: memberBody18.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                         const SizedBox(height: KuralviSpacing.s16),
                         Row(
@@ -743,6 +843,9 @@ class _M04ReportProgressScreenState
                           children: [
                             _StepperButton(
                               key: const Key('m04_stepper_minus'),
+                              semanticLabel: isTa
+                                  ? 'ஒன்று குறை'
+                                  : 'Decrease by 1',
                               icon: Icons.remove_rounded,
                               onTap: () {
                                 setState(() {
@@ -778,6 +881,9 @@ class _M04ReportProgressScreenState
                             ),
                             _StepperButton(
                               key: const Key('m04_stepper_plus'),
+                              semanticLabel: isTa
+                                  ? 'ஒன்று கூட்டு'
+                                  : 'Increase by 1',
                               icon: Icons.add_rounded,
                               onTap: () {
                                 setState(() {
@@ -798,6 +904,7 @@ class _M04ReportProgressScreenState
                         TextField(
                           key: const Key('m04_type_note_field'),
                           controller: _typeNoteController,
+                          style: memberBody16,
                           decoration: InputDecoration(
                             labelText: isTa
                                 ? 'குறிப்பு (விருப்பம்)'
@@ -810,24 +917,34 @@ class _M04ReportProgressScreenState
                           _GentleValidationBanner(message: _validationError!),
                         ],
                         const SizedBox(height: KuralviSpacing.s16),
-                        PrimaryButton(
+                        FilledButton(
                           key: const Key('m04_type_save_btn'),
-                          label: isTa ? 'சரி' : 'Save progress',
-                          icon: Icons.check_rounded,
-                          isLoading: _saving,
-                          onPressed: () {
-                            final note = _typeNoteController.text.trim();
-                            final transcript = note.isEmpty
-                                ? '$_stepperUnits ${selected.unit} completed'
-                                : note;
-                            unawaited(
-                              _saveProgress(
-                                selected: selected,
-                                units: _stepperUnits,
-                                transcript: transcript,
-                              ),
-                            );
-                          },
+                          style: FilledButton.styleFrom(
+                            minimumSize: const Size(double.infinity, 56),
+                            textStyle: KuralviTypography.subtitle.copyWith(
+                              fontSize: 18,
+                            ),
+                          ),
+                          onPressed: _saving
+                              ? null
+                              : () {
+                                  final note = _typeNoteController.text.trim();
+                                  final transcript = note.isEmpty
+                                      ? '$_stepperUnits ${selected.unit} '
+                                            'completed'
+                                      : note;
+                                  unawaited(
+                                    _saveProgress(
+                                      selected: selected,
+                                      units: _stepperUnits,
+                                      transcript: transcript,
+                                    ),
+                                  );
+                                },
+                          child: memberButtonChild(
+                            icon: Icons.check_rounded,
+                            label: isTa ? 'ஆம், சேமி' : 'Yes, save',
+                          ),
                         ),
                       ],
                     ),
@@ -836,9 +953,9 @@ class _M04ReportProgressScreenState
                 const SizedBox(height: KuralviSpacing.s24),
                 Text(
                   isTa ? 'முன்னேற்ற வரலாறு' : 'Progress history',
-                  style: KuralviTypography.subtitle,
+                  style: Theme.of(context).textTheme.titleMedium,
                 ),
-                const SizedBox(height: KuralviSpacing.s8),
+                const SizedBox(height: KuralviSpacing.s12),
                 if (data.history.isEmpty)
                   EmptyState(
                     icon: Icons.history_rounded,
@@ -862,6 +979,7 @@ class _M04ReportProgressScreenState
                             item: data.history[i],
                             unit: selected.unit,
                             now: now,
+                            isTa: isTa,
                           ),
                         ],
                       ],
@@ -897,40 +1015,35 @@ class _OrderSelectorCard extends StatelessWidget {
         key: const Key('m04_order_selector'),
         borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
         onTap: canSwitch ? onTap : null,
-        child: Padding(
-          padding: const EdgeInsets.all(KuralviSpacing.s16),
-          child: Row(
-            children: [
-              Container(
-                width: 36,
-                height: 36,
-                decoration: BoxDecoration(
-                  color: KuralviColors.tintMint,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: const Icon(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 56),
+          child: Padding(
+            padding: const EdgeInsets.all(KuralviSpacing.s16),
+            child: Row(
+              children: [
+                const Icon(
                   Icons.shopping_bag_outlined,
                   color: KuralviColors.primary,
-                  size: 18,
+                  size: 24,
                 ),
-              ),
-              const SizedBox(width: KuralviSpacing.s12),
-              Expanded(
-                child: Text(
-                  isTa
-                      ? '${selected.shortProduct} · '
-                            '${selected.completed} / ${selected.assigned}'
-                      : 'For: ${selected.shortProduct} · '
-                            '${selected.completed} / ${selected.assigned} done',
-                  style: KuralviTypography.subtitle,
+                const SizedBox(width: KuralviSpacing.s12),
+                Expanded(
+                  child: Text(
+                    isTa
+                        ? '${selected.shortProduct} · '
+                              '${selected.completed} / ${selected.assigned}'
+                        : 'For: ${selected.shortProduct} · '
+                              '${selected.completed} / ${selected.assigned} done',
+                    style: memberBody18.copyWith(fontWeight: FontWeight.w600),
+                  ),
                 ),
-              ),
-              if (canSwitch)
-                const Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  color: KuralviColors.textSecondary,
-                ),
-            ],
+                if (canSwitch)
+                  const Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: KuralviColors.textSecondary,
+                  ),
+              ],
+            ),
           ),
         ),
       ),
@@ -946,7 +1059,7 @@ class _ConfirmationCard extends StatelessWidget {
     required this.validationError,
     required this.saving,
     required this.isTa,
-    required this.onEdit,
+    required this.onSayAgain,
     required this.onSave,
   });
 
@@ -956,7 +1069,7 @@ class _ConfirmationCard extends StatelessWidget {
   final String? validationError;
   final bool saving;
   final bool isTa;
-  final VoidCallback onEdit;
+  final VoidCallback onSayAgain;
   final VoidCallback? onSave;
 
   @override
@@ -970,58 +1083,58 @@ class _ConfirmationCard extends StatelessWidget {
     return SectionCard(
       key: const Key('m04_confirm_card'),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  isTa ? 'நீங்கள் சொன்னது:' : 'You said:',
-                  style: KuralviTypography.label,
-                ),
-              ),
-              IconButton(
-                key: const Key('m04_edit_transcript_btn'),
-                tooltip: isTa ? 'திருத்து' : 'Edit',
-                onPressed: onEdit,
-                icon: const Icon(
-                  Icons.edit_outlined,
-                  size: 18,
-                  color: KuralviColors.primary,
-                ),
-              ),
-            ],
+          Text(
+            isTa ? 'நீங்கள் சொன்னது:' : 'You said:',
+            style: memberSecondary14.copyWith(fontWeight: FontWeight.w600),
           ),
+          const SizedBox(height: KuralviSpacing.s8),
           TranscriptBubble(text: transcript),
           if (parsedUnits != null) ...[
             const SizedBox(height: KuralviSpacing.s12),
             Text(
               isTa
-                  ? 'இன்று $parsedUnits ${selected.unit}'
-                  : '$parsedUnits ${selected.unit} today',
-              style: KuralviTypography.display.copyWith(
+                  ? 'இன்று $parsedUnits ${selected.unit}, '
+                        '${selected.completed} → $newTotal'
+                  : '$parsedUnits ${selected.unit} today, '
+                        '${selected.completed} → $newTotal',
+              style: Theme.of(context).textTheme.titleLarge?.copyWith(
                 color: KuralviColors.primary,
               ),
             ),
-            const SizedBox(height: KuralviSpacing.s4),
-            Text(
-              '${selected.completed} → $newTotal / ${selected.assigned}',
-              style: KuralviTypography.subtitle,
-            ),
             const SizedBox(height: KuralviSpacing.s8),
-            KProgressBar(value: previewProgress),
+            KProgressBar(value: previewProgress, height: 12),
           ],
           if (validationError != null) ...[
             const SizedBox(height: KuralviSpacing.s12),
             _GentleValidationBanner(message: validationError!),
           ],
           const SizedBox(height: KuralviSpacing.s16),
-          PrimaryButton(
+          FilledButton(
             key: const Key('m04_save_btn'),
-            label: isTa ? 'சரி' : 'Save progress',
-            icon: Icons.check_rounded,
-            isLoading: saving,
-            onPressed: validationError == null ? onSave : null,
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(double.infinity, 56),
+              textStyle: KuralviTypography.subtitle.copyWith(fontSize: 18),
+            ),
+            onPressed: validationError == null && !saving ? onSave : null,
+            child: memberButtonChild(
+              icon: Icons.check_rounded,
+              label: isTa ? 'ஆம், சேமி' : 'Yes, save',
+            ),
+          ),
+          const SizedBox(height: KuralviSpacing.s16),
+          OutlinedButton(
+            key: const Key('m04_say_again_btn'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size(double.infinity, 56),
+              textStyle: KuralviTypography.subtitle.copyWith(fontSize: 18),
+            ),
+            onPressed: saving ? null : onSayAgain,
+            child: memberButtonChild(
+              icon: Icons.mic_rounded,
+              label: isTa ? 'மீண்டும் சொல்' : 'Say again',
+            ),
           ),
         ],
       ),
@@ -1036,17 +1149,18 @@ class _GentleValidationBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final status = KuralviStatus.of(context);
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(KuralviSpacing.s12),
       decoration: BoxDecoration(
-        color: KuralviColors.accentLight,
-        borderRadius: BorderRadius.circular(10),
+        color: status.warnContainer,
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Text(
         message,
-        style: KuralviTypography.caption.copyWith(
-          color: KuralviColors.warning500,
+        style: memberBody16.copyWith(
+          color: status.warnText,
           fontWeight: FontWeight.w600,
         ),
       ),
@@ -1057,28 +1171,35 @@ class _GentleValidationBanner extends StatelessWidget {
 class _StepperButton extends StatelessWidget {
   const _StepperButton({
     required this.icon,
+    required this.semanticLabel,
     required this.onTap,
     required this.onLongPress,
     super.key,
   });
 
   final IconData icon;
+  final String semanticLabel;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
 
   @override
   Widget build(BuildContext context) {
-    return Material(
-      color: KuralviColors.primaryLight,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(14),
-        onTap: onTap,
-        onLongPress: onLongPress,
-        child: SizedBox(
-          width: 52,
-          height: 52,
-          child: Icon(icon, color: KuralviColors.primary, size: 28),
+    return Semantics(
+      button: true,
+      label: semanticLabel,
+      excludeSemantics: true,
+      child: Material(
+        color: KuralviColors.primaryLight,
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          onLongPress: onLongPress,
+          child: SizedBox(
+            width: 64,
+            height: 64,
+            child: Icon(icon, color: KuralviColors.primary, size: 32),
+          ),
         ),
       ),
     );
@@ -1090,11 +1211,13 @@ class _HistoryRow extends StatelessWidget {
     required this.item,
     required this.unit,
     required this.now,
+    required this.isTa,
   });
 
   final _HistoryItem item;
   final String unit;
   final DateTime now;
+  final bool isTa;
 
   @override
   Widget build(BuildContext context) {
@@ -1109,18 +1232,21 @@ class _HistoryRow extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
+                Wrap(
+                  spacing: KuralviSpacing.s8,
+                  runSpacing: 2,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Text(
                       '+${item.units} $unit',
-                      style: KuralviTypography.subtitle.copyWith(
+                      style: memberBody18.copyWith(
+                        fontWeight: FontWeight.w600,
                         color: KuralviColors.primary,
                       ),
                     ),
-                    const SizedBox(width: KuralviSpacing.s8),
                     Text(
-                      _relativeDate(item.reportedAt, now),
-                      style: KuralviTypography.caption,
+                      _relativeDate(item.reportedAt, now, isTa: isTa),
+                      style: memberSecondary14,
                     ),
                   ],
                 ),
@@ -1128,9 +1254,9 @@ class _HistoryRow extends StatelessWidget {
                   const SizedBox(height: 2),
                   Text(
                     item.transcript,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: KuralviTypography.caption,
+                    style: memberSecondary14,
                   ),
                 ],
               ],
@@ -1148,10 +1274,14 @@ class _HistoryRow extends StatelessWidget {
     );
   }
 
-  static String _relativeDate(DateTime dt, DateTime now) {
-    final diff = now.difference(dt).inDays;
-    if (diff <= 0) return 'Today';
-    if (diff == 1) return 'Yesterday';
-    return '$diff days ago';
+  static String _relativeDate(
+    DateTime dt,
+    DateTime now, {
+    required bool isTa,
+  }) {
+    final diff = math.max(0, now.difference(dt).inDays);
+    if (diff == 0) return isTa ? 'இன்று' : 'Today';
+    if (diff == 1) return isTa ? 'நேற்று' : 'Yesterday';
+    return isTa ? '$diff நாட்களுக்கு முன்' : '$diff days ago';
   }
 }

@@ -40,7 +40,7 @@ class AlertCard extends StatelessWidget {
             padding: const EdgeInsets.only(top: 2),
             child: Icon(
               leadingIcon,
-              color: KuralviColors.accent,
+              color: KuralviColors.warning500,
               size: 24,
             ),
           ),

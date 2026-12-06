@@ -10,6 +10,7 @@ import 'package:kuralvi_mobile/app/shells.dart';
 import 'package:kuralvi_mobile/core/agent/tools.dart';
 import 'package:kuralvi_mobile/core/db/kuralvi_database.dart';
 import 'package:kuralvi_mobile/core/repositories/role_scoped_repository.dart';
+import 'package:kuralvi_mobile/features/member/member_comfort.dart';
 import 'package:kuralvi_ui/kuralvi_ui.dart';
 
 final class _M09Snapshot {
@@ -156,10 +157,17 @@ class _M09AgreePayoutScreenState extends ConsumerState<M09AgreePayoutScreen> {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       if (_errorMsg != null) ...[
-                        Text(
-                          _errorMsg!,
-                          style: KuralviTypography.body.copyWith(
-                            color: KuralviColors.danger500,
+                        Container(
+                          padding: const EdgeInsets.all(KuralviSpacing.s12),
+                          decoration: BoxDecoration(
+                            color: KuralviStatus.of(context).warnContainer,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            _errorMsg!,
+                            style: memberBody16.copyWith(
+                              color: KuralviStatus.of(context).warnText,
+                            ),
                           ),
                         ),
                         const SizedBox(height: KuralviSpacing.s8),
@@ -213,25 +221,33 @@ class _M09AgreePayoutScreenState extends ConsumerState<M09AgreePayoutScreen> {
                         ),
                       ),
                       const SizedBox(height: KuralviSpacing.s16),
-                      FilledButton.icon(
+                      FilledButton(
                         key: const Key('m09_agree_btn'),
+                        style: FilledButton.styleFrom(
+                          minimumSize: const Size(double.infinity, 56),
+                        ),
                         onPressed: snap.alreadyAcked ? null : _agreeWithPin,
-                        icon: const Icon(Icons.thumb_up_alt_rounded),
-                        label: Text(
-                          snap.alreadyAcked
+                        child: memberButtonChild(
+                          icon: Icons.thumb_up_alt_rounded,
+                          label: snap.alreadyAcked
                               ? 'Agreed ✓'
                               : 'சரி, ஒப்புக்கொள்கிறேன் (I agree · PIN)',
                         ),
                       ),
-                      const SizedBox(height: KuralviSpacing.s8),
+                      const SizedBox(height: KuralviSpacing.s16),
                       if (snap.myLineId != null)
-                        OutlinedButton.icon(
+                        OutlinedButton(
                           key: const Key('m09_problem_btn'),
-                          onPressed: () => context.go(
+                          style: OutlinedButton.styleFrom(
+                            minimumSize: const Size(double.infinity, 56),
+                          ),
+                          onPressed: () => context.push(
                             '/m/earnings/${snap.myLineId}/dispute',
                           ),
-                          icon: const Icon(Icons.report_problem_outlined),
-                          label: const Text('Problem'),
+                          child: memberButtonChild(
+                            icon: Icons.help_outline_rounded,
+                            label: 'Problem',
+                          ),
                         ),
                     ],
                   ),

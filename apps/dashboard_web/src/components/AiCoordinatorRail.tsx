@@ -109,7 +109,7 @@ export function AiCoordinatorRail({
   return (
     <aside
       aria-label={t.w09.title}
-      className="flex h-full w-full flex-col border-l bg-white lg:w-[348px]"
+      className="flex h-full w-full flex-col bg-white"
       style={{ borderColor: 'var(--border)' }}
     >
       <div
@@ -137,7 +137,7 @@ export function AiCoordinatorRail({
             type="button"
             onClick={onClose}
             aria-label="Close AI Coordinator"
-            className="rounded-lg p-1 hover:bg-black/5 lg:hidden"
+            className="rounded-lg p-1 hover:bg-black/5"
           >
             <X className="h-4 w-4" />
           </button>

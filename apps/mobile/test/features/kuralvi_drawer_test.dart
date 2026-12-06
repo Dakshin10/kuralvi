@@ -105,32 +105,28 @@ void main() {
         );
         expect(avatar.size, 56);
         expect(find.text('Kavitha R'), findsWidgets);
-        expect(find.text('Group Leader · Mullai SHG'), findsWidgets);
-        expect(find.text('All data synced · 2 min ago'), findsOneWidget);
+        expect(find.text('Group leader, Mullai SHG'), findsWidgets);
+        expect(find.text('All changes saved'), findsOneWidget);
+        expect(find.textContaining('Last synced 2 min ago'), findsOneWidget);
 
         // Grouped sections visible
-        expect(find.text('GROUP'), findsOneWidget);
-        expect(find.text('TOOLS'), findsOneWidget);
-        expect(find.text('APP'), findsOneWidget);
+        expect(find.text('Group'), findsOneWidget);
+        expect(find.text('Tools'), findsOneWidget);
+        expect(find.text('App'), findsOneWidget);
         expect(find.text('DEMO'), findsNothing);
-        expect(find.text('Group rules & approvers'), findsOneWidget);
+        expect(find.text('Group rules'), findsOneWidget);
         expect(find.text('Announcements'), findsOneWidget);
-        expect(find.text('Activity log'), findsOneWidget);
-        expect(
-          find.text('Assisted entry (record for a member)'),
-          findsOneWidget,
-        );
-        expect(find.text('Sync & offline'), findsOneWidget);
-        expect(find.text('Settings'), findsOneWidget);
-        expect(find.text('Help (video tips)'), findsOneWidget);
-        expect(find.text('About Kuralvi'), findsOneWidget);
-        expect(
-          find.text('v1.0.0 · Works offline · On-device voice'),
-          findsOneWidget,
-        );
+        expect(find.text('Activity'), findsOneWidget);
+        expect(find.text('Record for a member'), findsOneWidget);
+        expect(find.text('Sync and offline'), findsOneWidget);
+        expect(find.text('Settings', skipOffstage: false), findsOneWidget);
+        expect(find.text('Help videos', skipOffstage: false), findsOneWidget);
+        expect(find.text('About Kuralvi', skipOffstage: false), findsOneWidget);
+        expect(find.text('Log out'), findsOneWidget);
+        expect(find.text('Kuralvi 1.0.0'), findsOneWidget);
 
         // Toggle language live
-        await tester.tap(find.byKey(const Key('drawer_lang_toggle')));
+        await tester.tap(find.text('தமிழ்'));
         await tester.pumpAndSettle();
         expect(container.read(localeProvider).languageCode, 'ta');
       },
@@ -169,25 +165,17 @@ void main() {
       await tester.tap(find.byIcon(Icons.menu_rounded));
       await tester.pumpAndSettle();
 
-      expect(find.text('3 changes waiting to sync'), findsOneWidget);
+      expect(find.text('3 changes waiting to send'), findsOneWidget);
       expect(find.byKey(const Key('drawer_sync_now_btn')), findsOneWidget);
 
       // Tap Sync now -> clears pending ops
       await tester.tap(find.byKey(const Key('drawer_sync_now_btn')));
       await tester.pump(const Duration(milliseconds: 150));
       await tester.pumpAndSettle();
-      expect(find.textContaining('All data synced'), findsOneWidget);
+      expect(find.text('All changes saved'), findsOneWidget);
 
-      final drawerScroll = find.descendant(
-        of: find.byType(KuralviDrawer),
-        matching: find.byType(Scrollable),
-      );
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('drawer_logout')),
-        150,
-        scrollable: drawerScroll,
-      );
-      expect(find.text('Log out / switch user'), findsOneWidget);
+      expect(find.byKey(const Key('drawer_logout')), findsOneWidget);
+      expect(find.text('Log out'), findsOneWidget);
       expect(find.text('Switch profile'), findsNothing);
       expect(find.text('Component gallery'), findsNothing);
     });
@@ -203,7 +191,7 @@ void main() {
 
       await tester.tap(find.byIcon(Icons.menu_rounded));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Group rules & approvers'));
+      await tester.tap(find.text('Group rules'));
       await tester.pumpAndSettle();
       expect(find.byType(L17RulesApproversScreen), findsOneWidget);
 
@@ -211,7 +199,7 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.menu_rounded));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Sync & offline'));
+      await tester.tap(find.text('Sync and offline'));
       await tester.pumpAndSettle();
       expect(find.byType(L14SyncCenterScreen), findsOneWidget);
     });
@@ -226,16 +214,10 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.byIcon(Icons.menu_rounded));
       await tester.pumpAndSettle();
-      final drawerScroll = find.descendant(
-        of: find.byType(KuralviDrawer),
-        matching: find.byType(Scrollable),
-      );
-      await tester.scrollUntilVisible(
-        find.byKey(const Key('drawer_logout')),
-        150,
-        scrollable: drawerScroll,
-      );
       await tester.tap(find.byKey(const Key('drawer_logout')));
+      await tester.pumpAndSettle();
+      expect(find.text('Your data stays on this phone.'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('drawer_logout_confirm')));
       await tester.pumpAndSettle();
 
       expect(find.text('Who is using this phone?'), findsOneWidget);

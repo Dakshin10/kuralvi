@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:kuralvi_ui/src/tokens/kuralvi_colors.dart';
 import 'package:kuralvi_ui/src/tokens/kuralvi_spacing.dart';
 import 'package:kuralvi_ui/src/tokens/kuralvi_typography.dart';
-import 'package:kuralvi_ui/src/widgets/kuralvi_buttons.dart';
 
 /// Empty-state card with an icon in a tinted circle, title, hint, and
 /// optional action button.
@@ -14,6 +13,8 @@ class EmptyState extends StatelessWidget {
     this.actionLabel,
     this.onAction,
     this.actionIcon,
+    this.onActionLongPress,
+    this.actionKey,
     super.key,
   });
 
@@ -23,6 +24,8 @@ class EmptyState extends StatelessWidget {
   final String? actionLabel;
   final VoidCallback? onAction;
   final IconData? actionIcon;
+  final VoidCallback? onActionLongPress;
+  final Key? actionKey;
 
   @override
   Widget build(BuildContext context) {
@@ -33,20 +36,11 @@ class EmptyState extends StatelessWidget {
         color: KuralviColors.surface,
         borderRadius: BorderRadius.circular(KuralviSpacing.radiusCard),
         border: Border.all(color: KuralviColors.border),
-        boxShadow: KuralviSpacing.cardShadow,
       ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Container(
-            width: 64,
-            height: 64,
-            decoration: const BoxDecoration(
-              color: KuralviColors.tintMint,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, size: 30, color: KuralviColors.primary),
-          ),
+          Icon(icon, size: 40, color: KuralviColors.textSecondary),
           const SizedBox(height: KuralviSpacing.s12),
           Text(
             title,
@@ -56,15 +50,19 @@ class EmptyState extends StatelessWidget {
           const SizedBox(height: KuralviSpacing.s4),
           Text(
             hint,
-            style: KuralviTypography.caption,
+            style: KuralviTypography.bodyMd,
             textAlign: TextAlign.center,
           ),
           if (actionLabel != null && onAction != null) ...[
             const SizedBox(height: KuralviSpacing.s16),
-            PrimaryButton(
-              label: actionLabel!,
-              icon: actionIcon,
-              onPressed: onAction,
+            GestureDetector(
+              onLongPress: onActionLongPress,
+              child: FilledButton.tonalIcon(
+                key: actionKey,
+                onPressed: onAction,
+                icon: actionIcon == null ? null : Icon(actionIcon),
+                label: Text(actionLabel!),
+              ),
             ),
           ],
         ],
