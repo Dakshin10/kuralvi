@@ -8,6 +8,7 @@ import 'package:kuralvi_l10n/kuralvi_l10n.dart';
 import 'package:kuralvi_mobile/app/bootstrap.dart';
 import 'package:kuralvi_mobile/app/demo_config.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
+import 'package:kuralvi_mobile/data/repositories/repositories.dart';
 import 'package:kuralvi_mobile/features/member/m03_home_screen.dart';
 import 'package:kuralvi_mobile/core/auth/argon2id.dart';
 import 'package:kuralvi_mobile/core/auth/offline_join_bundle.dart';
@@ -391,6 +392,13 @@ void main() {
             ttsEngineProvider.overrideWith(
               (ref) => DeviceTtsEngine(driver: tts),
             ),
+            // M04 also lists repository work; keep that store off Drift here.
+            kuralviRepositoryProvider.overrideWithValue(
+              MockKuralviRepository(
+                store: InMemorySnapshotStore(),
+                nowProvider: () => DateTime.utc(2026, 12, 8, 9),
+              ),
+            ),
             demoModeProvider.overrideWith((ref) => true),
           ],
         );
@@ -430,6 +438,9 @@ void main() {
         // Saved as savedLocally in op_log & spoken "சேமிக்கப்பட்டது. 15 / 40."
         expect(container.read(syncStateProvider), SyncVisualState.savedLocally);
         expect(container.read(lastSpokenTextProvider), contains('15 / 40'));
+        // Progress card sits at the top of the lazily built list.
+        await tester.drag(find.byType(ListView).first, const Offset(0, 1500));
+        await tester.pumpAndSettle();
         expect(find.textContaining('15 / 40'), findsAtLeastNWidgets(1));
 
         // Navigate via Messages bottom tab -> M10 Messages cleanly inside app

@@ -8,6 +8,7 @@ import 'package:kuralvi_mobile/app/providers.dart';
 import 'package:kuralvi_mobile/app/shells.dart';
 import 'package:kuralvi_mobile/core/db/kuralvi_database.dart';
 import 'package:kuralvi_mobile/core/repositories/role_scoped_repository.dart';
+import 'package:kuralvi_mobile/features/member/direct_messages_section.dart';
 import 'package:kuralvi_ui/kuralvi_ui.dart';
 
 /// M10 — Group announcements & voice messages with TTS play + delivered/heard
@@ -51,67 +52,62 @@ class M10MessagesScreen extends ConsumerWidget {
           title: l10n.m10Title,
           isTabRoot: true,
           spokenSummary: '${l10n.m10Title}. ${announcements.length}',
-          body: announcements.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: kuralviScreenPadding(context),
-                    child: EmptyState(
-                      icon: Icons.chat_bubble_outline_rounded,
-                      title: l10n.m10Title,
-                      hint: isTamil
-                          ? 'புதிய செய்திகள் இல்லை.'
-                          : 'No group messages yet.',
+          body: ListView(
+            padding: kuralviScreenPadding(context),
+            children: [
+              DirectMessagesSection(memberId: profile.id),
+              if (announcements.isEmpty)
+                EmptyState(
+                  icon: Icons.chat_bubble_outline_rounded,
+                  title: l10n.m10Title,
+                  hint: isTamil
+                      ? 'புதிய செய்திகள் இல்லை.'
+                      : 'No group messages yet.',
+                )
+              else
+                for (final item in announcements) ...[
+                  SectionCard(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        StatusPill(
+                          variant: heardByAnnouncementId.contains(item.id)
+                              ? StatusPillVariant.done
+                              : StatusPillVariant.payNow,
+                          label: heardByAnnouncementId.contains(item.id)
+                              ? l10n.m10Heard
+                              : l10n.m10Unheard,
+                        ),
+                        const SizedBox(height: KuralviSpacing.s8),
+                        Text(
+                          isTamil ? item.textTa : item.textEn,
+                          style: KuralviTypography.body,
+                        ),
+                        const SizedBox(height: KuralviSpacing.s12),
+                        PrimaryButton(
+                          key: ValueKey<String>('m10_play_${item.id}'),
+                          onPressed: () async {
+                            final text = isTamil ? item.textTa : item.textEn;
+                            unawaited(speakUiSummary(ref, text));
+                            await ref
+                                .read(opWriterProvider)
+                                .markAnnouncementHeard(
+                                  profileId: profile.id,
+                                  groupId: profile.groupId,
+                                  announcementId: item.id,
+                                  memberId: profile.id,
+                                );
+                          },
+                          icon: Icons.play_arrow_rounded,
+                          label: l10n.m10Play,
+                        ),
+                      ],
                     ),
                   ),
-                )
-              : ListView(
-                  padding: kuralviScreenPadding(context),
-                  children: [
-                    for (final item in announcements) ...[
-                      SectionCard(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            StatusPill(
-                              variant: heardByAnnouncementId.contains(item.id)
-                                  ? StatusPillVariant.done
-                                  : StatusPillVariant.payNow,
-                              label: heardByAnnouncementId.contains(item.id)
-                                  ? l10n.m10Heard
-                                  : l10n.m10Unheard,
-                            ),
-                            const SizedBox(height: KuralviSpacing.s8),
-                            Text(
-                              isTamil ? item.textTa : item.textEn,
-                              style: KuralviTypography.body,
-                            ),
-                            const SizedBox(height: KuralviSpacing.s12),
-                            PrimaryButton(
-                              key: ValueKey<String>('m10_play_${item.id}'),
-                              onPressed: () async {
-                                final text = isTamil
-                                    ? item.textTa
-                                    : item.textEn;
-                                unawaited(speakUiSummary(ref, text));
-                                await ref
-                                    .read(opWriterProvider)
-                                    .markAnnouncementHeard(
-                                      profileId: profile.id,
-                                      groupId: profile.groupId,
-                                      announcementId: item.id,
-                                      memberId: profile.id,
-                                    );
-                              },
-                              icon: Icons.play_arrow_rounded,
-                              label: l10n.m10Play,
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: KuralviSpacing.s12),
-                    ],
-                  ],
-                ),
+                  const SizedBox(height: KuralviSpacing.s12),
+                ],
+            ],
+          ),
         );
       },
     );

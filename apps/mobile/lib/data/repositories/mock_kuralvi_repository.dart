@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:kuralvi_mobile/data/models/models.dart';
 import 'package:kuralvi_mobile/data/repositories/kuralvi_repository.dart';
+import 'package:kuralvi_mobile/data/repositories/skill_inference.dart';
 import 'package:kuralvi_mobile/data/repositories/snapshot_store.dart';
 import 'package:kuralvi_mobile/data/seed/mullai_demo_seed.dart';
 
@@ -76,14 +77,19 @@ final class MockKuralviRepository implements KuralviRepository {
   @override
   Future<Order> createOrder(Order order) async {
     final snap = await _ensureLoaded();
-    final updatedOrders = [order, ...snap.orders];
+    final effectiveOrder = order.id.trim().isEmpty
+        ? order.copyWith(id: _nextSequentialOrderId(snap.orders))
+        : order;
+    final updatedOrders = [effectiveOrder, ...snap.orders];
     final activityItem = ActivityItem(
-      id: 'act_order_${order.id}_${_now().millisecondsSinceEpoch}',
-      title: '${order.id} created',
-      subtitle: '${order.product} · ${order.quantity} ${order.unit}',
+      id: 'act_order_${effectiveOrder.id}_${_now().millisecondsSinceEpoch}',
+      title: '${effectiveOrder.id} created',
+      subtitle:
+          '${effectiveOrder.product} · '
+          '${effectiveOrder.quantity} ${effectiveOrder.unit}',
       occurredAt: _now(),
       kind: ActivityKind.orderCreated,
-      orderId: order.id,
+      orderId: effectiveOrder.id,
       memberId: snap.shg.leaderId,
     );
     await _persist(
@@ -97,7 +103,22 @@ final class MockKuralviRepository implements KuralviRepository {
         activity: [activityItem, ...snap.activity],
       ),
     );
-    return order;
+    return effectiveOrder;
+  }
+
+  String _nextSequentialOrderId(List<Order> orders) {
+    final re = RegExp(r'^ORD-(\d+)$');
+    var maxNum = 100;
+    for (final existing in orders) {
+      final m = re.firstMatch(existing.id.trim());
+      if (m != null) {
+        final parsed = int.tryParse(m.group(1)!);
+        if (parsed != null && parsed > maxNum) {
+          maxNum = parsed;
+        }
+      }
+    }
+    return 'ORD-${(maxNum + 1).toString().padLeft(4, '0')}';
   }
 
   @override
@@ -122,29 +143,14 @@ final class MockKuralviRepository implements KuralviRepository {
     final activityItem = ActivityItem(
       id: 'act_alloc_${orderId}_${now.millisecondsSinceEpoch}',
       title: 'Allocation saved for $orderId',
-      subtitle: '${allocations.length} members · ${updatedOrder.totalAssigned} '
+      subtitle:
+          '${allocations.length} members · ${updatedOrder.totalAssigned} '
           '${updatedOrder.unit}',
       occurredAt: now,
       kind: ActivityKind.allocation,
       orderId: orderId,
       memberId: snap.shg.leaderId,
     );
-    final newMessages = <Message>[
-      for (final a in allocations)
-        if (a.assigned > 0)
-          Message(
-            id: 'msg_alloc_${orderId}_${a.memberId}_'
-                '${now.millisecondsSinceEpoch}',
-            senderName: 'Kavitha R',
-            recipientMemberId: a.memberId,
-            body: 'New order: ${updatedOrder.product}. '
-                'Your share is ${a.assigned} ${updatedOrder.unit}.',
-            sentAt: now,
-            isRead: false,
-            kind: MessageKind.direct,
-          ),
-      ...snap.messages,
-    ];
     await _persist(
       KuralviDemoSnapshot(
         shg: snap.shg,
@@ -152,11 +158,96 @@ final class MockKuralviRepository implements KuralviRepository {
         orders: updatedOrders,
         progressReports: snap.progressReports,
         payments: snap.payments,
-        messages: newMessages,
+        messages: snap.messages,
         activity: [activityItem, ...snap.activity],
       ),
     );
     return updatedOrder;
+  }
+
+  @override
+  Future<int> notifyAssignedMembers(String orderId) async {
+    final snap = await _ensureLoaded();
+    final order = snap.orders.where((o) => o.id == orderId).firstOrNull;
+    if (order == null) return 0;
+    final now = _now();
+    final assigned = order.allocations
+        .where((a) => a.assigned > 0)
+        .toList(growable: false);
+    if (assigned.isEmpty) return 0;
+    final sender = snap.members
+        .where((m) => m.id == snap.shg.leaderId)
+        .map((m) => m.name)
+        .firstOrNull;
+    final messages = <Message>[
+      for (final a in assigned)
+        Message(
+          id:
+              'msg_alloc_${orderId}_${a.memberId}_'
+              '${now.millisecondsSinceEpoch}',
+          senderName: sender ?? 'Leader',
+          recipientMemberId: a.memberId,
+          body:
+              'New order: ${order.product}. '
+              'Your share is ${a.assigned} ${order.unit}.',
+          sentAt: now,
+          isRead: false,
+          kind: MessageKind.direct,
+        ),
+    ];
+    final activityItem = ActivityItem(
+      id: 'act_notify_${orderId}_${now.millisecondsSinceEpoch}',
+      title: '${messages.length} members notified for $orderId',
+      subtitle: order.product,
+      occurredAt: now,
+      kind: ActivityKind.allocation,
+      orderId: orderId,
+      memberId: snap.shg.leaderId,
+    );
+    await _persist(
+      KuralviDemoSnapshot(
+        shg: snap.shg,
+        members: snap.members,
+        orders: snap.orders,
+        progressReports: snap.progressReports,
+        payments: snap.payments,
+        messages: [...messages, ...snap.messages],
+        activity: [activityItem, ...snap.activity],
+      ),
+    );
+    return messages.length;
+  }
+
+  @override
+  Future<bool> cancelOrder(String orderId) async {
+    final snap = await _ensureLoaded();
+    final order = snap.orders.where((o) => o.id == orderId).firstOrNull;
+    if (order == null || order.totalCompleted > 0) return false;
+    final now = _now();
+    final activityItem = ActivityItem(
+      id: 'act_cancel_${orderId}_${now.millisecondsSinceEpoch}',
+      title: '$orderId cancelled',
+      subtitle: order.product,
+      occurredAt: now,
+      kind: ActivityKind.orderCreated,
+      orderId: orderId,
+      memberId: snap.shg.leaderId,
+    );
+    await _persist(
+      KuralviDemoSnapshot(
+        shg: snap.shg,
+        members: snap.members,
+        orders: [
+          for (final o in snap.orders)
+            if (o.id != orderId) o,
+        ],
+        progressReports: snap.progressReports,
+        payments: snap.payments,
+        messages: snap.messages,
+        activity: [activityItem, ...snap.activity],
+      ),
+    );
+    return true;
   }
 
   @override
@@ -182,9 +273,7 @@ final class MockKuralviRepository implements KuralviRepository {
     final allocIdx = allocs.indexWhere((a) => a.memberId == memberId);
     if (allocIdx >= 0) {
       final current = allocs[allocIdx];
-      allocs[allocIdx] = current.copyWith(
-        completed: current.completed + units,
-      );
+      allocs[allocIdx] = current.copyWith(completed: current.completed + units);
     } else {
       allocs.add(
         Allocation(memberId: memberId, assigned: units, completed: units),
@@ -260,10 +349,7 @@ final class MockKuralviRepository implements KuralviRepository {
   }
 
   @override
-  Future<List<Payment>> getPayments({
-    String? orderId,
-    String? memberId,
-  }) async {
+  Future<List<Payment>> getPayments({String? orderId, String? memberId}) async {
     final payments = (await _ensureLoaded()).payments;
     return payments
         .where(
@@ -286,10 +372,7 @@ final class MockKuralviRepository implements KuralviRepository {
       return existing;
     }
     final now = _now();
-    final updated = existing.copyWith(
-      status: PaymentStatus.paid,
-      paidAt: now,
-    );
+    final updated = existing.copyWith(status: PaymentStatus.paid, paidAt: now);
     final updatedPayments = [...snap.payments]..[idx] = updated;
     final memberName = _memberName(snap.members, existing.memberId);
     final activityItem = ActivityItem(
@@ -384,13 +467,15 @@ final class MockKuralviRepository implements KuralviRepository {
   @override
   Future<List<Message>> getMessages(String memberId) async {
     final messages = (await _ensureLoaded()).messages;
-    final filtered = messages
-        .where(
-          (m) =>
-              m.recipientMemberId == null || m.recipientMemberId == memberId,
-        )
-        .toList(growable: false)
-      ..sort((a, b) => b.sentAt.compareTo(a.sentAt));
+    final filtered =
+        messages
+            .where(
+              (m) =>
+                  m.recipientMemberId == null ||
+                  m.recipientMemberId == memberId,
+            )
+            .toList(growable: false)
+          ..sort((a, b) => b.sentAt.compareTo(a.sentAt));
     return filtered;
   }
 
@@ -440,6 +525,8 @@ final class MockKuralviRepository implements KuralviRepository {
     onTrack.sort((a, b) {
       final cmpPct = b.completionFraction.compareTo(a.completionFraction);
       if (cmpPct != 0) return cmpPct;
+      final cmpLoad = a.assigned.compareTo(b.assigned);
+      if (cmpLoad != 0) return cmpLoad;
       return b.completed.compareTo(a.completed);
     });
     final targetAlloc = onTrack.isNotEmpty ? onTrack.first : null;
@@ -470,6 +557,206 @@ final class MockKuralviRepository implements KuralviRepository {
                     'to $targetName',
         ),
     ];
+  }
+
+  @override
+  Future<List<ProgressReport>> getProgressReports({
+    String? orderId,
+    String? memberId,
+  }) async {
+    final snap = await _ensureLoaded();
+    final reports =
+        snap.progressReports
+            .where(
+              (r) =>
+                  (orderId == null || r.orderId == orderId) &&
+                  (memberId == null || r.memberId == memberId),
+            )
+            .toList()
+          ..sort((a, b) => b.reportedAt.compareTo(a.reportedAt));
+    return List<ProgressReport>.unmodifiable(reports);
+  }
+
+  @override
+  Future<Order> applyReassignment({
+    required String orderId,
+    required String fromMemberId,
+    required String toMemberId,
+    required int units,
+  }) async {
+    if (units <= 0) {
+      throw ArgumentError.value(units, 'units', 'Units must be > 0');
+    }
+    if (fromMemberId == toMemberId) {
+      throw ArgumentError('Pick two different members');
+    }
+    final snap = await _ensureLoaded();
+    final idx = snap.orders.indexWhere((o) => o.id == orderId);
+    if (idx < 0) throw StateError('Order $orderId not found');
+    final order = snap.orders[idx];
+    final from = order.allocations
+        .where((a) => a.memberId == fromMemberId)
+        .firstOrNull;
+    final to = order.allocations
+        .where((a) => a.memberId == toMemberId)
+        .firstOrNull;
+    if (from == null || to == null) {
+      throw ArgumentError('Both members must already have work on $orderId');
+    }
+    if (units > from.remaining) {
+      throw ArgumentError.value(
+        units,
+        'units',
+        'Only ${from.remaining} unfinished ${order.unit} can move',
+      );
+    }
+    final newFrom = from.copyWith(assigned: from.assigned - units);
+    final newTo = to.copyWith(assigned: to.assigned + units);
+    final updated = order.copyWith(
+      allocations: List<Allocation>.unmodifiable([
+        for (final a in order.allocations)
+          if (a.memberId == fromMemberId)
+            newFrom
+          else if (a.memberId == toMemberId)
+            newTo
+          else
+            a,
+      ]),
+    );
+    final now = _now();
+    final fromName = _memberName(snap.members, fromMemberId);
+    final toName = _memberName(snap.members, toMemberId);
+    final stamp = now.millisecondsSinceEpoch;
+    Message note(String memberId, int share, String text) => Message(
+      id: 'msg_move_${orderId}_${memberId}_$stamp',
+      senderName: _memberName(snap.members, snap.shg.leaderId),
+      recipientMemberId: memberId,
+      body: '$text Your share of ${order.product} is now $share ${order.unit}.',
+      sentAt: now,
+      isRead: false,
+      kind: MessageKind.direct,
+    );
+    await _persist(
+      KuralviDemoSnapshot(
+        shg: snap.shg,
+        members: snap.members,
+        orders: [...snap.orders]..[idx] = updated,
+        progressReports: snap.progressReports,
+        payments: snap.payments,
+        messages: [
+          note(
+            fromMemberId,
+            newFrom.assigned,
+            '$units ${order.unit} moved to $toName.',
+          ),
+          note(
+            toMemberId,
+            newTo.assigned,
+            '$units ${order.unit} moved from $fromName.',
+          ),
+          ...snap.messages,
+        ],
+        activity: [
+          ActivityItem(
+            id: 'act_move_${orderId}_$stamp',
+            title: 'Work moved: $units ${order.unit} $fromName → $toName',
+            subtitle: orderId,
+            occurredAt: now,
+            kind: ActivityKind.allocation,
+            orderId: orderId,
+            memberId: snap.shg.leaderId,
+          ),
+          ...snap.activity,
+        ],
+      ),
+    );
+    return updated;
+  }
+
+  @override
+  Future<Message> sendReminder({
+    required String orderId,
+    required String memberId,
+  }) async {
+    final snap = await _ensureLoaded();
+    final order = snap.orders.where((o) => o.id == orderId).firstOrNull;
+    final line = order?.allocations
+        .where((a) => a.memberId == memberId)
+        .firstOrNull;
+    if (order == null || line == null) {
+      throw StateError('No work for $memberId on $orderId');
+    }
+    final now = _now();
+    final message = Message(
+      id: 'msg_remind_${orderId}_${memberId}_${now.millisecondsSinceEpoch}',
+      senderName: _memberName(snap.members, snap.shg.leaderId),
+      recipientMemberId: memberId,
+      body:
+          'A gentle reminder for ${order.product}: '
+          '${line.remaining} ${order.unit} left. '
+          'Tell us your progress when you can.',
+      sentAt: now,
+      isRead: false,
+      kind: MessageKind.direct,
+    );
+    await _persist(
+      KuralviDemoSnapshot(
+        shg: snap.shg,
+        members: snap.members,
+        orders: snap.orders,
+        progressReports: snap.progressReports,
+        payments: snap.payments,
+        messages: [message, ...snap.messages],
+        activity: snap.activity,
+      ),
+    );
+    return message;
+  }
+
+  @override
+  Future<bool> completeOrder(String orderId) async {
+    final snap = await _ensureLoaded();
+    final idx = snap.orders.indexWhere((o) => o.id == orderId);
+    if (idx < 0) return false;
+    final order = snap.orders[idx];
+    if (order.totalCompleted < order.quantity) return false;
+    if (order.status == KuralviOrderStatus.completed) return true;
+    final now = _now();
+    await _persist(
+      KuralviDemoSnapshot(
+        shg: snap.shg,
+        members: snap.members,
+        orders: [...snap.orders]
+          ..[idx] = order.copyWith(
+            status: KuralviOrderStatus.completed,
+            completedAt: now,
+          ),
+        progressReports: snap.progressReports,
+        payments: snap.payments,
+        messages: snap.messages,
+        activity: snap.activity,
+      ),
+    );
+    return true;
+  }
+
+  @override
+  Future<Order> updateOrder(Order order) async {
+    final snap = await _ensureLoaded();
+    final idx = snap.orders.indexWhere((o) => o.id == order.id);
+    if (idx < 0) throw StateError('Order ${order.id} not found');
+    await _persist(
+      KuralviDemoSnapshot(
+        shg: snap.shg,
+        members: snap.members,
+        orders: [...snap.orders]..[idx] = order,
+        progressReports: snap.progressReports,
+        payments: snap.payments,
+        messages: snap.messages,
+        activity: snap.activity,
+      ),
+    );
+    return order;
   }
 
   @override
@@ -582,19 +869,12 @@ final class MockKuralviRepository implements KuralviRepository {
   Future<int> getMemberLifetimeEarnings(String memberId) async {
     final payments = (await _ensureLoaded()).payments;
     return payments
-        .where(
-          (p) => p.memberId == memberId && p.status == PaymentStatus.paid,
-        )
+        .where((p) => p.memberId == memberId && p.status == PaymentStatus.paid)
         .fold<int>(0, (sum, p) => sum + p.amount);
   }
 
   @override
-  Future<({
-    int totalPayout,
-    int paid,
-    int dueNow,
-    int remainingOnCompletion,
-  })>
+  Future<({int totalPayout, int paid, int dueNow, int remainingOnCompletion})>
   getOrderPayoutSummary(String orderId) async {
     final snap = await _ensureLoaded();
     Order? order;
@@ -647,25 +927,7 @@ final class MockKuralviRepository implements KuralviRepository {
     return memberId;
   }
 
-  static String? _inferSkill(String? product) {
-    if (product == null || product.trim().isEmpty) return null;
-    final lower = product.toLowerCase();
-    if (lower.contains('basket') ||
-        lower.contains('palm') ||
-        lower.contains('weave') ||
-        lower.contains('கூடை')) {
-      return 'weaving';
-    }
-    if (lower.contains('cut')) return 'cutting';
-    if (lower.contains('pack')) return 'packing';
-    if (lower.contains('bag') ||
-        lower.contains('mask') ||
-        lower.contains('stitch') ||
-        lower.contains('பை')) {
-      return 'stitching';
-    }
-    return null;
-  }
+  static String? _inferSkill(String? product) => inferSkillForProduct(product);
 
   static Map<String, double> _memberCompletionRates(KuralviDemoSnapshot snap) {
     final assigned = <String, int>{};

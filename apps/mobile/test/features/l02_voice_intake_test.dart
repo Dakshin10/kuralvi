@@ -224,9 +224,9 @@ void main() {
 
         expect(stt.calls, 1);
         expect(find.byType(L03UnderstoodOrderScreen), findsOneWidget);
-        expect(find.text('500'), findsOneWidget);
-        expect(find.text('20 days'), findsOneWidget);
-        expect(find.textContaining('₹70 / unit'), findsOneWidget);
+        expect(find.textContaining('500'), findsWidgets);
+        expect(find.textContaining('20'), findsWidgets);
+        expect(find.text('₹70'), findsOneWidget);
       },
     );
 

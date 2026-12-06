@@ -5,9 +5,11 @@ import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:kuralvi_domain/kuralvi_domain.dart';
 import 'package:kuralvi_mobile/app/bootstrap.dart';
 import 'package:kuralvi_mobile/app/providers.dart';
+import 'package:kuralvi_mobile/core/agent/tools.dart';
 import 'package:kuralvi_mobile/core/auth/argon2id.dart';
 import 'package:kuralvi_mobile/core/consent/consent_service.dart';
 import 'package:kuralvi_mobile/core/db/kuralvi_database.dart';
@@ -16,6 +18,7 @@ import 'package:kuralvi_mobile/core/oplog/op_writer.dart';
 import 'package:kuralvi_mobile/core/sync/conflict_handler.dart';
 import 'package:kuralvi_mobile/core/voice/tts/tts_engine.dart';
 import 'package:kuralvi_mobile/features/leader/l01_leader_home_screen.dart';
+import 'package:kuralvi_mobile/features/leader/l03_understood_order_screen.dart';
 import 'package:kuralvi_mobile/features/leader/l04_feasibility_costing_screen.dart';
 import 'package:kuralvi_mobile/features/leader/l05_allocation_screen.dart';
 import 'package:kuralvi_mobile/features/leader/l06_order_detail_screen.dart';
@@ -206,8 +209,12 @@ void main() {
           isNull,
           reason: 'Overflow or exception on $route at 200% text scale',
         );
-        expect(find.byType(ReadAloudButton), findsAtLeastNWidgets(1));
-        if (route != '/l/intake') {
+        expect(
+          find.byType(ReadAloudButton),
+          findsAtLeastNWidgets(1),
+          reason: 'ReadAloud missing on $route',
+        );
+        if (route != '/l/intake' && route != '/l/intake/confirm') {
           expect(find.byType(SyncStateIcon), findsAtLeastNWidgets(1));
         }
 
@@ -275,11 +282,37 @@ void main() {
         await tester.ensureVisible(find.byKey(const Key('l02_parse_btn')));
         await tester.tap(find.byKey(const Key('l02_parse_btn')));
         await tester.pumpAndSettle();
-        expect(find.byType(ConfirmCard), findsOneWidget);
+        expect(find.byType(L03UnderstoodOrderScreen), findsOneWidget);
+        expect(find.byKey(const Key('l03_confirm_btn')), findsNothing);
 
-        // Confirm on L03 -> creates draft order & navigates to L04 Costing
-        await tester.tap(find.byKey(const Key('confirm_ok_btn')).last);
-        await tester.pump(const Duration(milliseconds: 150));
+        // L03 confirm now creates the order via the repository (see
+        // docs/DEVIATIONS.md). The costing/approval loop below still runs on
+        // a draft created through the audited agent tool, as before.
+        final profile = container.read(activeProfileProvider);
+        final created = await tester.runAsync(
+          () => container
+              .read(agentToolExecutorProvider)
+              .createOrderDraft(
+                actor: ToolActor(
+                  profileId: profile.id,
+                  groupId: profile.groupId,
+                  role: profile.role,
+                  pinVerified: true,
+                ),
+                input: <String, Object?>{
+                  'product': 'Cloth Bag',
+                  'quantity': 500,
+                  'deadline': '2026-12-21',
+                  'price_paise': 500 * 100 * 100,
+                  'rate_paise_per_unit': 70 * 100,
+                },
+              ),
+        );
+        final orderId =
+            (created! as Ok<ToolResult<OrderDraftOutput>>).value.data.orderId;
+        GoRouter.of(
+          tester.element(find.byType(L03UnderstoodOrderScreen)),
+        ).go('/l/orders/$orderId/costing');
         await tester.pumpAndSettle();
         expect(find.byType(L04FeasibilityCostingScreen), findsOneWidget);
 

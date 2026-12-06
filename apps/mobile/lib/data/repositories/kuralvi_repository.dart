@@ -13,6 +13,13 @@ abstract interface class KuralviRepository {
 
   Future<Order> saveAllocation(String orderId, List<Allocation> allocations);
 
+  /// Sends each assigned member a direct message with their share. Returns the
+  /// number of members messaged (0 when the order is unknown or unassigned).
+  Future<int> notifyAssignedMembers(String orderId);
+
+  /// Removes an order that has no completed work. Returns false otherwise.
+  Future<bool> cancelOrder(String orderId);
+
   Future<ProgressReport> addProgress(
     String orderId,
     String memberId,
@@ -32,6 +39,32 @@ abstract interface class KuralviRepository {
 
   Future<List<OrderDelayAlert>> delayAlerts(String orderId);
 
+  Future<List<ProgressReport>> getProgressReports({
+    String? orderId,
+    String? memberId,
+  });
+
+  /// Moves [units] of assigned work from one member to another and notifies
+  /// both. Throws [ArgumentError] when the move is not allowed.
+  Future<Order> applyReassignment({
+    required String orderId,
+    required String fromMemberId,
+    required String toMemberId,
+    required int units,
+  });
+
+  /// Sends a gentle reminder message about remaining work.
+  Future<Message> sendReminder({
+    required String orderId,
+    required String memberId,
+  });
+
+  /// Closes an order once all units are done. Returns whether it is completed.
+  Future<bool> completeOrder(String orderId);
+
+  /// Replaces an existing order (matched by id).
+  Future<Order> updateOrder(Order order);
+
   Future<List<Allocation>> suggestAllocation(
     int qty,
     int days, {
@@ -45,12 +78,7 @@ abstract interface class KuralviRepository {
 
   Future<int> getMemberLifetimeEarnings(String memberId);
 
-  Future<({
-    int totalPayout,
-    int paid,
-    int dueNow,
-    int remainingOnCompletion,
-  })>
+  Future<({int totalPayout, int paid, int dueNow, int remainingOnCompletion})>
   getOrderPayoutSummary(String orderId);
 
   Future<ShgDashboardMetrics> getDashboardMetrics();

@@ -228,7 +228,17 @@ class _L02VoiceIntakeScreenState extends ConsumerState<L02VoiceIntakeScreen> {
     final parsed = parseCodeMixedSlots(text);
     final source = usedCloud ? 'cloud' : 'voice';
 
-    final product = (slots['product'] as String?) ?? 'Cloth Bag';
+    final rawProduct = slots['product'] as String?;
+    final lower = text.toLowerCase();
+    final product =
+        (rawProduct == null || rawProduct == 'Cloth Bag' || rawProduct == 'பை')
+        ? ((lower.contains('சணல்') ||
+                  lower.contains('jute') ||
+                  lower.contains('பை') ||
+                  lower.contains('bag'))
+              ? 'Jute Bags (Handicraft)'
+              : 'Cloth Bag')
+        : rawProduct;
     final qty = (slots['quantity'] as num?)?.toInt() ?? parsed.quantity;
     if (qty == null || qty < 1) {
       setState(() {
@@ -250,9 +260,7 @@ class _L02VoiceIntakeScreenState extends ConsumerState<L02VoiceIntakeScreen> {
 
     int? buyerPaise;
     int? memberRatePaise;
-    final lower = text.toLowerCase();
-    final mentionsBuyer =
-        lower.contains('buyer') || lower.contains('வாங்கு');
+    final mentionsBuyer = lower.contains('buyer') || lower.contains('வாங்கு');
     final mentionsMember =
         lower.contains('member') ||
         lower.contains('கூலி') ||
@@ -518,8 +526,7 @@ class _L02VoiceIntakeScreenState extends ConsumerState<L02VoiceIntakeScreen> {
                                 labelText: isTa
                                     ? 'ஆர்டர் விவரத்தைத் தட்டச்சு செய்யவும்'
                                     : 'Type your order',
-                                hintText:
-                                    '500 bags, 20 days, ₹70 per bag',
+                                hintText: '500 bags, 20 days, ₹70 per bag',
                               ),
                             ),
                             const SizedBox(height: KuralviSpacing.s12),
@@ -527,9 +534,8 @@ class _L02VoiceIntakeScreenState extends ConsumerState<L02VoiceIntakeScreen> {
                               key: const Key('l02_parse_btn'),
                               label: isTa ? 'புரிந்துகொள்' : 'Understand order',
                               icon: Icons.check_rounded,
-                              onPressed: () => unawaited(
-                                _parseAndNavigate(_typedCtrl.text),
-                              ),
+                              onPressed: () =>
+                                  unawaited(_parseAndNavigate(_typedCtrl.text)),
                             ),
                           ],
                         ),

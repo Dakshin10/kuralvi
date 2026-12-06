@@ -3,6 +3,9 @@ import 'package:kuralvi_mobile/data/models/allocation.dart';
 
 enum KuralviOrderStatus { draft, active, completed }
 
+/// How an order was created.
+enum OrderSource { voice, manual }
+
 @immutable
 final class Order {
   const Order({
@@ -19,6 +22,9 @@ final class Order {
     required this.status,
     required this.allocations,
     this.completedAt,
+    this.transcript,
+    this.notes,
+    this.createdVia,
   });
 
   factory Order.fromJson(Map<String, Object?> json) => Order(
@@ -35,6 +41,11 @@ final class Order {
     completedAt: json['completedAt'] == null
         ? null
         : DateTime.parse(json['completedAt']! as String),
+    transcript: json['transcript'] as String?,
+    notes: json['notes'] as String?,
+    createdVia: json['createdVia'] == null
+        ? null
+        : OrderSource.values.byName(json['createdVia']! as String),
     status: KuralviOrderStatus.values.byName(json['status']! as String),
     allocations: ((json['allocations'] as List<Object?>?) ?? const <Object?>[])
         .whereType<Map<String, Object?>>()
@@ -55,6 +66,11 @@ final class Order {
   final DateTime? completedAt;
   final KuralviOrderStatus status;
   final List<Allocation> allocations;
+
+  /// Original voice or typed request, when the order came from one.
+  final String? transcript;
+  final String? notes;
+  final OrderSource? createdVia;
 
   int get totalAssigned =>
       allocations.fold<int>(0, (sum, line) => sum + line.assigned);
@@ -85,6 +101,9 @@ final class Order {
     bool clearCompletedAt = false,
     KuralviOrderStatus? status,
     List<Allocation>? allocations,
+    String? transcript,
+    String? notes,
+    OrderSource? createdVia,
   }) {
     return Order(
       id: id ?? this.id,
@@ -100,6 +119,9 @@ final class Order {
       completedAt: clearCompletedAt ? null : (completedAt ?? this.completedAt),
       status: status ?? this.status,
       allocations: allocations ?? this.allocations,
+      transcript: transcript ?? this.transcript,
+      notes: notes ?? this.notes,
+      createdVia: createdVia ?? this.createdVia,
     );
   }
 
@@ -117,5 +139,8 @@ final class Order {
     'completedAt': completedAt?.toIso8601String(),
     'status': status.name,
     'allocations': [for (final a in allocations) a.toJson()],
+    'transcript': transcript,
+    'notes': notes,
+    'createdVia': createdVia?.name,
   };
 }

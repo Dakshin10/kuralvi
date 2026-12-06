@@ -173,6 +173,18 @@ final draftIntakeProvider = StateProvider<OrderIntakeDraft>(
   (ref) => const OrderIntakeDraft(),
 );
 
+final suggestedAllocationsByOrderProvider =
+    StateProvider<Map<String, List<Allocation>>>(
+      (ref) => const <String, List<Allocation>>{},
+    );
+
+/// Orders whose assigned members were notified since the allocation was last
+/// approved. Session-only UI state; the messages themselves live in the
+/// repository.
+final notifiedOrdersProvider = StateProvider<Set<String>>(
+  (ref) => const <String>{},
+);
+
 final cloudAiAvailableProvider = StateProvider<bool>((ref) => false);
 
 final cloudAiBudgetExhaustedProvider = StateProvider<bool>((ref) => false);
@@ -315,12 +327,13 @@ final membersProvider = FutureProvider<List<Member>>((ref) {
   return ref.watch(kuralviRepositoryProvider).getMembers();
 });
 
-final ordersProvider = FutureProvider.family<List<Order>, KuralviOrderStatus?>(
-  (ref, status) {
-    ref.watch(dataRevisionProvider);
-    return ref.watch(kuralviRepositoryProvider).getOrders(status: status);
-  },
-);
+final ordersProvider = FutureProvider.family<List<Order>, KuralviOrderStatus?>((
+  ref,
+  status,
+) {
+  ref.watch(dataRevisionProvider);
+  return ref.watch(kuralviRepositoryProvider).getOrders(status: status);
+});
 
 final paymentsProvider = FutureProvider.family<List<Payment>, String?>((
   ref,

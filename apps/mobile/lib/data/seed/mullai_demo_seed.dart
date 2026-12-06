@@ -242,6 +242,8 @@ abstract final class MullaiDemoSeed {
         createdAt: now.subtract(const Duration(days: 10)),
         deadline: now.add(const Duration(days: 10)),
         status: KuralviOrderStatus.active,
+        transcript: '500 jute bags for Green Earth, 20 days, 70 rupees a bag',
+        createdVia: OrderSource.voice,
         allocations: const [
           Allocation(memberId: 'mem_meena', assigned: 120, completed: 60),
           Allocation(memberId: 'mem_lakshmi', assigned: 100, completed: 40),

@@ -11,6 +11,7 @@ import 'package:kuralvi_mobile/app/shells.dart';
 import 'package:kuralvi_mobile/core/agent/proposals.dart';
 import 'package:kuralvi_mobile/core/db/kuralvi_database.dart';
 import 'package:kuralvi_mobile/data/models/models.dart' as repo_models;
+import 'package:kuralvi_mobile/features/leader/order_detail/order_detail_view.dart';
 import 'package:kuralvi_ui/kuralvi_ui.dart';
 
 enum _MemberSortMode { behindFirst, nameAsc, mostDone }
@@ -52,11 +53,11 @@ class L06OrderDetailScreen extends ConsumerStatefulWidget {
 
 class _L06OrderDetailScreenState extends ConsumerState<L06OrderDetailScreen> {
   _MemberSortMode _sortMode = _MemberSortMode.behindFirst;
-
   Future<
     ({
       OrderData? order,
       repo_models.Order? repoOrder,
+      List<repo_models.Member> repoMembers,
       List<repo_models.OrderDelayAlert> repoAlerts,
       List<_OrderMemberRow> rows,
       int totalDone,
@@ -75,6 +76,7 @@ class _L06OrderDetailScreenState extends ConsumerState<L06OrderDetailScreen> {
         return (
           order: null,
           repoOrder: null,
+          repoMembers: const <repo_models.Member>[],
           repoAlerts: const <repo_models.OrderDelayAlert>[],
           rows: const <_OrderMemberRow>[],
           totalDone: 0,
@@ -86,31 +88,33 @@ class _L06OrderDetailScreenState extends ConsumerState<L06OrderDetailScreen> {
       final nameMap = {for (final m in members) m.id: m.name};
       final repoAlerts = await repo.delayAlerts(repoOrder.id);
       final alertMap = {for (final a in repoAlerts) a.memberId: a.behindUnits};
-      final repoRows = [
-        for (final alloc in repoOrder.allocations)
-          _OrderMemberRow(
-            memberId: alloc.memberId,
-            name: nameMap[alloc.memberId] ?? alloc.memberId,
-            assigned: alloc.assigned,
-            done: alloc.completed,
-            daysLate: alertMap[alloc.memberId] ?? 0,
-            atRisk: alertMap.containsKey(alloc.memberId),
-          ),
-      ]..sort((a, b) {
-          return switch (_sortMode) {
-            _MemberSortMode.behindFirst =>
-              b.daysLate.compareTo(a.daysLate) != 0
-                  ? b.daysLate.compareTo(a.daysLate)
-                  : a.done.compareTo(b.done),
-            _MemberSortMode.nameAsc => a.name.compareTo(b.name),
-            _MemberSortMode.mostDone => b.done.compareTo(a.done),
-          };
-        });
+      final repoRows =
+          [
+            for (final alloc in repoOrder.allocations)
+              _OrderMemberRow(
+                memberId: alloc.memberId,
+                name: nameMap[alloc.memberId] ?? alloc.memberId,
+                assigned: alloc.assigned,
+                done: alloc.completed,
+                daysLate: alertMap[alloc.memberId] ?? 0,
+                atRisk: alertMap.containsKey(alloc.memberId),
+              ),
+          ]..sort((a, b) {
+            return switch (_sortMode) {
+              _MemberSortMode.behindFirst =>
+                b.daysLate.compareTo(a.daysLate) != 0
+                    ? b.daysLate.compareTo(a.daysLate)
+                    : a.done.compareTo(b.done),
+              _MemberSortMode.nameAsc => a.name.compareTo(b.name),
+              _MemberSortMode.mostDone => b.done.compareTo(a.done),
+            };
+          });
       final now = ref.read(nowProvider)();
       final daysLeft = math.max(0, repoOrder.deadline.difference(now).inDays);
       return (
         order: null,
         repoOrder: repoOrder,
+        repoMembers: members,
         repoAlerts: repoAlerts,
         rows: repoRows,
         totalDone: repoOrder.totalCompleted,
@@ -197,6 +201,7 @@ class _L06OrderDetailScreenState extends ConsumerState<L06OrderDetailScreen> {
     return (
       order: order,
       repoOrder: null,
+      repoMembers: const <repo_models.Member>[],
       repoAlerts: const <repo_models.OrderDelayAlert>[],
       rows: sortedRows,
       totalDone: totalDone,
@@ -209,7 +214,6 @@ class _L06OrderDetailScreenState extends ConsumerState<L06OrderDetailScreen> {
   Widget build(BuildContext context) {
     final l10n = KuralviLocalizations.of(context);
     ref.watch(dataRevisionProvider);
-    final showProgressTab = widget.initialTab == 'progress';
 
     return FutureBuilder(
       future: _load(),
@@ -222,6 +226,16 @@ class _L06OrderDetailScreenState extends ConsumerState<L06OrderDetailScreen> {
         final totalQty = order?.quantity ?? repoOrder?.quantity ?? 0;
         final totalDone = data?.totalDone ?? 0;
 
+        if (repoOrder != null) {
+          return RepoOrderDetailView(
+            key: ValueKey<String>('od_${repoOrder.id}'),
+            order: repoOrder,
+            members: data!.repoMembers,
+            alerts: data.repoAlerts,
+            initialTab: widget.initialTab,
+          );
+        }
+
         return KuralviPageScaffold(
           title: headerTitle,
           spokenSummary: (order == null && repoOrder == null)
@@ -232,104 +246,12 @@ class _L06OrderDetailScreenState extends ConsumerState<L06OrderDetailScreen> {
             children: [
               if (order == null && repoOrder == null)
                 const SectionCard(
-                  child: Text('Order not found.', style: KuralviTypography.body),
+                  child: Text(
+                    'Order not found.',
+                    style: KuralviTypography.body,
+                  ),
                 )
-              else if (repoOrder != null) ...[
-                SectionCard(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          Expanded(
-                            child: Text(
-                              '${repoOrder.product} · ${repoOrder.quantity} '
-                              '${repoOrder.unit}',
-                              style: KuralviTypography.title,
-                            ),
-                          ),
-                          const SizedBox(width: KuralviSpacing.s8),
-                          StatusPill(
-                            variant: repoOrder.status ==
-                                    repo_models.KuralviOrderStatus.completed
-                                ? StatusPillVariant.done
-                                : StatusPillVariant.pending,
-                            label: repoOrder.status.name,
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: KuralviSpacing.s8),
-                      Text(
-                        '$totalDone / ${repoOrder.quantity} · '
-                        '${repoOrder.completionPercent}% · '
-                        '${data!.daysLeft}d left',
-                        style: KuralviTypography.body,
-                      ),
-                      const SizedBox(height: KuralviSpacing.s8),
-                      KProgressBar(
-                        value: repoOrder.quantity > 0
-                            ? (totalDone / repoOrder.quantity).clamp(0.0, 1.0)
-                            : 0,
-                      ),
-                    ],
-                  ),
-                ),
-                if (showProgressTab && data.repoAlerts.isNotEmpty) ...[
-                  const SizedBox(height: KuralviSpacing.s12),
-                  AlertCard(
-                    title: '${data.repoAlerts.first.memberName} is behind by '
-                        '${data.repoAlerts.first.behindUnits} ${repoOrder.unit}',
-                    body: data.repoAlerts.first.suggestionText,
-                    actionLabel: 'Reassign work',
-                    onAction: () => context.push(
-                      '/l/orders/${repoOrder.id}/delay',
-                    ),
-                  ),
-                ],
-                const SizedBox(height: KuralviSpacing.s16),
-                SegmentedTabs<_MemberSortMode>(
-                  selected: _sortMode,
-                  onChanged: (mode) => setState(() => _sortMode = mode),
-                  items: const [
-                    SegmentedTabItem(
-                      value: _MemberSortMode.behindFirst,
-                      label: 'Progress',
-                    ),
-                    SegmentedTabItem(
-                      value: _MemberSortMode.nameAsc,
-                      label: 'Name',
-                    ),
-                    SegmentedTabItem(
-                      value: _MemberSortMode.mostDone,
-                      label: 'Most done',
-                    ),
-                  ],
-                ),
-                const SizedBox(height: KuralviSpacing.s12),
-                for (final r in data.rows) ...[
-                  SectionCard(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: KuralviSpacing.s16,
-                      vertical: KuralviSpacing.s8,
-                    ),
-                    child: MemberProgressRow(
-                      name: r.name,
-                      done: r.done,
-                      assigned: r.assigned,
-                      isBehind: r.atRisk,
-                      subtitle: r.atRisk
-                          ? 'Behind by ${r.daysLate} ${repoOrder.unit}'
-                          : 'On track',
-                      trailing: StatusPill(
-                        variant: r.atRisk
-                            ? StatusPillVariant.behind
-                            : StatusPillVariant.done,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: KuralviSpacing.s12),
-                ],
-              ] else if (order != null) ...[
+              else if (order != null) ...[
                 SectionCard(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,

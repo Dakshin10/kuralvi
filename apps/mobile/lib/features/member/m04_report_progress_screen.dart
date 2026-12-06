@@ -11,6 +11,7 @@ import 'package:kuralvi_mobile/core/db/kuralvi_database.dart';
 import 'package:kuralvi_mobile/core/repositories/role_scoped_repository.dart';
 import 'package:kuralvi_mobile/core/voice/nlu/grammar.dart';
 import 'package:kuralvi_mobile/core/voice/nlu/nlu_router.dart';
+import 'package:kuralvi_mobile/features/member/my_repo_work_section.dart';
 import 'package:kuralvi_ui/kuralvi_ui.dart';
 
 final class _ProgressPageData {
@@ -580,6 +581,9 @@ class _M04ReportProgressScreenState
                 ),
                 const SizedBox(height: KuralviSpacing.s12),
               ],
+              // Leader-managed group orders; below the reporting controls so
+              // they never push the voice entry out of reach.
+              MyRepoWorkSection(memberId: profile.id),
             ],
           ),
         );
