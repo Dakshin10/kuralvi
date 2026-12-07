@@ -296,14 +296,14 @@ export function MembersPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
         <KpiTile tone="mint" label="Total Members" value={String(kpi.total)} icon={<Users className="h-6 w-6" aria-hidden="true" />} />
         <KpiTile tone="sage" label="Active Members" value={String(kpi.active)} icon={<CheckCircle2 className="h-6 w-6" aria-hidden="true" />} />
         <KpiTile tone="aqua" label="Daily Capacity" value={`${kpi.capacity} u/day`} icon={<Gauge className="h-6 w-6" aria-hidden="true" />} />
         <KpiTile tone="cream" label="Total Earned" value={formatPaiseInr(kpi.earned)} icon={<Wallet className="h-6 w-6" aria-hidden="true" />} />
       </div>
 
-      <div className={`grid items-start gap-4 ${selected ? 'xl:grid-cols-[minmax(0,1fr)_360px]' : ''}`}>
+      <div className={`grid items-start gap-5 ${selected ? 'xl:grid-cols-[minmax(0,1fr)_360px]' : ''}`}>
         <section className="k-card overflow-hidden">
           <div className="flex flex-wrap items-center gap-2.5 p-4">
             <div className="relative min-w-[200px] flex-1">

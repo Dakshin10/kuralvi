@@ -144,9 +144,13 @@ flutter run -d <android-device> -t apps/mobile/lib/main.dart
 ```bash
 cd apps/dashboard_web
 npm install
-npm run dev![alt text](image.png)
+npm run dev
 npm run typecheck && npm run lint && npm test && npm run build
 ```
+
+**Group Leader Login:**
+- **Username:** `kavitha@mullai.shg` (also accepts `kavitha` or `+919000001000`)
+- **Password:** `kuralvi@123`
 
 ### Python Backend (`server/`)
 ```bash

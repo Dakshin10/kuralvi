@@ -164,7 +164,7 @@ export function InventoryPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
         <KpiTile tone="mint" label="Total Materials" value={String(kpi.totalSkus)} icon={<Package className="h-6 w-6" aria-hidden="true" />} />
         <KpiTile
           tone={kpi.lowStock > 0 ? 'blush' : 'sage'}

@@ -1,6 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ArrowRight,
+  Building2,
+  CalendarClock,
   Check,
   CheckCircle2,
   Clock,
@@ -8,7 +10,6 @@ import {
   Download,
   FileText,
   Hourglass,
-  PackageOpen,
   Printer,
   Receipt,
   ShieldCheck,
@@ -17,8 +18,8 @@ import {
   X,
   Zap,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
   ApiError,
   type DashboardLedgerItemDto,
@@ -29,6 +30,7 @@ import { KpiTile } from '../components/KpiTile';
 import { MemberAvatar } from '../components/MemberAvatar';
 import { Modal } from '../components/Modal';
 import { PageHeader } from '../components/PageHeader';
+import { ProductThumbnail } from '../components/ProductThumbnail';
 import { StatusChip } from '../components/StatusChip';
 import { useApp } from '../context/AppContext';
 import { formatPaiseInr } from '../domain/money';
@@ -68,6 +70,20 @@ function downloadCsv(filename: string, lines: string[]) {
   URL.revokeObjectURL(url);
 }
 
+function resolveUpiBrand(provider: string): { label: string; letter: string; accent: string } {
+  const p = provider.toLowerCase();
+  if (p.includes('phonepe')) {
+    return { label: 'PhonePe', letter: 'P', accent: '#5F259F' };
+  }
+  if (p.includes('paytm')) {
+    return { label: 'Paytm', letter: 'P', accent: '#00BAF2' };
+  }
+  if (p.includes('gpay') || p.includes('google')) {
+    return { label: 'GPay', letter: 'G', accent: '#1A73E8' };
+  }
+  return { label: provider.replace('SIMULATED_', 'Simulated '), letter: 'U', accent: '#0F6E55' };
+}
+
 type TxnStatusFilter = 'all' | 'done' | 'other';
 
 interface UpiTarget {
@@ -85,19 +101,21 @@ const UPI_APPS: Array<{ id: UpiApp; label: string; accent: string }> = [
 
 export function FinancePage() {
   const { ledgerId } = useParams<{ ledgerId?: string }>();
+  const [searchParams, setSearchParams] = useSearchParams();
   const { api, locale, session, isOnline } = useApp();
   const t = getTranslations(locale);
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const isTa = locale === 'ta';
 
   const [verifying, setVerifying] = useState(false);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [txnSearch, setTxnSearch] = useState('');
   const [txnStatus, setTxnStatus] = useState<TxnStatusFilter>('all');
+  const [selectedMemberIds, setSelectedMemberIds] = useState<string[]>([]);
 
   // Docked Pay via UPI drawer state
   const [upiTarget, setUpiTarget] = useState<UpiTarget | null>(null);
+  const [upiDismissed, setUpiDismissed] = useState(false);
   const [upiApp, setUpiApp] = useState<UpiApp>('GPay');
   const [payBusy, setPayBusy] = useState(false);
   const [payError, setPayError] = useState<string | null>(null);
@@ -166,6 +184,8 @@ export function FinancePage() {
     return map;
   }, [item]);
 
+  const lines = useMemo(() => orderLedger?.lines.filter((l) => l.member_id) ?? [], [orderLedger]);
+
   const allTxns = useMemo(
     () =>
       (data?.items ?? []).flatMap((l) =>
@@ -190,6 +210,48 @@ export function FinancePage() {
     const paid = allTxns.filter(({ txn }) => txn.status === 'done').reduce((sum, { txn }) => sum + txn.amount_paise, 0);
     return { lifetime, paid };
   }, [members, allTxns]);
+
+  const payParam = searchParams.get('pay');
+
+  // Auto-open Pay via UPI panel from ?pay=:memberId or first pending member on load
+  useEffect(() => {
+    if (lines.length === 0 || paySuccess) return;
+    const formatMember = (id: string) => {
+      const m = memberById.get(id);
+      return m ? `${m.display_name_ta} (${m.display_name})` : id;
+    };
+    const slugOf = (id: string) =>
+      (memberById.get(id)?.display_name ?? id).toLowerCase().replace(/[^a-z0-9]/g, '');
+
+    if (payParam) {
+      const requested = lines.find((l) => l.member_id === payParam);
+      if (requested && requested.member_id) {
+        setUpiDismissed(false);
+        setUpiTarget({
+          memberId: requested.member_id,
+          label: formatMember(requested.member_id),
+          upiHint: `${slugOf(requested.member_id)}***@upi`,
+          amountPaise: requested.amount_paise,
+        });
+        const next = new URLSearchParams(searchParams);
+        next.delete('pay');
+        setSearchParams(next, { replace: true });
+        return;
+      }
+    }
+
+    if (!upiTarget && !upiDismissed) {
+      const firstUnpaid = lines.find((l) => l.member_id && txnByMember.get(l.member_id)?.status !== 'done');
+      if (firstUnpaid && firstUnpaid.member_id) {
+        setUpiTarget({
+          memberId: firstUnpaid.member_id,
+          label: formatMember(firstUnpaid.member_id),
+          upiHint: `${slugOf(firstUnpaid.member_id)}***@upi`,
+          amountPaise: firstUnpaid.amount_paise,
+        });
+      }
+    }
+  }, [lines, memberById, payParam, paySuccess, searchParams, setSearchParams, txnByMember, upiDismissed, upiTarget]);
 
   if (isLoading) {
     return (
@@ -224,12 +286,16 @@ export function FinancePage() {
     }
   }
 
-  const lines = orderLedger?.lines.filter((l) => l.member_id) ?? [];
   const memberName = (id: string) => {
     const m = memberById.get(id);
     if (!m) return id;
-    return isTa ? `${m.display_name_ta} (${m.display_name})` : `${m.display_name_ta} (${m.display_name})`;
+    return `${m.display_name_ta} (${m.display_name})`;
   };
+
+  const paidOnLedgerPaise = lines.reduce(
+    (sum, l) => (txnByMember.get(l.member_id!)?.status === 'done' ? sum + l.amount_paise : sum),
+    0,
+  );
   const pendingPaise = lines.reduce(
     (sum, l) => (txnByMember.get(l.member_id!)?.status === 'done' ? sum : sum + l.amount_paise),
     0,
@@ -238,6 +304,7 @@ export function FinancePage() {
   function openMemberUpi(memberId: string, amountPaise: number) {
     const m = memberById.get(memberId);
     const shortSlug = (m?.display_name ?? memberId).toLowerCase().replace(/[^a-z0-9]/g, '');
+    setUpiDismissed(false);
     setPaySuccess(null);
     setPayError(null);
     setUpiTarget({
@@ -250,6 +317,7 @@ export function FinancePage() {
 
   function openBatchUpi() {
     const unpaidCount = lines.filter((l) => txnByMember.get(l.member_id!)?.status !== 'done').length;
+    setUpiDismissed(false);
     setPaySuccess(null);
     setPayError(null);
     setUpiTarget({
@@ -257,6 +325,12 @@ export function FinancePage() {
       upiHint: 'shg-batch***@upi',
       amountPaise: pendingPaise,
     });
+  }
+
+  function toggleSelectMember(memberId: string) {
+    setSelectedMemberIds((prev) =>
+      prev.includes(memberId) ? prev.filter((id) => id !== memberId) : [...prev, memberId],
+    );
   }
 
   async function handleConfirmUpiPay() {
@@ -317,6 +391,9 @@ export function FinancePage() {
   }
 
   const drawerOpen = Boolean(upiTarget || paySuccess);
+  const unpaidLines = lines.filter((l) => l.member_id && txnByMember.get(l.member_id)?.status !== 'done');
+  const allUnpaidSelected =
+    unpaidLines.length > 0 && unpaidLines.every((l) => selectedMemberIds.includes(l.member_id!));
 
   return (
     <div className="k-page">
@@ -324,12 +401,26 @@ export function FinancePage() {
         icon={<Wallet className="h-6 w-6" aria-hidden="true" />}
         title={t.w06.title}
         subtitle={`Member earnings, payouts and transaction records. ${data.disclaimer}`}
+        badge={
+          <span
+            data-testid="web-simulated-upi-banner"
+            className="k-chip"
+            style={{ backgroundColor: 'var(--info-100)', color: 'var(--info-500)' }}
+          >
+            {locale === 'ta' ? 'மாதிரி UPI' : 'Simulated UPI'}
+          </span>
+        }
         actions={
           data.items.length > 1 && item ? (
             <select
               aria-label="Select ledger"
               value={item.ledger_id}
-              onChange={(e) => navigate(`/finance/${e.target.value}`)}
+              onChange={(e) => {
+                setUpiTarget(null);
+                setPaySuccess(null);
+                setUpiDismissed(false);
+                navigate(`/finance/${e.target.value}`);
+              }}
               className="k-input"
             >
               {data.items.map((l) => (
@@ -342,7 +433,7 @@ export function FinancePage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
         <KpiTile tone="mint" label="Lifetime Earnings" value={formatPaiseInr(totals.lifetime)} icon={<Wallet className="h-6 w-6" aria-hidden="true" />} />
         <KpiTile tone="blush" label="This Month" value={formatPaiseInr(summary?.kpis.total_earnings_month_paise ?? 0)} icon={<Receipt className="h-6 w-6" aria-hidden="true" />} />
         <KpiTile tone="cream" label="Pending Amount" value={formatPaiseInr(summary?.kpis.pending_payments_paise ?? 0)} valueColor="var(--money-pending)" icon={<Hourglass className="h-6 w-6" aria-hidden="true" />} />
@@ -354,17 +445,12 @@ export function FinancePage() {
           No computed ledgers yet. A ledger appears after the group completes an order and publishes it.
         </div>
       ) : (
-        <div className={`grid items-start gap-4 ${drawerOpen ? 'xl:grid-cols-[minmax(0,1fr)_360px]' : ''}`}>
-          <div className="space-y-4">
-            <section className="k-card flex flex-wrap items-center gap-5 p-5" aria-label="Selected order">
-              <span
-                className="inline-flex h-14 w-14 items-center justify-center rounded-2xl"
-                style={{ backgroundColor: 'var(--tile-peach)', color: 'var(--coral-500)' }}
-              >
-                <PackageOpen className="h-7 w-7" aria-hidden="true" />
-              </span>
-              <div className="min-w-[210px] flex-1">
-                <div className="flex flex-wrap items-center gap-2">
+        <div className={`grid items-start gap-5 ${drawerOpen ? 'xl:grid-cols-[minmax(0,1fr)_360px]' : ''}`}>
+          <div className="space-y-5">
+            <section className="k-card flex flex-wrap items-center gap-5 p-6" aria-label="Selected order">
+              <ProductThumbnail productName={item.product_name} size="xl" />
+              <div className="min-w-[220px] flex-1">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <h2 className="text-lg font-bold">
                     Order #{item.order_id} · {item.product_name}
                   </h2>
@@ -375,11 +461,15 @@ export function FinancePage() {
                   />
                 </div>
                 {order && (
-                  <div className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
-                    <span>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-5 gap-y-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
+                    <span className="inline-flex items-center gap-1.5">
+                      <CalendarClock className="h-3.5 w-3.5" style={{ color: 'var(--coral-500)' }} aria-hidden="true" />
                       Deadline: {formatDeadline(order.deadline)} ({daysLeftLabel(order.deadline)})
                     </span>
-                    <span>Client: {order.buyer_name}</span>
+                    <span className="inline-flex items-center gap-1.5">
+                      <Building2 className="h-3.5 w-3.5" style={{ color: 'var(--primary-500)' }} aria-hidden="true" />
+                      Client: {order.buyer_name}
+                    </span>
                   </div>
                 )}
                 <div className="mt-1 font-mono text-[11px]" style={{ color: 'var(--text-secondary)' }}>
@@ -388,14 +478,14 @@ export function FinancePage() {
               </div>
               {order && (
                 <div className="w-48">
-                  <div className="mb-1 flex justify-between text-xs font-semibold">
+                  <div className="mb-1.5 flex justify-between text-xs font-semibold">
                     <span>
                       Completed {order.completed_units} / {order.quantity}
                     </span>
                     <span>{order.progress_pct}%</span>
                   </div>
                   <div className="k-progress k-progress-lg">
-                    <span style={{ width: `${Math.min(100, order.progress_pct)}%` }} />
+                    <span style={{ width: `${Math.min(100, order.progress_pct)}%`, backgroundColor: '#1E9E76' }} />
                   </div>
                 </div>
               )}
@@ -418,10 +508,10 @@ export function FinancePage() {
             )}
 
             <section className="k-card overflow-hidden" aria-label="Member payments">
-              <div className="k-card-head pb-3">
+              <div className="k-card-head pb-3.5">
                 <h2 className="k-card-title">
                   <Users className="h-5 w-5" aria-hidden="true" />
-                  Member Payments ({lines.length} members)
+                  Member Payments ({lines.length} Members)
                 </h2>
                 <div className="flex flex-wrap items-center gap-2">
                   <button type="button" onClick={exportMembers} disabled={lines.length === 0} className="k-btn k-btn-ghost k-btn-sm">
@@ -444,6 +534,18 @@ export function FinancePage() {
                 <table className="k-table">
                   <thead>
                     <tr>
+                      <th className="w-10">
+                        <input
+                          type="checkbox"
+                          aria-label="Select all unpaid members"
+                          checked={allUnpaidSelected}
+                          disabled={unpaidLines.length === 0}
+                          onChange={(e) =>
+                            setSelectedMemberIds(e.target.checked ? unpaidLines.map((l) => l.member_id!) : [])
+                          }
+                          className="h-4 w-4 accent-[#0F6E55]"
+                        />
+                      </th>
                       <th>Member Name</th>
                       <th>Completed Units</th>
                       <th>Rate per Unit</th>
@@ -457,8 +559,19 @@ export function FinancePage() {
                       const txn = txnByMember.get(l.member_id!);
                       const paid = txn?.status === 'done';
                       const mName = memberName(l.member_id!);
+                      const checked = paid || selectedMemberIds.includes(l.member_id!);
                       return (
                         <tr key={l.id} data-selected={upiTarget?.memberId === l.member_id}>
+                          <td>
+                            <input
+                              type="checkbox"
+                              aria-label={`Select ${mName}`}
+                              checked={checked}
+                              disabled={paid}
+                              onChange={() => toggleSelectMember(l.member_id!)}
+                              className="h-4 w-4 accent-[#0F6E55]"
+                            />
+                          </td>
                           <td>
                             <span className="flex items-center gap-2.5">
                               <MemberAvatar id={l.member_id!} name={memberById.get(l.member_id!)?.display_name ?? l.member_id!} />
@@ -507,7 +620,7 @@ export function FinancePage() {
                     })}
                     {lines.length === 0 && (
                       <tr>
-                        <td colSpan={6} className="py-10 text-center" style={{ color: 'var(--text-secondary)' }}>
+                        <td colSpan={7} className="py-10 text-center" style={{ color: 'var(--text-secondary)' }}>
                           Member lines are not available for this ledger yet.
                         </td>
                       </tr>
@@ -516,12 +629,23 @@ export function FinancePage() {
                   {lines.length > 0 && (
                     <tfoot>
                       <tr style={{ backgroundColor: 'var(--tile-mint)' }}>
-                        <td className="px-4 py-3 font-bold">Total</td>
-                        <td className="font-bold">{lines.reduce((s, l) => s + (l.units ?? 0), 0)}</td>
                         <td />
+                        <td className="py-3.5 font-bold">Total</td>
+                        <td className="font-bold">{lines.reduce((s, l) => s + (l.units ?? 0), 0)}</td>
+                        <td className="font-semibold">
+                          {lines[0]?.rate_paise != null ? formatPaiseInr(lines[0].rate_paise) : '—'}
+                        </td>
                         <td className="font-display font-bold">{formatPaiseInr(lines.reduce((s, l) => s + l.amount_paise, 0))}</td>
-                        <td colSpan={2} className="font-semibold" style={{ color: pendingPaise > 0 ? 'var(--money-pending)' : 'var(--success-500)' }}>
-                          {pendingPaise > 0 ? `Pending: ${formatPaiseInr(pendingPaise)}` : 'All Paid ✓'}
+                        <td colSpan={2}>
+                          <div className="flex flex-wrap items-center gap-3 text-xs font-bold">
+                            <span style={{ color: 'var(--success-500)' }}>
+                              Paid: {formatPaiseInr(paidOnLedgerPaise)}
+                            </span>
+                            <span className="opacity-30">|</span>
+                            <span style={{ color: pendingPaise > 0 ? 'var(--money-pending)' : 'var(--success-500)' }}>
+                              {pendingPaise > 0 ? `Pending: ${formatPaiseInr(pendingPaise)}` : 'All Paid ✓'}
+                            </span>
+                          </div>
                         </td>
                       </tr>
                     </tfoot>
@@ -530,34 +654,8 @@ export function FinancePage() {
               </div>
             </section>
 
-            <section className="k-card p-5">
-              <h2 className="k-card-title mb-3">
-                <Wallet className="h-5 w-5" aria-hidden="true" />
-                {t.w06.waterfallTitle}
-              </h2>
-              <div className="space-y-1">
-                <WaterfallRow label="Buyer Order Value" paise={item.waterfall.order_value_paise} maxPaise={item.waterfall.order_value_paise} barColor="var(--primary-500)" />
-                <WaterfallRow label="− Materials" paise={item.waterfall.materials_paise} maxPaise={item.waterfall.order_value_paise} barColor="#D97706" />
-                <WaterfallRow label="− Other Expenses" paise={item.waterfall.other_expenses_paise} maxPaise={item.waterfall.order_value_paise} barColor="var(--warning-500)" />
-                <WaterfallRow label="− Group Fund" paise={item.waterfall.group_fund_paise} maxPaise={item.waterfall.order_value_paise} barColor="var(--info-500)" />
-                <WaterfallRow label="− Leader Stipend" paise={item.waterfall.leader_stipend_paise} maxPaise={item.waterfall.order_value_paise} barColor="var(--primary-300)" />
-                <div className="my-2 border-t" style={{ borderColor: 'var(--border)' }} />
-                <WaterfallRow label="= Member Payout Pool" paise={item.waterfall.pool_paise} maxPaise={item.waterfall.order_value_paise} barColor="var(--success-500)" />
-              </div>
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl p-4" style={{ backgroundColor: 'var(--bg)' }}>
-                <div>
-                  <div className="text-sm font-bold">Buyer Payment &amp; Net Settlement</div>
-                  <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-                    Total Gross: {formatPaiseInr(item.total_gross_paise)} · Total Net: {formatPaiseInr(item.total_net_paise)} ·
-                    Residual to Fund: {formatPaiseInr(item.residual_to_fund_paise)}
-                  </div>
-                </div>
-                <StatusChip kind={item.payout_batch?.status === 'done' ? 'paidSimulated' : 'waiting'} />
-              </div>
-            </section>
-
             <section className="k-card overflow-hidden" aria-label="Transaction ledger">
-              <div className="k-card-head pb-3">
+              <div className="k-card-head pb-3.5">
                 <h2 className="k-card-title">
                   <Receipt className="h-5 w-5" aria-hidden="true" />
                   Transaction Ledger
@@ -602,13 +700,25 @@ export function FinancePage() {
                   <tbody>
                     {filteredTxns.map(({ txn, product, provider }) => {
                       const mName = memberName(txn.member_id);
+                      const brand = resolveUpiBrand(provider);
                       return (
                         <tr key={txn.id}>
                           <td className="font-mono text-xs">{txn.provider_ref ?? '—'}</td>
                           <td className="font-semibold">{mName}</td>
                           <td>{product}</td>
                           <td className="font-display font-bold">{formatPaiseInr(txn.amount_paise)}</td>
-                          <td>{provider.replace('SIMULATED_', 'Simulated ')}</td>
+                          <td>
+                            <span className="inline-flex items-center gap-2 text-xs font-semibold">
+                              <span
+                                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white"
+                                style={{ backgroundColor: brand.accent }}
+                                aria-hidden="true"
+                              >
+                                {brand.letter}
+                              </span>
+                              {brand.label}
+                            </span>
+                          </td>
                           <td>
                             <StatusChip
                               kind={txn.status === 'done' ? 'paidSimulated' : 'pending'}
@@ -649,24 +759,53 @@ export function FinancePage() {
                 </table>
               </div>
             </section>
+
+            <section className="k-card p-6">
+              <h2 className="k-card-title mb-3.5">
+                <Wallet className="h-5 w-5" aria-hidden="true" />
+                {t.w06.waterfallTitle}
+              </h2>
+              <div className="space-y-1">
+                <WaterfallRow label="Buyer Order Value" paise={item.waterfall.order_value_paise} maxPaise={item.waterfall.order_value_paise} barColor="var(--primary-500)" />
+                <WaterfallRow label="− Materials" paise={item.waterfall.materials_paise} maxPaise={item.waterfall.order_value_paise} barColor="#D97706" />
+                <WaterfallRow label="− Other Expenses" paise={item.waterfall.other_expenses_paise} maxPaise={item.waterfall.order_value_paise} barColor="var(--warning-500)" />
+                <WaterfallRow label="− Group Fund" paise={item.waterfall.group_fund_paise} maxPaise={item.waterfall.order_value_paise} barColor="var(--info-500)" />
+                <WaterfallRow label="− Leader Stipend" paise={item.waterfall.leader_stipend_paise} maxPaise={item.waterfall.order_value_paise} barColor="var(--primary-300)" />
+                <div className="my-2.5 border-t" style={{ borderColor: 'var(--border)' }} />
+                <WaterfallRow label="= Member Payout Pool" paise={item.waterfall.pool_paise} maxPaise={item.waterfall.order_value_paise} barColor="var(--success-500)" />
+              </div>
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl p-4" style={{ backgroundColor: 'var(--bg)' }}>
+                <div>
+                  <div className="text-sm font-bold">Buyer Payment &amp; Net Settlement</div>
+                  <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+                    Total Gross: {formatPaiseInr(item.total_gross_paise)} · Total Net: {formatPaiseInr(item.total_net_paise)} ·
+                    Residual to Fund: {formatPaiseInr(item.residual_to_fund_paise)}
+                  </div>
+                </div>
+                <StatusChip kind={item.payout_batch?.status === 'done' ? 'paidSimulated' : 'waiting'} />
+              </div>
+            </section>
           </div>
 
           {drawerOpen && (
             <aside
               data-testid="w06-upi-drawer"
-              className="space-y-4"
+              className="space-y-5"
               aria-label="Pay via UPI"
             >
               {upiTarget && !paySuccess && (
                 <div className="k-panel overflow-hidden">
-                  <div className="flex items-center justify-between border-b px-5 py-3.5" style={{ borderColor: 'var(--border)' }}>
+                  <div className="flex items-center justify-between border-b px-5 py-4" style={{ borderColor: 'var(--border)' }}>
                     <div className="flex items-center gap-2 text-base font-bold">
                       <Zap className="h-4 w-4" style={{ color: '#D97706' }} aria-hidden="true" />
                       Pay via UPI
                     </div>
                     <button
                       type="button"
-                      onClick={() => setUpiTarget(null)}
+                      onClick={() => {
+                        setUpiTarget(null);
+                        setUpiDismissed(true);
+                      }}
                       aria-label="Close UPI drawer"
                       className="rounded-lg p-1 hover:bg-black/5"
                     >
@@ -685,14 +824,24 @@ export function FinancePage() {
                       </div>
                     </div>
 
-                    <div className="k-subcard space-y-2" style={{ backgroundColor: '#FAF9F6' }}>
+                    <div className="k-subcard space-y-2.5" style={{ backgroundColor: '#FAF9F6' }}>
                       <div className="flex items-center justify-between text-xs">
                         <span style={{ color: 'var(--text-secondary)' }}>Amount to Pay</span>
                         <span className="font-display text-xl font-bold">{formatPaiseInr(upiTarget.amountPaise)}</span>
                       </div>
                       <div className="flex items-center justify-between text-xs">
-                        <span style={{ color: 'var(--text-secondary)' }}>UPI ID (Masked)</span>
-                        <span className="font-mono font-semibold">{upiTarget.upiHint}</span>
+                        <span style={{ color: 'var(--text-secondary)' }}>UPI ID (SHG Member)</span>
+                        <span className="inline-flex items-center gap-1 font-mono font-semibold">
+                          {upiTarget.upiHint}
+                          <button
+                            type="button"
+                            onClick={() => void navigator.clipboard?.writeText(upiTarget.upiHint)}
+                            aria-label="Copy UPI ID"
+                            className="rounded p-0.5 hover:bg-black/5"
+                          >
+                            <Copy className="h-3 w-3 opacity-60" />
+                          </button>
+                        </span>
                       </div>
                     </div>
 
@@ -700,7 +849,7 @@ export function FinancePage() {
                       <div className="mb-2 text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>
                         Choose UPI App
                       </div>
-                      <div className="grid grid-cols-3 gap-2">
+                      <div className="grid grid-cols-3 gap-2.5">
                         {UPI_APPS.map((app) => {
                           const active = upiApp === app.id;
                           return (
@@ -708,7 +857,7 @@ export function FinancePage() {
                               key={app.id}
                               type="button"
                               onClick={() => setUpiApp(app.id)}
-                              className="relative flex flex-col items-center gap-1 rounded-xl border p-2.5 text-xs font-bold transition-colors"
+                              className="relative flex flex-col items-center gap-1.5 rounded-xl border p-3 text-xs font-bold transition-colors"
                               style={{
                                 borderColor: active ? 'var(--primary-500)' : 'var(--border)',
                                 backgroundColor: active ? 'var(--tile-mint)' : '#fff',
@@ -761,19 +910,25 @@ export function FinancePage() {
               )}
 
               {paySuccess && (
-                <div data-testid="w06-upi-success-card" className="k-panel p-5 text-center">
-                  <span
-                    className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-full text-white"
-                    style={{ backgroundColor: '#22A447' }}
-                  >
-                    <Check className="h-8 w-8" aria-hidden="true" />
-                  </span>
+                <div data-testid="w06-upi-success-card" className="k-panel relative overflow-hidden p-6 text-center">
+                  <div className="relative mx-auto flex h-16 w-16 items-center justify-center">
+                    <span className="absolute -top-1 -left-2 h-2 w-2 rounded-full bg-[#F2A31B]" aria-hidden="true" />
+                    <span className="absolute top-1 -right-3 h-2 w-2 rounded-full bg-[#EC5D4C]" aria-hidden="true" />
+                    <span className="absolute -bottom-1 left-0 h-1.5 w-1.5 rounded-full bg-[#2458B8]" aria-hidden="true" />
+                    <span className="absolute right-0 -bottom-1 h-2 w-2 rounded-full bg-[#1E9E76]" aria-hidden="true" />
+                    <span
+                      className="inline-flex h-14 w-14 items-center justify-center rounded-full text-white shadow-md"
+                      style={{ backgroundColor: '#22A447' }}
+                    >
+                      <Check className="h-8 w-8" aria-hidden="true" />
+                    </span>
+                  </div>
                   <h3 className="font-display mt-3 text-xl font-bold">Payment Successful!</h3>
                   <p className="mt-1 text-xs" style={{ color: 'var(--text-secondary)' }}>
                     {formatPaiseInr(paySuccess.amountPaise)} paid to {paySuccess.label}
                   </p>
 
-                  <div className="k-subcard mt-4 space-y-2 text-left text-xs" style={{ backgroundColor: '#FAF9F6' }}>
+                  <div className="k-subcard mt-4 space-y-2.5 text-left text-xs" style={{ backgroundColor: '#FAF9F6' }}>
                     <div className="flex items-center justify-between gap-2">
                       <span style={{ color: 'var(--text-secondary)' }}>Transaction ID</span>
                       <span className="inline-flex items-center gap-1 font-mono font-bold">
@@ -820,6 +975,7 @@ export function FinancePage() {
                       onClick={() => {
                         setPaySuccess(null);
                         setUpiTarget(null);
+                        setUpiDismissed(true);
                       }}
                       className="k-btn k-btn-primary w-full"
                     >

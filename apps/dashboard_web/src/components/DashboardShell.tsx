@@ -18,7 +18,6 @@ import {
   Settings,
   Sparkles,
   Users,
-  Users2,
   Wifi,
   WifiOff,
   X,
@@ -85,8 +84,8 @@ export function DashboardShell() {
     api,
     session,
     setSession,
-    isDemoMode,
-    resetDemoData,
+    isLocalMode,
+    resetLocalData,
     locale,
     setLocale,
     isOnline,
@@ -165,10 +164,10 @@ export function DashboardShell() {
 
   const sidebarContent = (
     <div
-      className="flex h-full w-[252px] flex-col text-white"
+      className="flex h-full w-[258px] flex-col text-white"
       style={{ background: 'linear-gradient(180deg, var(--sidebar-top), var(--sidebar-bottom))' }}
     >
-      <div className="flex items-center gap-3 px-5 pt-5 pb-4">
+      <div className="flex items-center gap-3 px-5 pt-5 pb-3.5">
         <span
           className="inline-flex h-10 w-10 items-center justify-center rounded-2xl text-lg font-bold text-white shadow-sm"
           style={{ backgroundColor: 'var(--coral-500)' }}
@@ -178,11 +177,11 @@ export function DashboardShell() {
         </span>
         <div>
           <div className="font-display text-[1.15rem] leading-tight font-bold">{t.brandTitle}</div>
-          <div className="text-[11px] text-white/70">{t.brandSubtitle}</div>
+          <div className="text-[11px] text-white/75">{t.brandSubtitle}</div>
         </div>
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-2" aria-label="Main navigation">
+      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-1" aria-label="Main navigation">
         {NAV_DESTINATIONS.map((item) => (
           <NavLink
             key={item.to}
@@ -213,7 +212,7 @@ export function DashboardShell() {
         ))}
       </nav>
 
-      <div className="mx-3 mb-2 space-y-2">
+      <div className="mx-3 mb-2">
         <button
           type="button"
           onClick={() => setIsOnline(!isOnline)}
@@ -237,7 +236,7 @@ export function DashboardShell() {
               {isOnline ? 'Online' : 'Active'}
             </span>
           </div>
-          <div className="mt-1 flex items-center gap-1.5 text-[11px] text-white/70">
+          <div className="mt-1 flex items-center gap-1.5 text-[11px] text-white/75">
             <RefreshCw className="h-3 w-3" aria-hidden="true" />
             <span>
               {t.topbar.lastSynced}: {formatTimeHms(summary?.last_synced_at_ms)}
@@ -246,11 +245,24 @@ export function DashboardShell() {
         </button>
       </div>
 
-      <div className="px-4 pt-1 pb-4">
-        <CollectiveIllustration className="mx-auto w-full max-w-[180px]" />
-        <p className="font-display mt-1.5 text-center text-[0.9rem] leading-snug font-bold text-[#d6ede1]">
-          {t.empoweringTagline}
-        </p>
+      <div className="overflow-hidden" style={{ backgroundColor: 'var(--sidebar-bottom)' }}>
+        <div className="relative">
+          <div
+            className="pointer-events-none absolute inset-x-0 top-0 h-5"
+            style={{ background: 'linear-gradient(180deg, var(--sidebar-bottom), transparent)' }}
+          />
+          <CollectiveIllustration className="block w-full object-cover" />
+        </div>
+        <div className="px-4 pt-2 pb-4 text-center" style={{ backgroundColor: 'var(--sidebar-bottom)' }}>
+          <p className="font-display text-[0.95rem] leading-snug font-bold text-[#ddf5e8]">
+            {t.empoweringTagline}
+          </p>
+          <p className="mt-0.5 text-[10.5px] leading-tight text-white/65">
+            {locale === 'ta'
+              ? 'ஆர்டர்கள், வேலை மற்றும் கட்டணங்களை எளிதாக நிர்வகிக்கவும்.'
+              : 'Manage orders, work, payments and grow together.'}
+          </p>
+        </div>
       </div>
     </div>
   );
@@ -277,7 +289,7 @@ export function DashboardShell() {
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <header
-          className="flex min-h-[70px] flex-wrap items-center gap-3 border-b bg-white px-4 py-2.5 lg:px-6"
+          className="flex min-h-[72px] flex-wrap items-center gap-3 border-b bg-white px-5 py-2.5 lg:px-8"
           style={{ borderColor: 'var(--border)' }}
         >
           <button
@@ -295,13 +307,11 @@ export function DashboardShell() {
             onClick={() => navigate('/settings')}
             className="flex items-center gap-3 rounded-xl px-1.5 py-1 text-left transition-colors hover:bg-[#F6F7F4]"
           >
-            <span
-              className="inline-flex h-10 w-10 items-center justify-center rounded-full"
-              style={{ backgroundColor: 'var(--coral-100)', color: 'var(--coral-500)' }}
-              aria-hidden="true"
-            >
-              <Users2 className="h-5 w-5" />
-            </span>
+            <img
+              src="/images/shg-group-avatar.png"
+              alt="Mullai SHG"
+              className="h-11 w-11 shrink-0 rounded-full object-cover ring-2 ring-[#E8E4DC]"
+            />
             <span className="leading-tight">
               <span className="flex items-center gap-1 text-[1rem] font-bold" style={{ color: 'var(--text-primary)' }}>
                 {summary?.group.name ?? 'Mullai SHG'}
@@ -316,7 +326,7 @@ export function DashboardShell() {
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
-            className="mx-auto hidden h-10 min-w-[240px] max-w-[460px] flex-1 items-center gap-3 rounded-2xl border px-4 text-left text-sm sm:inline-flex"
+            className="mx-auto hidden h-11 min-w-[240px] max-w-[460px] flex-1 items-center gap-3 rounded-2xl border px-4 text-left text-sm sm:inline-flex"
             style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)', backgroundColor: '#FAF9F6' }}
           >
             <Search className="h-4 w-4" aria-hidden="true" />
@@ -326,33 +336,16 @@ export function DashboardShell() {
             </kbd>
           </button>
 
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            {isDemoMode && (
-              <span
-                data-testid="web-demo-badge"
-                className="k-chip"
-                style={{ backgroundColor: 'var(--tile-cream)', color: 'var(--warning-500)' }}
-              >
-                Demo Mode
-              </span>
-            )}
+          <div className="ml-auto flex flex-wrap items-center gap-2.5">
             <span
-              data-testid="web-simulated-upi-banner"
-              title={t.topbar.simulatedUpiBanner}
-              className="k-chip"
-              style={{ backgroundColor: 'var(--info-100)', color: 'var(--info-500)' }}
-            >
-              {locale === 'ta' ? 'மாதிரி UPI' : 'Simulated UPI'}
-            </span>
-            <span
-              className="k-chip"
+              className="k-chip py-1.5"
               style={{
-                backgroundColor: isOnline ? 'var(--success-100)' : 'var(--warning-100)',
+                backgroundColor: isOnline ? '#EAF7F0' : 'var(--warning-100)',
                 color: isOnline ? 'var(--success-500)' : 'var(--warning-500)',
               }}
             >
               {isOnline ? <Wifi className="h-3.5 w-3.5" aria-hidden="true" /> : <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />}
-              {isOnline ? `${t.topbar.online} · Synced` : t.topbar.offline}
+              {isOnline ? `${t.topbar.online} · All data synced` : t.topbar.offline}
             </span>
 
             <div
@@ -434,19 +427,19 @@ export function DashboardShell() {
                     <Settings className="h-4 w-4" aria-hidden="true" />
                     {t.nav.settings}
                   </button>
-                  {isDemoMode && (
+                  {isLocalMode && (
                     <button
                       type="button"
                       role="menuitem"
                       onClick={() => {
                         setProfileOpen(false);
-                        resetDemoData();
+                        resetLocalData();
                       }}
                       className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold hover:bg-[#EEF7F2]"
                       style={{ color: 'var(--primary-600)' }}
                     >
                       <RotateCcw className="h-4 w-4" aria-hidden="true" />
-                      Reset Demo Data
+                      Reset Local Data
                     </button>
                   )}
                   <button
@@ -465,8 +458,10 @@ export function DashboardShell() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto p-4 lg:p-6">
-          <Outlet context={{ openAi: () => setAiOpen(true), summary } satisfies ShellOutletContext} />
+        <main className="flex-1 overflow-y-auto px-5 py-6 lg:px-8 lg:py-7">
+          <div className="mx-auto w-full max-w-[1520px]">
+            <Outlet context={{ openAi: () => setAiOpen(true), summary } satisfies ShellOutletContext} />
+          </div>
         </main>
       </div>
 
