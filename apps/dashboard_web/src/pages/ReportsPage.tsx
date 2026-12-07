@@ -358,7 +358,7 @@ export function ReportsPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
         <KpiTile
           tone="mint"
           label="Total Revenue"
@@ -392,7 +392,7 @@ export function ReportsPage() {
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <section className="k-card p-6" aria-label="Revenue over time">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -510,8 +510,8 @@ export function ReportsPage() {
         </section>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.15fr)]">
-        <section className="k-card overflow-hidden" aria-label="Member performance leaderboard">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 min-[1700px]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.15fr)]">
+        <section className="k-card overflow-hidden lg:col-span-2 min-[1700px]:col-span-1" aria-label="Member performance leaderboard">
           <div className="k-card-head pb-3.5">
             <div>
               <h2 className="k-card-title">
@@ -521,7 +521,7 @@ export function ReportsPage() {
               <p className="k-sub mt-0.5">Members ranked by total earnings in the selected period.</p>
             </div>
           </div>
-          <div className="overflow-x-auto">
+          <div className="k-table-wrap">
             <table className="k-table">
               <thead>
                 <tr>

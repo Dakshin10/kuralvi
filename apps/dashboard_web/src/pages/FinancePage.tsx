@@ -433,7 +433,7 @@ export function FinancePage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
         <KpiTile tone="mint" label="Lifetime Earnings" value={formatPaiseInr(totals.lifetime)} icon={<Wallet className="h-6 w-6" aria-hidden="true" />} />
         <KpiTile tone="blush" label="This Month" value={formatPaiseInr(summary?.kpis.total_earnings_month_paise ?? 0)} icon={<Receipt className="h-6 w-6" aria-hidden="true" />} />
         <KpiTile tone="cream" label="Pending Amount" value={formatPaiseInr(summary?.kpis.pending_payments_paise ?? 0)} valueColor="var(--money-pending)" icon={<Hourglass className="h-6 w-6" aria-hidden="true" />} />
@@ -445,15 +445,16 @@ export function FinancePage() {
           No computed ledgers yet. A ledger appears after the group completes an order and publishes it.
         </div>
       ) : (
-        <div className={`grid items-start gap-5 ${drawerOpen ? 'xl:grid-cols-[minmax(0,1fr)_360px]' : ''}`}>
-          <div className="space-y-5">
+        <div className={`grid items-start gap-6 ${drawerOpen ? 'xl:grid-cols-[minmax(0,1fr)_360px]' : ''}`}>
+          <div className="min-w-0 space-y-6">
             <section className="k-card flex flex-wrap items-center gap-5 p-6" aria-label="Selected order">
               <ProductThumbnail productName={item.product_name} size="xl" />
               <div className="min-w-[220px] flex-1">
+                <p className="font-display text-sm font-bold" style={{ color: 'var(--primary-600)' }}>
+                  Order #{item.order_id}
+                </p>
                 <div className="flex flex-wrap items-center gap-2.5">
-                  <h2 className="text-lg font-bold">
-                    Order #{item.order_id} · {item.product_name}
-                  </h2>
+                  <h2 className="text-xl leading-tight font-bold">{item.product_name}</h2>
                   <StatusChip
                     data-testid="w06-verification-badge"
                     kind={item.verified ? 'verified' : 'unverified'}
@@ -508,10 +509,13 @@ export function FinancePage() {
             )}
 
             <section className="k-card overflow-hidden" aria-label="Member payments">
-              <div className="k-card-head pb-3.5">
-                <h2 className="k-card-title">
+              <div className="k-card-head flex-wrap gap-y-3 pb-3.5">
+                <h2 className="k-card-title whitespace-nowrap">
                   <Users className="h-5 w-5" aria-hidden="true" />
-                  Member Payments ({lines.length} Members)
+                  Member Payments
+                  <span className="k-chip" style={{ backgroundColor: 'var(--tile-mint)', color: 'var(--primary-700)' }}>
+                    {lines.length}
+                  </span>
                 </h2>
                 <div className="flex flex-wrap items-center gap-2">
                   <button type="button" onClick={exportMembers} disabled={lines.length === 0} className="k-btn k-btn-ghost k-btn-sm">
@@ -530,7 +534,7 @@ export function FinancePage() {
                   </button>
                 </div>
               </div>
-              <div className="overflow-x-auto">
+              <div className="k-table-wrap">
                 <table className="k-table">
                   <thead>
                     <tr>
@@ -546,12 +550,12 @@ export function FinancePage() {
                           className="h-4 w-4 accent-[#0F6E55]"
                         />
                       </th>
-                      <th>Member Name</th>
-                      <th>Completed Units</th>
-                      <th>Rate per Unit</th>
-                      <th>Amount Owed</th>
-                      <th>Payment Status</th>
-                      <th>Action</th>
+                      <th>Member</th>
+                      {!drawerOpen && <th className="text-right">Units</th>}
+                      {!drawerOpen && <th className="text-right">Rate</th>}
+                      <th className="text-right">Owed</th>
+                      {!drawerOpen && <th>Status</th>}
+                      <th className="text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -572,19 +576,36 @@ export function FinancePage() {
                               className="h-4 w-4 accent-[#0F6E55]"
                             />
                           </td>
-                          <td>
-                            <span className="flex items-center gap-2.5">
+                          <td className={drawerOpen ? 'k-td-fluid' : undefined}>
+                            <span className="flex min-w-0 items-center gap-2.5">
                               <MemberAvatar id={l.member_id!} name={memberById.get(l.member_id!)?.display_name ?? l.member_id!} />
-                              <span className="font-semibold">{mName}</span>
+                              <span className="min-w-0">
+                                <span className="block truncate font-semibold whitespace-nowrap">{mName}</span>
+                                {drawerOpen && (
+                                  <span className="block truncate text-xs" style={{ color: 'var(--text-secondary)' }}>
+                                    {l.units ?? '—'} units ·{' '}
+                                    <span
+                                      className="font-semibold"
+                                      style={{ color: paid ? 'var(--success-500)' : 'var(--warning-500)' }}
+                                    >
+                                      {paid ? 'Paid' : 'Pending'}
+                                    </span>
+                                  </span>
+                                )}
+                              </span>
                             </span>
                           </td>
-                          <td>{l.units ?? '—'}</td>
-                          <td>{l.rate_paise != null ? formatPaiseInr(l.rate_paise) : '—'}</td>
-                          <td className="font-display font-bold">{formatPaiseInr(l.amount_paise)}</td>
-                          <td>
-                            <StatusChip kind={paid ? 'paidSimulated' : 'pending'} label={paid ? 'Paid' : 'Pending'} />
-                          </td>
-                          <td>
+                          {!drawerOpen && <td className="text-right">{l.units ?? '—'}</td>}
+                          {!drawerOpen && (
+                            <td className="text-right">{l.rate_paise != null ? formatPaiseInr(l.rate_paise) : '—'}</td>
+                          )}
+                          <td className="font-display text-right font-bold whitespace-nowrap">{formatPaiseInr(l.amount_paise)}</td>
+                          {!drawerOpen && (
+                            <td>
+                              <StatusChip kind={paid ? 'paidSimulated' : 'pending'} label={paid ? 'Paid' : 'Pending'} />
+                            </td>
+                          )}
+                          <td className="text-right">
                             {paid && txn ? (
                               <button
                                 type="button"
@@ -600,7 +621,7 @@ export function FinancePage() {
                                 className="k-btn k-btn-ghost k-btn-sm"
                               >
                                 <FileText className="h-3.5 w-3.5" aria-hidden="true" />
-                                View Receipt
+                                {drawerOpen ? 'Receipt' : 'View Receipt'}
                               </button>
                             ) : (
                               <button
@@ -631,13 +652,17 @@ export function FinancePage() {
                       <tr style={{ backgroundColor: 'var(--tile-mint)' }}>
                         <td />
                         <td className="py-3.5 font-bold">Total</td>
-                        <td className="font-bold">{lines.reduce((s, l) => s + (l.units ?? 0), 0)}</td>
-                        <td className="font-semibold">
-                          {lines[0]?.rate_paise != null ? formatPaiseInr(lines[0].rate_paise) : '—'}
-                        </td>
-                        <td className="font-display font-bold">{formatPaiseInr(lines.reduce((s, l) => s + l.amount_paise, 0))}</td>
-                        <td colSpan={2}>
-                          <div className="flex flex-wrap items-center gap-3 text-xs font-bold">
+                        {!drawerOpen && (
+                          <td className="text-right font-bold">{lines.reduce((s, l) => s + (l.units ?? 0), 0)}</td>
+                        )}
+                        {!drawerOpen && (
+                          <td className="text-right font-semibold">
+                            {lines[0]?.rate_paise != null ? formatPaiseInr(lines[0].rate_paise) : '—'}
+                          </td>
+                        )}
+                        <td className="font-display text-right font-bold whitespace-nowrap">{formatPaiseInr(lines.reduce((s, l) => s + l.amount_paise, 0))}</td>
+                        <td colSpan={drawerOpen ? 1 : 2}>
+                          <div className="flex flex-wrap items-center justify-end gap-x-3 gap-y-0.5 text-xs font-bold">
                             <span style={{ color: 'var(--success-500)' }}>
                               Paid: {formatPaiseInr(paidOnLedgerPaise)}
                             </span>
@@ -655,18 +680,18 @@ export function FinancePage() {
             </section>
 
             <section className="k-card overflow-hidden" aria-label="Transaction ledger">
-              <div className="k-card-head pb-3.5">
-                <h2 className="k-card-title">
+              <div className="k-card-head flex-wrap gap-y-3 pb-3.5">
+                <h2 className="k-card-title whitespace-nowrap">
                   <Receipt className="h-5 w-5" aria-hidden="true" />
                   Transaction Ledger
                 </h2>
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex min-w-0 flex-wrap items-center gap-2">
                   <input
                     value={txnSearch}
                     onChange={(e) => setTxnSearch(e.target.value)}
                     placeholder="Search member, order or reference"
                     aria-label="Search transactions"
-                    className="k-input w-56"
+                    className="k-input w-56 max-w-full"
                   />
                   <select
                     value={txnStatus}
@@ -684,17 +709,17 @@ export function FinancePage() {
                   </button>
                 </div>
               </div>
-              <div className="overflow-x-auto">
+              <div className="k-table-wrap">
                 <table className="k-table">
                   <thead>
                     <tr>
-                      <th>Transaction ID</th>
+                      {!drawerOpen && <th>Transaction ID</th>}
                       <th>Member</th>
                       <th>Order</th>
-                      <th>Amount</th>
-                      <th>Method</th>
+                      <th className="text-right">Amount</th>
+                      {!drawerOpen && <th>Method</th>}
                       <th>Status</th>
-                      <th>Receipt</th>
+                      <th className="text-right">Receipt</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -703,10 +728,20 @@ export function FinancePage() {
                       const brand = resolveUpiBrand(provider);
                       return (
                         <tr key={txn.id}>
-                          <td className="font-mono text-xs">{txn.provider_ref ?? '—'}</td>
-                          <td className="font-semibold">{mName}</td>
-                          <td>{product}</td>
-                          <td className="font-display font-bold">{formatPaiseInr(txn.amount_paise)}</td>
+                          {!drawerOpen && <td className="font-mono text-xs whitespace-nowrap">{txn.provider_ref ?? '—'}</td>}
+                          <td>
+                            <div className="font-semibold whitespace-nowrap">{mName}</div>
+                            {drawerOpen && (
+                              <div className="font-mono text-[11px] whitespace-nowrap" style={{ color: 'var(--text-secondary)' }}>
+                                {txn.provider_ref ?? '—'}
+                              </div>
+                            )}
+                          </td>
+                          <td className={drawerOpen ? 'k-td-fluid' : undefined}>
+                            <div className="truncate">{product}</div>
+                          </td>
+                          <td className="font-display text-right font-bold whitespace-nowrap">{formatPaiseInr(txn.amount_paise)}</td>
+                          {!drawerOpen && (
                           <td>
                             <span className="inline-flex items-center gap-2 text-xs font-semibold">
                               <span
@@ -719,13 +754,14 @@ export function FinancePage() {
                               {brand.label}
                             </span>
                           </td>
+                          )}
                           <td>
                             <StatusChip
                               kind={txn.status === 'done' ? 'paidSimulated' : 'pending'}
                               label={txn.status === 'done' ? 'Paid' : txn.status}
                             />
                           </td>
-                          <td>
+                          <td className="text-right">
                             <button
                               type="button"
                               aria-label={`View receipt ${txn.provider_ref ?? txn.id}`}
@@ -790,7 +826,7 @@ export function FinancePage() {
           {drawerOpen && (
             <aside
               data-testid="w06-upi-drawer"
-              className="space-y-5"
+              className="space-y-5 xl:sticky xl:top-6"
               aria-label="Pay via UPI"
             >
               {upiTarget && !paySuccess && (

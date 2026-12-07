@@ -38,6 +38,7 @@ export interface ShellOutletContext {
 }
 
 interface NavDestination {
+  group: 'work' | 'money' | 'group';
   to: string;
   labelKey: keyof ReturnType<typeof getTranslations>['nav'];
   icon: ReactNode;
@@ -48,30 +49,39 @@ interface NavDestination {
 const ICON = 'h-[18px] w-[18px]';
 
 const NAV_DESTINATIONS: NavDestination[] = [
-  { to: '/', labelKey: 'dashboard', icon: <Home className={ICON} aria-hidden="true" />, end: true },
+  { group: 'work', to: '/', labelKey: 'dashboard', icon: <Home className={ICON} aria-hidden="true" />, end: true },
   {
+    group: 'work',
     to: '/orders',
     labelKey: 'orders',
     icon: <ClipboardList className={ICON} aria-hidden="true" />,
     badgeType: 'orders',
   },
-  { to: '/members', labelKey: 'members', icon: <Users className={ICON} aria-hidden="true" /> },
-  { to: '/finance', labelKey: 'finance', icon: <CreditCard className={ICON} aria-hidden="true" /> },
+  { group: 'work', to: '/members', labelKey: 'members', icon: <Users className={ICON} aria-hidden="true" /> },
+  { group: 'money', to: '/finance', labelKey: 'finance', icon: <CreditCard className={ICON} aria-hidden="true" /> },
   {
+    group: 'money',
     to: '/approvals',
     labelKey: 'approvals',
     icon: <FileCheck2 className={ICON} aria-hidden="true" />,
     badgeType: 'approvals',
   },
   {
+    group: 'group',
     to: '/announcements',
     labelKey: 'announcements',
     icon: <MessageSquare className={ICON} aria-hidden="true" />,
   },
-  { to: '/inventory', labelKey: 'inventory', icon: <Package className={ICON} aria-hidden="true" /> },
-  { to: '/reports', labelKey: 'reports', icon: <BarChart3 className={ICON} aria-hidden="true" /> },
-  { to: '/audit', labelKey: 'audit', icon: <History className={ICON} aria-hidden="true" /> },
-  { to: '/settings', labelKey: 'settings', icon: <Settings className={ICON} aria-hidden="true" /> },
+  { group: 'work', to: '/inventory', labelKey: 'inventory', icon: <Package className={ICON} aria-hidden="true" /> },
+  { group: 'money', to: '/reports', labelKey: 'reports', icon: <BarChart3 className={ICON} aria-hidden="true" /> },
+  { group: 'group', to: '/audit', labelKey: 'audit', icon: <History className={ICON} aria-hidden="true" /> },
+  { group: 'group', to: '/settings', labelKey: 'settings', icon: <Settings className={ICON} aria-hidden="true" /> },
+];
+
+const NAV_GROUPS: { id: NavDestination['group']; en: string; ta: string }[] = [
+  { id: 'work', en: 'Work', ta: 'வேலை' },
+  { id: 'money', en: 'Money', ta: 'பணம்' },
+  { id: 'group', en: 'Group', ta: 'குழு' },
 ];
 
 function initialsOf(name: string): string {
@@ -138,7 +148,7 @@ export function DashboardShell() {
     if (item.badgeType === 'orders' && activeOrdersCount > 0) {
       return (
         <span
-          className="rounded-full px-2 py-0.5 text-[10px] font-bold"
+          className="shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold whitespace-nowrap"
           style={
             isActive
               ? { backgroundColor: '#0F6E55', color: '#fff' }
@@ -164,10 +174,10 @@ export function DashboardShell() {
 
   const sidebarContent = (
     <div
-      className="flex h-full w-[258px] flex-col text-white"
+      className="flex h-full w-[264px] flex-col text-white"
       style={{ background: 'linear-gradient(180deg, var(--sidebar-top), var(--sidebar-bottom))' }}
     >
-      <div className="flex items-center gap-3 px-5 pt-5 pb-3.5">
+      <div className="flex items-center gap-3 px-6 pt-6 pb-5">
         <span
           className="inline-flex h-10 w-10 items-center justify-center rounded-2xl text-lg font-bold text-white shadow-sm"
           style={{ backgroundColor: 'var(--coral-500)' }}
@@ -181,15 +191,21 @@ export function DashboardShell() {
         </div>
       </div>
 
-      <nav className="flex-1 space-y-1 overflow-y-auto px-3 py-1" aria-label="Main navigation">
-        {NAV_DESTINATIONS.map((item) => (
+      <nav className="k-scroll-thin min-h-0 flex-1 overflow-y-auto px-3.5 pb-3" aria-label="Main navigation">
+        {NAV_GROUPS.map((group) => (
+          <div key={group.id} className="mb-3 last:mb-0">
+            <p className="px-3.5 pt-2 pb-1.5 text-[11px] font-semibold text-white/50">
+              {locale === 'ta' ? group.ta : group.en}
+            </p>
+            <div className="space-y-0.5">
+        {NAV_DESTINATIONS.filter((item) => item.group === group.id).map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
             end={item.end}
             onClick={() => setMobileNavOpen(false)}
             className={({ isActive }) =>
-              `group flex items-center justify-between gap-2 rounded-xl px-3.5 py-2.5 text-[0.88rem] font-semibold transition-colors ${
+              `group flex items-center justify-between gap-2 rounded-xl px-3.5 py-[9px] text-[0.88rem] font-semibold transition-colors ${
                 isActive ? 'shadow-sm' : 'hover:bg-white/10'
               }`
             }
@@ -201,22 +217,25 @@ export function DashboardShell() {
           >
             {({ isActive }) => (
               <>
-                <span className="flex items-center gap-3">
-                  {item.icon}
-                  <span>{t.nav[item.labelKey]}</span>
+                <span className="flex min-w-0 items-center gap-3">
+                  <span className="shrink-0">{item.icon}</span>
+                  <span className="truncate whitespace-nowrap">{t.nav[item.labelKey]}</span>
                 </span>
                 {renderBadge(item, isActive)}
               </>
             )}
           </NavLink>
         ))}
+            </div>
+          </div>
+        ))}
       </nav>
 
-      <div className="mx-3 mb-2">
+      <div className="mx-3.5 mb-3">
         <button
           type="button"
           onClick={() => setIsOnline(!isOnline)}
-          className="w-full rounded-2xl bg-white/10 px-3.5 py-2.5 text-left text-xs transition-colors hover:bg-white/15"
+          className="w-full rounded-2xl border border-white/10 bg-white/[0.07] px-3.5 py-3 text-left text-xs transition-colors hover:bg-white/[0.12]"
         >
           <div className="flex items-center gap-2 font-bold">
             {isOnline ? (
@@ -251,9 +270,9 @@ export function DashboardShell() {
             className="pointer-events-none absolute inset-x-0 top-0 h-5"
             style={{ background: 'linear-gradient(180deg, var(--sidebar-bottom), transparent)' }}
           />
-          <CollectiveIllustration className="block w-full object-cover" />
+          <CollectiveIllustration className="k-sidebar-art block w-full object-cover" />
         </div>
-        <div className="px-4 pt-2 pb-4 text-center" style={{ backgroundColor: 'var(--sidebar-bottom)' }}>
+        <div className="k-sidebar-tagline px-4 pt-2 pb-4 text-center" style={{ backgroundColor: 'var(--sidebar-bottom)' }}>
           <p className="font-display text-[0.95rem] leading-snug font-bold text-[#ddf5e8]">
             {t.empoweringTagline}
           </p>
@@ -289,7 +308,7 @@ export function DashboardShell() {
 
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <header
-          className="flex min-h-[72px] flex-wrap items-center gap-3 border-b bg-white px-5 py-2.5 lg:px-8"
+          className="sticky top-0 z-20 flex min-h-[64px] flex-wrap items-center gap-x-3 gap-y-2 border-b sm:min-h-[76px] sm:gap-x-4 bg-white/90 px-5 py-3 backdrop-blur-md lg:px-10"
           style={{ borderColor: 'var(--border)' }}
         >
           <button
@@ -326,7 +345,7 @@ export function DashboardShell() {
           <button
             type="button"
             onClick={() => setSearchOpen(true)}
-            className="mx-auto hidden h-11 min-w-[240px] max-w-[460px] flex-1 items-center gap-3 rounded-2xl border px-4 text-left text-sm sm:inline-flex"
+            className="mx-auto hidden h-11 min-w-[220px] max-w-[440px] flex-1 items-center gap-3 rounded-full border px-4 text-left text-sm transition-colors hover:border-[#addac3] sm:inline-flex"
             style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)', backgroundColor: '#FAF9F6' }}
           >
             <Search className="h-4 w-4" aria-hidden="true" />
@@ -336,16 +355,17 @@ export function DashboardShell() {
             </kbd>
           </button>
 
-          <div className="ml-auto flex flex-wrap items-center gap-2.5">
+          <div className="ml-auto flex items-center gap-2 sm:gap-3">
             <span
-              className="k-chip py-1.5"
+              className="k-chip hidden py-1.5 sm:inline-flex"
               style={{
                 backgroundColor: isOnline ? '#EAF7F0' : 'var(--warning-100)',
                 color: isOnline ? 'var(--success-500)' : 'var(--warning-500)',
               }}
             >
               {isOnline ? <Wifi className="h-3.5 w-3.5" aria-hidden="true" /> : <WifiOff className="h-3.5 w-3.5" aria-hidden="true" />}
-              {isOnline ? `${t.topbar.online} · All data synced` : t.topbar.offline}
+              <span>{isOnline ? t.topbar.online : t.topbar.offline}</span>
+              {isOnline && <span className="hidden font-semibold opacity-80 2xl:inline">· All data synced</span>}
             </span>
 
             <div
@@ -458,8 +478,8 @@ export function DashboardShell() {
           </div>
         </header>
 
-        <main className="flex-1 overflow-y-auto px-5 py-6 lg:px-8 lg:py-7">
-          <div className="mx-auto w-full max-w-[1520px]">
+        <main className="flex-1 overflow-y-auto px-5 pt-7 pb-28 lg:px-10 lg:pt-9">
+          <div className="mx-auto w-full max-w-[1480px]">
             <Outlet context={{ openAi: () => setAiOpen(true), summary } satisfies ShellOutletContext} />
           </div>
         </main>
@@ -469,7 +489,7 @@ export function DashboardShell() {
         type="button"
         data-testid="w09-fab-toggle"
         onClick={() => setAiOpen(true)}
-        className="k-btn k-btn-primary fixed right-5 bottom-5 z-30 h-11 px-5 shadow-lg"
+        className="k-btn k-btn-primary k-fab fixed right-6 bottom-6 z-30 h-12 px-5"
       >
         <Sparkles className="h-4 w-4" aria-hidden="true" />
         <span>{locale === 'ta' ? 'AI உதவியாளர்' : 'AI Assistant'}</span>

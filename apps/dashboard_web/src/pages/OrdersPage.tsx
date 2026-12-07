@@ -114,7 +114,7 @@ function OrderPanel({
         </button>
       </div>
 
-      <div className="flex-1 space-y-4 overflow-y-auto p-5">
+      <div className="min-w-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto p-5">
         <div className="flex items-start gap-3.5">
           <ProductThumbnail productName={order.product_name} size="lg" />
           <div className="min-w-0">
@@ -603,6 +603,8 @@ export function OrdersPage() {
     }
   }
 
+  const compact = Boolean(selected) && tab === 'orders';
+
   const columns = useMemo(
     () => [
       columnHelper.accessor('id', {
@@ -624,7 +626,9 @@ export function OrdersPage() {
             >
               <Store className="h-3.5 w-3.5" />
             </span>
-            <span className="font-semibold">{info.getValue()}</span>
+            <span className="block max-w-[180px] truncate font-semibold" title={info.getValue()}>
+              {info.getValue()}
+            </span>
           </span>
         ),
       }),
@@ -637,10 +641,21 @@ export function OrdersPage() {
             <span className="flex items-center gap-2.5">
               <ProductThumbnail productName={row.product_name} size="md" />
               <span className="min-w-0">
-                <span className="block font-semibold">{info.getValue()}</span>
-                <span className="block text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                  {isTa ? row.product_name : row.product_name_ta}
+                <span className={`block truncate font-semibold ${compact ? '' : 'max-w-[200px]'}`} title={info.getValue()}>
+                  {info.getValue()}
                 </span>
+                {compact ? (
+                  <span className="block truncate text-xs" style={{ color: 'var(--text-secondary)' }}>
+                    <span className="font-display font-bold" style={{ color: 'var(--primary-700)' }}>
+                      {row.id}
+                    </span>{' '}
+                    · {row.buyer_name} · {row.quantity} units
+                  </span>
+                ) : (
+                  <span className="block max-w-[200px] truncate text-[11px]" style={{ color: 'var(--text-secondary)' }}>
+                    {isTa ? row.product_name : row.product_name_ta}
+                  </span>
+                )}
               </span>
             </span>
           );
@@ -655,8 +670,8 @@ export function OrdersPage() {
         header: 'Deadline',
         cell: (info) => (
           <div>
-            <div className="font-medium">{formatDeadline(info.getValue())}</div>
-            <div className="text-xs" style={{ color: 'var(--text-secondary)' }}>
+            <div className="font-medium whitespace-nowrap">{formatDeadline(info.getValue())}</div>
+            <div className="text-xs whitespace-nowrap" style={{ color: 'var(--text-secondary)' }}>
               {daysLeftLabel(info.getValue())}
             </div>
           </div>
@@ -666,7 +681,16 @@ export function OrdersPage() {
         header: 'Status',
         cell: (info) => {
           const st = orderStatusKind(info.row.original);
-          return <StatusChip kind={st.kind} label={st.label} />;
+          if (!compact) return <StatusChip kind={st.kind} label={st.label} />;
+          const due = info.row.original.deadline;
+          return (
+            <div className="text-right">
+              <StatusChip kind={st.kind} label={st.label} />
+              <div className="mt-1 text-[11px] whitespace-nowrap" style={{ color: 'var(--text-secondary)' }}>
+                {formatDeadline(due)} · {daysLeftLabel(due)}
+              </div>
+            </div>
+          );
         },
       }),
       columnHelper.display({
@@ -675,13 +699,27 @@ export function OrdersPage() {
         cell: () => <ChevronRight className="h-4 w-4 opacity-40" aria-hidden="true" />,
       }),
     ],
-    [isTa],
+    [isTa, compact],
   );
 
   const table = useReactTable({
     data: filtered,
     columns,
-    state: { sorting },
+    state: {
+      sorting,
+      // Compact two-column table while the detail panel is open, so it fits beside the panel without
+      // a horizontal scrollbar: ID, client and quantity move under the product; deadline under the status.
+      columnVisibility: compact
+        ? {
+            id: false,
+            buyer_name: false,
+            quantity: false,
+            rate_paise_per_unit: false,
+            deadline: false,
+            chevron: false,
+          }
+        : {},
+    },
     initialState: { pagination: { pageSize: PAGE_SIZE } },
     onSortingChange: setSorting,
     getCoreRowModel: getCoreRowModel(),
@@ -732,16 +770,16 @@ export function OrdersPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
         <KpiTile tone="mint" label="Active Orders" value={String(kpi.active)} icon={<PackageOpen className="h-6 w-6" aria-hidden="true" />} />
         <KpiTile tone="peach" label="Clients" value={String(kpi.clients)} icon={<Users className="h-6 w-6" aria-hidden="true" />} />
         <KpiTile tone="aqua" label="Completed (This Month)" value={String(kpi.completed)} icon={<CheckCircle2 className="h-6 w-6" aria-hidden="true" />} />
         <KpiTile tone="cream" label="Revenue (This Month)" value={formatPaiseInr(kpi.revenue)} icon={<Wallet className="h-6 w-6" aria-hidden="true" />} />
       </div>
 
-      <div className={`grid items-start gap-5 ${selected && tab === 'orders' ? 'xl:grid-cols-[minmax(0,1fr)_450px]' : ''}`}>
+      <div className={`grid items-start gap-5 ${selected && tab === 'orders' ? 'xl:grid-cols-[minmax(0,1fr)_420px]' : ''}`}>
         <section className="k-card overflow-hidden">
-          <div className="k-tabs px-5 pt-2" role="tablist" aria-label="Orders or clients">
+          <div className="k-tabs px-6 pt-2" role="tablist" aria-label="Orders or clients">
             {(['orders', 'clients'] as const).map((id) => (
               <button
                 key={id}
@@ -758,7 +796,7 @@ export function OrdersPage() {
 
           {tab === 'orders' ? (
             <>
-              <div className="flex flex-wrap items-center gap-2.5 p-4">
+              <div className="flex flex-wrap items-center gap-3 px-6 py-5">
                 <select
                   aria-label="Filter orders by status"
                   value={statusFilter}
@@ -788,7 +826,7 @@ export function OrdersPage() {
                 </div>
               </div>
 
-              <div className="overflow-x-auto">
+              <div className="k-table-wrap">
                 <table className="k-table">
                   <thead>
                     {table.getHeaderGroups().map((hg) => (
@@ -816,7 +854,9 @@ export function OrdersPage() {
                         }}
                       >
                         {row.getVisibleCells().map((cell) => (
-                          <td key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>
+                          <td key={cell.id} className={compact && cell.column.id === 'product' ? 'k-td-fluid' : undefined}>
+                            {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                          </td>
                         ))}
                       </tr>
                     ))}
@@ -831,7 +871,7 @@ export function OrdersPage() {
                 </table>
               </div>
 
-              <div className="flex items-center justify-between border-t px-5 py-3.5 text-xs" style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}>
+              <div className="flex items-center justify-between border-t px-6 py-4 text-xs" style={{ borderColor: 'var(--border)', color: 'var(--text-secondary)' }}>
                 <span>
                   Showing {filtered.length === 0 ? 0 : pageIndex * PAGE_SIZE + 1}–
                   {Math.min((pageIndex + 1) * PAGE_SIZE, filtered.length)} of {filtered.length} orders
@@ -870,7 +910,7 @@ export function OrdersPage() {
               </div>
             </>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="k-table-wrap">
               <table className="k-table">
                 <thead>
                   <tr>
@@ -910,6 +950,7 @@ export function OrdersPage() {
         </section>
 
         {selected && tab === 'orders' && (
+          <div className="xl:sticky xl:top-6">
           <OrderPanel
             order={selected}
             detail={detailQuery.data}
@@ -924,6 +965,7 @@ export function OrdersPage() {
             }}
             advancing={advancing}
           />
+          </div>
         )}
       </div>
 

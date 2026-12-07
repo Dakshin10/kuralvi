@@ -22,11 +22,11 @@ export function PageHeader({
   actions,
 }: PageHeaderProps) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-4">
-      <div className="flex min-w-0 items-center gap-3.5">
+    <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 pt-1">
+      <div className="flex min-w-0 items-center gap-4">
         {icon && (
           <span
-            className="hidden h-12 w-12 shrink-0 items-center justify-center rounded-2xl sm:inline-flex"
+            className="hidden h-14 w-14 shrink-0 items-center justify-center rounded-[18px] sm:inline-flex"
             style={{ backgroundColor: iconBg, color: iconColor }}
             aria-hidden="true"
           >
@@ -39,7 +39,7 @@ export function PageHeader({
             {titleTrailing}
             {badge}
           </div>
-          {subtitle && <p className="k-sub mt-0.5">{subtitle}</p>}
+          {subtitle && <p className="k-sub mt-1">{subtitle}</p>}
         </div>
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2.5">{actions}</div>}

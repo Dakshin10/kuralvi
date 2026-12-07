@@ -58,6 +58,13 @@ import { formatPaiseInr, formatTimeHms } from '../domain/money';
 import { daysLeftLabel, formatDeadline, orderStatusKind, paiseToRupees } from '../domain/orderView';
 import { getTranslations } from '../i18n/translations';
 
+/** Optional per-column class (e.g. hide a low-priority column on narrow screens). */
+const columnClass = (meta: unknown): string | undefined => (meta as { className?: string } | undefined)?.className;
+
+
+/** Rows shown before "Show all" so the card grows with the page instead of scrolling inside itself. */
+const PRODUCTION_PREVIEW_ROWS = 6;
+
 const columnHelper = createColumnHelper<DashboardProgressRowDto>();
 const TREND_MONTHS = 6;
 
@@ -232,6 +239,7 @@ export function DashboardPage() {
   }, [primaryLedger, primaryOrderLedger, memberById, orderById, isTa]);
 
   const rows = useMemo(() => data?.production_progress ?? [], [data]);
+  const [showAllRows, setShowAllRows] = useState(false);
   const trend = useMemo(() => buildTrend(orders), [orders]);
   const hasTrend = trend.some((p) => p.units > 0 || p.revenue > 0);
 
@@ -332,6 +340,7 @@ export function DashboardPage() {
       columnHelper.accessor((r) => r.eta_days ?? 999, {
         id: 'eta',
         header: 'Forecast ETA',
+        meta: { className: 'hidden xl:table-cell' },
         cell: (info) => {
           const r = info.row.original;
           return <span>{r.eta_days === null ? '—' : `${r.eta_days}d (due ${r.days_remaining}d)`}</span>;
@@ -376,7 +385,7 @@ export function DashboardPage() {
     return (
       <div className="k-page" aria-busy="true" aria-label="Loading dashboard summary">
         <div className="k-skeleton h-12 w-72" />
-        <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
           {[0, 1, 2, 3].map((i) => (
             <div key={i} className="k-skeleton h-28" />
           ))}
@@ -455,7 +464,7 @@ export function DashboardPage() {
         }
       />
 
-      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 xl:grid-cols-4">
         <KpiTile
           data-testid="w02-kpi-active-orders"
           tone="mint"
@@ -497,7 +506,7 @@ export function DashboardPage() {
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <section className="k-card pb-5" aria-label="Production and revenue trend">
           <CardHead
             icon={<BarChart3 className="h-5 w-5" aria-hidden="true" />}
@@ -628,21 +637,19 @@ export function DashboardPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-5 xl:grid-cols-3">
+      <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-2 min-[1700px]:grid-cols-[1.2fr_1fr_0.9fr]">
         <section className="k-card pb-3" aria-label="Orders due soon">
           <CardHead
             icon={<CalendarRange className="h-5 w-5" aria-hidden="true" />}
             title="Orders Due Soon"
             action={{ label: 'View All', onClick: () => navigate('/orders') }}
           />
-          <div className="mt-3 overflow-x-auto">
+          <div className="k-table-wrap mt-3">
             <table className="k-table">
               <thead>
                 <tr>
                   <th>Client &amp; Order</th>
-                  <th>Quantity</th>
-                  <th>Deadline</th>
-                  <th>Status</th>
+                  <th className="text-right">Due</th>
                 </tr>
               </thead>
               <tbody>
@@ -650,33 +657,29 @@ export function DashboardPage() {
                   const st = orderStatusKind(o);
                   return (
                     <tr key={o.id} data-clickable="true" onClick={() => navigate(`/orders/${o.id}`)}>
-                      <td>
+                      <td className="k-td-fluid">
                         <div className="flex items-center gap-2.5">
                           <ProductThumbnail productName={o.product_name} size="sm" />
                           <div className="min-w-0">
                             <div className="truncate font-semibold">{o.buyer_name}</div>
                             <div className="truncate text-xs" style={{ color: 'var(--text-secondary)' }}>
-                              {isTa ? o.product_name_ta : o.product_name}
+                              {isTa ? o.product_name_ta : o.product_name} · {o.quantity} units
                             </div>
                           </div>
                         </div>
                       </td>
-                      <td className="font-semibold">{o.quantity}</td>
-                      <td>
-                        <div className="font-medium">{formatDeadline(o.deadline)}</div>
-                        <div className="text-[11px]" style={{ color: 'var(--text-secondary)' }}>
-                          {daysLeftLabel(o.deadline)}
-                        </div>
-                      </td>
-                      <td>
+                      <td className="w-[1%] text-right">
                         <StatusChip kind={st.kind} label={st.label} />
+                        <div className="mt-1 text-[11px] whitespace-nowrap" style={{ color: 'var(--text-secondary)' }}>
+                          {formatDeadline(o.deadline)} · {daysLeftLabel(o.deadline)}
+                        </div>
                       </td>
                     </tr>
                   );
                 })}
                 {dueSoon.length === 0 && (
                   <tr>
-                    <td colSpan={4} className="py-8 text-center" style={{ color: 'var(--text-secondary)' }}>
+                    <td colSpan={2} className="py-8 text-center" style={{ color: 'var(--text-secondary)' }}>
                       No open orders. Create one from Clients &amp; Orders.
                     </td>
                   </tr>
@@ -692,13 +695,12 @@ export function DashboardPage() {
             title="Pending Payments"
             action={{ label: 'View All', onClick: () => navigate('/finance') }}
           />
-          <div className="mt-3 overflow-x-auto">
+          <div className="k-table-wrap mt-3">
             <table className="k-table">
               <thead>
                 <tr>
                   <th>Member</th>
-                  <th>Amount</th>
-                  <th>For Order</th>
+                  <th className="text-right">Amount</th>
                   <th />
                 </tr>
               </thead>
@@ -706,17 +708,19 @@ export function DashboardPage() {
                 {unpaidMemberRows.length > 0 ? (
                   unpaidMemberRows.map((row) => (
                     <tr key={row.memberId}>
-                      <td>
-                        <div className="flex items-center gap-2.5">
+                      <td className="k-td-fluid">
+                        <div className="flex min-w-0 items-center gap-2.5">
                           <MemberAvatar id={row.memberId} name={row.name} />
-                          <span className="font-semibold">{row.name}</span>
+                          <div className="min-w-0">
+                            <div className="truncate font-semibold">{row.name}</div>
+                            <div className="truncate text-xs" style={{ color: 'var(--text-secondary)' }}>
+                              {row.orderLabel}
+                            </div>
+                          </div>
                         </div>
                       </td>
-                      <td className="font-display font-bold">{formatPaiseInr(row.amountPaise)}</td>
-                      <td className="max-w-[120px] truncate text-xs" style={{ color: 'var(--text-secondary)' }}>
-                        {row.orderLabel}
-                      </td>
-                      <td className="text-right">
+                      <td className="font-display text-right font-bold whitespace-nowrap">{formatPaiseInr(row.amountPaise)}</td>
+                      <td className="w-[1%] text-right">
                         <button
                           type="button"
                           className="k-btn k-btn-primary k-btn-sm"
@@ -763,7 +767,7 @@ export function DashboardPage() {
           </div>
         </section>
 
-        <section className="k-card pb-4" aria-label="Recent activity">
+        <section className="k-card pb-5 lg:col-span-2 min-[1700px]:col-span-1" aria-label="Recent activity">
           <CardHead
             icon={<Activity className="h-5 w-5" aria-hidden="true" />}
             title={t.w02.recentActivity}
@@ -831,13 +835,13 @@ export function DashboardPage() {
             {rows.length} assignments
           </span>
         </div>
-        <div className="mt-3 max-h-96 overflow-auto">
+        <div className="k-table-wrap mt-3">
           <table className="k-table">
-            <thead className="sticky top-0 z-10">
+            <thead>
               {table.getHeaderGroups().map((hg) => (
                 <tr key={hg.id}>
                   {hg.headers.map((header) => (
-                    <th key={header.id}>
+                    <th key={header.id} className={columnClass(header.column.columnDef.meta)}>
                       {header.column.getCanSort() ? (
                         <button type="button" onClick={header.column.getToggleSortingHandler()} className="k-th-btn">
                           {flexRender(header.column.columnDef.header, header.getContext())}
@@ -852,10 +856,12 @@ export function DashboardPage() {
               ))}
             </thead>
             <tbody>
-              {table.getRowModel().rows.map((row) => (
+              {table.getRowModel().rows.slice(0, showAllRows ? undefined : PRODUCTION_PREVIEW_ROWS).map((row) => (
                 <tr key={row.id} data-clickable="true" onClick={() => navigate(`/orders/${row.original.order_id}`)}>
                   {row.getVisibleCells().map((cell) => (
-                    <td key={cell.id}>{flexRender(cell.column.columnDef.cell, cell.getContext())}</td>
+                    <td key={cell.id} className={columnClass(cell.column.columnDef.meta)}>
+                      {flexRender(cell.column.columnDef.cell, cell.getContext())}
+                    </td>
                   ))}
                 </tr>
               ))}
@@ -869,6 +875,13 @@ export function DashboardPage() {
             </tbody>
           </table>
         </div>
+        {rows.length > PRODUCTION_PREVIEW_ROWS && (
+          <div className="border-t px-6 py-3.5 text-center" style={{ borderColor: 'var(--border)' }}>
+            <button type="button" onClick={() => setShowAllRows((v) => !v)} className="k-link">
+              {showAllRows ? 'Show fewer' : `Show all ${rows.length} assignments`}
+            </button>
+          </div>
+        )}
       </section>
 
       {(data?.agent_inbox ?? []).length > 0 && (

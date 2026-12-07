@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "dashboard-web",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "apps/dashboard_web", "run", "dev", "--", "--port", "3000", "--strictPort"],
+      "port": 3000
+    }
+  ]
+}
