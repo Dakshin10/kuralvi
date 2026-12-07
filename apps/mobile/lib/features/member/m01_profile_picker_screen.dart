@@ -204,6 +204,18 @@ class _M01ProfilePickerScreenState
               },
               onCompleted: _handlePinCompleted,
             ),
+          const SizedBox(height: KuralviSpacing.s16),
+          OutlinedButton.icon(
+            key: const Key('m01_sakhi_btn'),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(0, 56)),
+            onPressed: () => unawaited(context.push('/sakhi')),
+            icon: const Icon(Icons.support_agent_rounded),
+            label: Text(
+              Localizations.localeOf(context).languageCode == 'ta'
+                  ? 'ஒருவருக்கு உதவு (டிஜிட்டல் சகி)'
+                  : 'Help someone (Digital Sakhi)',
+            ),
+          ),
           if (_locked) ...[
             const SizedBox(height: KuralviSpacing.s12),
             OutlinedButton.icon(
