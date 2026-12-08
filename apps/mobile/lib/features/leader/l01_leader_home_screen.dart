@@ -226,6 +226,8 @@ class _L01LeaderHomeScreenState extends ConsumerState<L01LeaderHomeScreen> {
         scale: scale,
       ),
       gap20,
+      _NeedsYouSection(alerts: data.alerts, isTa: isTa),
+      gap20,
       LeaderTodayCard(
         key: ValueKey('l01_today_$_loadedRevision'),
         activeOrders: data.activeOrders,
@@ -234,8 +236,6 @@ class _L01LeaderHomeScreenState extends ConsumerState<L01LeaderHomeScreen> {
         dueMembers: data.dueMemberCount,
         isTa: isTa,
       ),
-      gap20,
-      _NeedsYouSection(alerts: data.alerts, isTa: isTa),
       gap20,
       _ActiveOrdersSection(
         orders: data.activeOrders,

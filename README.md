@@ -160,7 +160,7 @@ uv run alembic upgrade head
 uv run uvicorn app.main:app --reload
 uv run ruff check .
 uv run pytest -v
-uv run python scripts/seed_demo.py
+uv run python -m scripts.seed_demo
 ```
 
 ### CI & Parity Checks (Local)

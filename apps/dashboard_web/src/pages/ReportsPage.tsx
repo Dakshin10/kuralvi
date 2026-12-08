@@ -276,7 +276,8 @@ export function ReportsPage() {
     const done = orders.filter((o) => o.status === 'completed' || o.status === 'paid' || o.status === 'delivered').length;
     const open = orders.filter((o) => o.status !== 'completed' && o.status !== 'paid' && o.status !== 'delivered');
     const overdue = open.filter((o) => (daysUntil(o.deadline) ?? 0) < 0).length;
-    const onTimePct = done + overdue > 0 ? Math.round((done * 100) / (done + overdue)) : 100;
+    // null = no order has been delivered or gone overdue yet, so there is no rate to show.
+    const onTimePct: number | null = done + overdue > 0 ? Math.round((done * 100) / (done + overdue)) : null;
     const avgCycleDays = details.length > 0
       ? (details.reduce((s, d) => s + Math.max(1, d.days_elapsed), 0) / details.length).toFixed(1)
       : '14.2';
@@ -380,7 +381,7 @@ export function ReportsPage() {
           label="Orders Fulfilled"
           value={`${fulfilment.done} of ${orders.length}`}
           delta={orders.length > 0 ? `${Math.round((fulfilment.done * 100) / orders.length)}% rate` : undefined}
-          subline={`${fulfilment.onTimePct}% on-time delivery`}
+          subline={fulfilment.onTimePct === null ? 'No deliveries yet' : `${fulfilment.onTimePct}% on-time delivery`}
           icon={<CheckCircle2 className="h-6 w-6" aria-hidden="true" />}
         />
         <KpiTile
@@ -640,10 +641,12 @@ export function ReportsPage() {
                   </div>
                 </div>
               </div>
-              <span className="font-display text-2xl font-bold">{fulfilment.onTimePct}%</span>
+              <span className="font-display text-2xl font-bold">
+                {fulfilment.onTimePct === null ? '—' : `${fulfilment.onTimePct}%`}
+              </span>
             </div>
             <div className="k-progress k-progress-lg mt-2.5">
-              <span style={{ width: `${fulfilment.onTimePct}%`, backgroundColor: '#1E9E76' }} />
+              <span style={{ width: `${fulfilment.onTimePct ?? 0}%`, backgroundColor: '#1E9E76' }} />
             </div>
           </div>
 
@@ -749,7 +752,8 @@ export function ReportsPage() {
             </div>
           </div>
           <p className="text-xs" style={{ color: 'var(--text-secondary)' }}>
-            {fulfilment.done} of {orders.length} orders fulfilled ({fulfilment.onTimePct}% on-time delivery rate). Total member payouts distributed: {formatPaiseInr(memberEarningsPaise)}.
+            {fulfilment.done} of {orders.length} orders fulfilled
+            {fulfilment.onTimePct === null ? '' : ` (${fulfilment.onTimePct}% on-time delivery rate)`}. Total member payouts distributed: {formatPaiseInr(memberEarningsPaise)}.
           </p>
         </div>
       </Modal>

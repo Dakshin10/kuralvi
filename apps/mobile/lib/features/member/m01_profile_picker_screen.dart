@@ -204,6 +204,15 @@ class _M01ProfilePickerScreenState
               },
               onCompleted: _handlePinCompleted,
             ),
+          if (_locked) ...[
+            const SizedBox(height: KuralviSpacing.s12),
+            OutlinedButton.icon(
+              key: const Key('m01_leader_reset_btn'),
+              onPressed: _leaderResetSelectedPin,
+              icon: const Icon(Icons.lock_reset_rounded),
+              label: const Text('Leader PIN reset'),
+            ),
+          ],
           const SizedBox(height: KuralviSpacing.s16),
           OutlinedButton.icon(
             key: const Key('m01_sakhi_btn'),
@@ -216,15 +225,6 @@ class _M01ProfilePickerScreenState
                   : 'Help someone (Digital Sakhi)',
             ),
           ),
-          if (_locked) ...[
-            const SizedBox(height: KuralviSpacing.s12),
-            OutlinedButton.icon(
-              key: const Key('m01_leader_reset_btn'),
-              onPressed: _leaderResetSelectedPin,
-              icon: const Icon(Icons.lock_reset_rounded),
-              label: const Text('Leader PIN reset'),
-            ),
-          ],
         ],
       ),
     );

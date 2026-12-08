@@ -35,13 +35,13 @@ List<({int value, int count})> breakIntoNotes(int rupees) {
 
 /// Real colour family of each note, so members can match what they hold.
 Color noteColour(int value) => switch (value) {
-  500 => const Color(0xFF9A978C), // stone grey
-  200 => const Color(0xFFF2B630), // bright yellow
-  100 => const Color(0xFFA996D6), // lavender
-  50 => const Color(0xFF4DB8D8), // fluorescent blue
-  20 => const Color(0xFFBFCB3E), // greenish yellow
-  10 => const Color(0xFF8B5A3C), // chocolate brown
-  _ => const Color(0xFFC9C9C9), // coins: silver
+  500 => KuralviColors.note500,
+  200 => KuralviColors.note200,
+  100 => KuralviColors.note100,
+  50 => KuralviColors.note50,
+  20 => KuralviColors.note20,
+  10 => KuralviColors.note10,
+  _ => KuralviColors.noteCoin,
 };
 
 bool isCoin(int value) => value <= 5;
@@ -266,7 +266,7 @@ class _NoteStack extends StatelessWidget {
         shape: coin ? BoxShape.circle : BoxShape.rectangle,
         borderRadius: coin ? null : BorderRadius.circular(4),
         // A dark border helps users who read notes by colour (MicroSave).
-        border: Border.all(color: const Color(0xFF1E1E1E), width: 1.2),
+        border: Border.all(color: KuralviColors.noteInk, width: 1.2),
       ),
       child: FittedBox(
         child: Padding(
@@ -275,7 +275,7 @@ class _NoteStack extends StatelessWidget {
             '₹$value',
             style: const TextStyle(
               fontWeight: FontWeight.w800,
-              color: Color(0xFF1E1E1E),
+              color: KuralviColors.noteInk,
             ),
           ),
         ),
@@ -342,8 +342,8 @@ class BagProgressView extends StatelessWidget {
                       : Icons.shopping_bag_outlined,
                   size: iconSize,
                   color: i < filled
-                      ? const Color(0xFF1E7A47)
-                      : const Color(0xFFB7C7BE),
+                      ? KuralviColors.success
+                      : KuralviColors.bagEmpty,
                 ),
             ],
           ),
@@ -371,9 +371,9 @@ class WorkLightBadge extends StatelessWidget {
   final bool isTa;
 
   static Color colourOf(WorkLight l) => switch (l) {
-    WorkLight.green => const Color(0xFF1E9E4A),
-    WorkLight.yellow => const Color(0xFFB7800A),
-    WorkLight.red => const Color(0xFFD93025),
+    WorkLight.green => KuralviColors.lightGreen,
+    WorkLight.yellow => KuralviColors.lightYellow,
+    WorkLight.red => KuralviColors.lightRed,
   };
 
   static String wordOf(WorkLight l, {required bool isTa}) => switch (l) {
@@ -398,7 +398,7 @@ class WorkLightBadge extends StatelessWidget {
             decoration: BoxDecoration(
               color: c,
               shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 2),
+              border: Border.all(color: KuralviColors.surface, width: 2),
             ),
           ),
           const SizedBox(width: 6),

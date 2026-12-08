@@ -429,9 +429,9 @@ class _SimulatedNote extends StatelessWidget {
       key: const Key('ivr_simulated_label'),
       padding: const EdgeInsets.all(KuralviSpacing.s12),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFF7EA),
+        color: KuralviColors.cautionContainer,
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFF3DFC1)),
+        border: Border.all(color: KuralviColors.cautionBorder),
       ),
       child: Text(
         isTa

@@ -588,16 +588,22 @@ class _M06MyEarningsScreenState extends ConsumerState<M06MyEarningsScreen> {
                                           style: memberBody16,
                                         ),
                                       ),
-                                      Text(
-                                        '₹${line.ratePerUnit} × '
-                                        '${line.units} = '
-                                        '₹${formatInr(line.amount)}',
-                                        style: memberBody16.copyWith(
-                                          fontWeight: FontWeight.w600,
-                                          color: KuralviColors.primaryDark,
-                                          fontFeatures: const [
-                                            FontFeature.tabularFigures(),
-                                          ],
+                                      const SizedBox(width: KuralviSpacing.s8),
+                                      // Flexible so the sum wraps instead of
+                                      // overflowing on 360dp phones.
+                                      Flexible(
+                                        child: Text(
+                                          '₹${line.ratePerUnit} × '
+                                          '${line.units} = '
+                                          '₹${formatInr(line.amount)}',
+                                          textAlign: TextAlign.end,
+                                          style: memberBody16.copyWith(
+                                            fontWeight: FontWeight.w600,
+                                            color: KuralviColors.primaryDark,
+                                            fontFeatures: const [
+                                              FontFeature.tabularFigures(),
+                                            ],
+                                          ),
                                         ),
                                       ),
                                     ],

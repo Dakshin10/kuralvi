@@ -51,12 +51,15 @@ class AssistedBanner extends ConsumerWidget {
     final isTa = ref.watch(localeProvider).languageCode == 'ta';
     return Material(
       key: const Key('assisted_banner'),
-      color: const Color(0xFFFFE8C7),
+      color: KuralviColors.assistContainer,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         child: Row(
           children: [
-            const Icon(Icons.support_agent_rounded, color: Color(0xFF8A4B00)),
+            const Icon(
+              Icons.support_agent_rounded,
+              color: KuralviColors.assistIcon,
+            ),
             const SizedBox(width: 8),
             Expanded(
               child: Text(
@@ -66,7 +69,7 @@ class AssistedBanner extends ConsumerWidget {
                     : '${session.helperName} is helping '
                           '${session.memberName}',
                 style: KuralviTypography.label.copyWith(
-                  color: const Color(0xFF5C3200),
+                  color: KuralviColors.assistText,
                   fontWeight: FontWeight.w700,
                 ),
               ),
